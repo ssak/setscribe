@@ -1,0 +1,14 @@
+appId: com.setlistapp.app
+productName: Setlist
+directories:
+  buildResources: build
+  output: dist
+files:
+  - out/**
+  - package.json
+win:
+  target: nsis
+mac:
+  target: dmg
+linux:
+  target: AppImage

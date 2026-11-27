@@ -1,0 +1,185 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+// ---------------------------------------------------------------------------
+// Electron mock: records windows and app event handlers.
+// ---------------------------------------------------------------------------
+
+const m = vi.hoisted(() => {
+  const windows: FakeWindow[] = []
+  const appHandlers = new Map<string, () => void>()
+
+  class FakeWindow {
+    static getAllWindows = (): FakeWindow[] => windows
+    events = new Map<string, () => void>()
+    show = vi.fn()
+    loadURL = vi.fn()
+    loadFile = vi.fn()
+    webContents = { setWindowOpenHandler: vi.fn() }
+    constructor(public options: Record<string, unknown>) {
+      windows.push(this)
+    }
+    on(event: string, fn: () => void): void {
+      this.events.set(event, fn)
+    }
+  }
+
+  return {
+    windows,
+    appHandlers,
+    FakeWindow,
+    app: {
+      isPackaged: false,
+      whenReady: vi.fn(() => Promise.resolve()),
+      on: vi.fn((event: string, fn: () => void) => appHandlers.set(event, fn)),
+      quit: vi.fn()
+    },
+    openExternal: vi.fn(),
+    register: vi.fn(),
+    installExtension: vi.fn()
+  }
+})
+
+vi.mock('electron', () => ({
+  app: m.app,
+  BrowserWindow: m.FakeWindow,
+  shell: { openExternal: m.openExternal }
+}))
+vi.mock('./exports', () => ({ registerSetlistHandlers: m.register }))
+vi.mock('electron-devtools-installer', () => ({
+  installExtension: m.installExtension,
+  REACT_DEVELOPER_TOOLS: 'react-devtools'
+}))
+
+const realPlatform = process.platform
+
+async function start(): Promise<InstanceType<typeof m.FakeWindow>> {
+  vi.resetModules()
+  await import('./index')
+  await vi.waitFor(() => expect(m.windows).toHaveLength(1))
+  return m.windows[0]
+}
+
+beforeEach(() => {
+  m.windows.length = 0
+  m.appHandlers.clear()
+  m.app.isPackaged = false
+  m.register.mockReset()
+  m.openExternal.mockReset()
+  m.app.quit.mockReset()
+  m.installExtension.mockReset().mockResolvedValue({ name: 'React Developer Tools' })
+  vi.spyOn(console, 'log').mockImplementation(() => {})
+  vi.spyOn(console, 'warn').mockImplementation(() => {})
+})
+
+afterEach(() => {
+  Object.defineProperty(process, 'platform', { value: realPlatform })
+})
+
+// ---------------------------------------------------------------------------
+
+describe('isExternalWebUrl', () => {
+  it.each([
+    ['https://www.setlist.fm/', true],
+    ['http://example.com', true],
+    ['mailto:someone@example.com', true],
+    ['file:///etc/passwd', false],
+    ['javascript:alert(1)', false],
+    ['smb://server/share', false],
+    ['not a url', false],
+    ['', false]
+  ])('%j → %s', async (url, expected) => {
+    const { isExternalWebUrl } = await import('./index')
+    expect(isExternalWebUrl(url)).toBe(expected)
+  })
+})
+
+describe('app startup', () => {
+  it('registers the IPC handlers and loads React DevTools before opening the window', async () => {
+    await start()
+    expect(m.register).toHaveBeenCalledOnce()
+    expect(m.installExtension).toHaveBeenCalledWith('react-devtools', {
+      loadExtensionOptions: { allowFileAccess: true }
+    })
+    expect(m.register.mock.invocationCallOrder[0]).toBeLessThan(
+      m.installExtension.mock.invocationCallOrder[0]
+    )
+  })
+
+  it('creates an isolated window with the preload script, shown once ready', async () => {
+    const win = await start()
+    expect(win.options).toMatchObject({ width: 1100, height: 760, show: false })
+    const prefs = win.options.webPreferences as Record<string, unknown>
+    expect(prefs.contextIsolation).toBe(true)
+    expect(String(prefs.preload)).toMatch(/preload[\\/]index\.js$/)
+    expect(win.show).not.toHaveBeenCalled()
+    win.events.get('ready-to-show')!()
+    expect(win.show).toHaveBeenCalledOnce()
+  })
+
+  it('loads the Vite dev server in development', async () => {
+    vi.stubEnv('ELECTRON_RENDERER_URL', 'http://localhost:5173')
+    const win = await start()
+    expect(win.loadURL).toHaveBeenCalledWith('http://localhost:5173')
+    expect(win.loadFile).not.toHaveBeenCalled()
+  })
+
+  it('loads the built page when there is no dev server', async () => {
+    vi.stubEnv('ELECTRON_RENDERER_URL', '')
+    const win = await start()
+    expect(win.loadFile).toHaveBeenCalledWith(expect.stringMatching(/renderer[\\/]index\.html$/))
+  })
+
+  it('in a packaged app, skips DevTools and ignores a dev server URL', async () => {
+    m.app.isPackaged = true
+    vi.stubEnv('ELECTRON_RENDERER_URL', 'http://localhost:5173')
+    const win = await start()
+    expect(m.installExtension).not.toHaveBeenCalled()
+    expect(win.loadURL).not.toHaveBeenCalled()
+    expect(win.loadFile).toHaveBeenCalled()
+  })
+
+  it('still opens the window when DevTools fails to load', async () => {
+    m.installExtension.mockRejectedValueOnce(new Error('offline'))
+    await start()
+    expect(console.warn).toHaveBeenCalledWith('Could not load React DevTools:', expect.any(Error))
+  })
+})
+
+describe('links opened from the page', () => {
+  it('opens web links in the default browser and never inside the app', async () => {
+    const win = await start()
+    const handler = win.webContents.setWindowOpenHandler.mock.calls[0][0]
+    expect(handler({ url: 'https://www.setlist.fm/' })).toEqual({ action: 'deny' })
+    expect(m.openExternal).toHaveBeenCalledWith('https://www.setlist.fm/')
+  })
+
+  it('ignores links with other schemes', async () => {
+    const win = await start()
+    const handler = win.webContents.setWindowOpenHandler.mock.calls[0][0]
+    expect(handler({ url: 'file:///C:/Windows/System32/calc.exe' })).toEqual({ action: 'deny' })
+    expect(m.openExternal).not.toHaveBeenCalled()
+  })
+})
+
+describe('app lifecycle', () => {
+  it('quits when the last window closes, except on macOS', async () => {
+    await start()
+    Object.defineProperty(process, 'platform', { value: 'linux' })
+    m.appHandlers.get('window-all-closed')!()
+    expect(m.app.quit).toHaveBeenCalledOnce()
+
+    Object.defineProperty(process, 'platform', { value: 'darwin' })
+    m.appHandlers.get('window-all-closed')!()
+    expect(m.app.quit).toHaveBeenCalledOnce()
+  })
+
+  it('re-creates a window on activate only when none are open', async () => {
+    await start()
+    m.appHandlers.get('activate')!()
+    expect(m.windows).toHaveLength(1)
+
+    m.windows.length = 0
+    m.appHandlers.get('activate')!()
+    expect(m.windows).toHaveLength(1)
+  })
+})
