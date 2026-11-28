@@ -1,15 +1,18 @@
+// FLAC: Vorbis comments, read and written by our own code (no library).
+//
 // Minimal FLAC tag writer: replaces the Vorbis comment block and keeps
 // everything else (STREAMINFO, seek tables, cue sheets, pictures, audio).
 //
 // Format reference: https://xiph.org/flac/format.html#metadata_block
-// Every write goes to a temp file in the same folder, which is then renamed
-// over the original, so an error part-way never leaves a damaged file.
+// Every write goes through replaceViaTemp, so an error part-way never leaves
+// a damaged file.
 
-import { randomBytes } from 'node:crypto'
 import { createReadStream, createWriteStream } from 'node:fs'
-import { chmod, open, readdir, rename, rm, stat, type FileHandle } from 'node:fs/promises'
-import { basename, dirname, join } from 'node:path'
+import { open, stat, type FileHandle } from 'node:fs/promises'
 import { pipeline } from 'node:stream/promises'
+import { groupComments } from '../../shared/tag-fields'
+import { replaceViaTemp } from './safe-write'
+import type { TagHandler } from './types'
 
 const STREAMINFO = 0
 const PADDING = 1
@@ -139,6 +142,7 @@ export function buildVorbisComment({ vendor, comments }: VorbisComment): Buffer 
 /**
  * Set `tags` on top of the existing comments: any existing entry with the
  * same key (case-insensitive, as the spec says) is replaced; others are kept.
+ * An empty value removes the key without adding a new entry.
  */
 export function mergeTags(comments: string[], tags: Record<string, string>): string[] {
   const keys = new Set(Object.keys(tags).map((k) => k.toUpperCase()))
@@ -147,7 +151,10 @@ export function mergeTags(comments: string[], tags: Record<string, string>): str
     return (eq < 0 ? c : c.slice(0, eq)).toUpperCase()
   }
   const kept = comments.filter((c) => !keys.has(keyOf(c)))
-  return [...kept, ...Object.entries(tags).map(([k, v]) => `${k.toUpperCase()}=${v}`)]
+  const added = Object.entries(tags)
+    .filter(([, v]) => v !== '')
+    .map(([k, v]) => `${k.toUpperCase()}=${v}`)
+  return [...kept, ...added]
 }
 
 function serializeHeader(prefix: Buffer, blocks: Block[]): Buffer {
@@ -208,38 +215,24 @@ export async function writeFlacTags(path: string, tags: Record<string, string>):
 
   const header = serializeHeader(meta.prefix, blocks)
   const audioLength = original.size - meta.audioOffset
-  const tmp = join(dirname(path), `.${basename(path)}.${randomBytes(4).toString('hex')}.tmp`)
 
-  try {
+  await replaceViaTemp(path, async (tmp) => {
     const out = createWriteStream(tmp, { flags: 'wx' })
     out.write(header)
     await pipeline(createReadStream(path, { start: meta.audioOffset }), out)
-
     const written = await stat(tmp)
     if (written.size !== header.length + audioLength) {
       throw new Error(
         'The rewritten file came out the wrong size; the original was left unchanged.'
       )
     }
-    await chmod(tmp, original.mode)
-    await rename(tmp, path)
-  } catch (err) {
-    await rm(tmp, { force: true })
-    throw err
-  }
+  })
 }
 
-// ---------------------------------------------------------------------------
-// Folders
-// ---------------------------------------------------------------------------
-
-const naturalOrder = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' })
-
-/** .flac files directly inside `folder`, sorted so "2.flac" comes before "10.flac". */
-export async function listFlacFiles(folder: string): Promise<string[]> {
-  const entries = await readdir(folder, { withFileTypes: true })
-  return entries
-    .filter((e) => e.isFile() && /\.flac$/i.test(e.name) && !e.name.startsWith('.'))
-    .map((e) => e.name)
-    .sort(naturalOrder.compare)
+/** FLAC files: Vorbis comments. */
+export const flac: TagHandler = {
+  async readTags(path) {
+    return { tags: groupComments((await readFlacTags(path))?.comments ?? []), codec: 'FLAC' }
+  },
+  writeTags: writeFlacTags
 }

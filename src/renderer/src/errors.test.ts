@@ -8,7 +8,7 @@ describe('cleanError', () => {
   })
 
   it('strips the wrapper when the inner error has no "Error:" prefix', () => {
-    const err = new Error("Error invoking remote method 'flac:write': boom")
+    const err = new Error("Error invoking remote method 'audio:write': boom")
     expect(cleanError(err)).toBe('boom')
   })
 

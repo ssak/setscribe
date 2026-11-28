@@ -8,15 +8,22 @@ type Progress = { done: number; total: number }
 export function mockApi(): {
   api: Api & {
     setlist: { [K in keyof Api['setlist']]: ReturnType<typeof vi.fn> }
-    flac: { [K in keyof Api['flac']]: ReturnType<typeof vi.fn> }
+    audio: { [K in keyof Api['audio']]: ReturnType<typeof vi.fn> }
   }
   emitProgress: (p: Progress) => void
   progressListeners: () => number
 } {
   const listeners = new Set<(p: Progress) => void>()
   const api = {
-    setlist: { lookup: vi.fn(), saveText: vi.fn() },
-    flac: {
+    setlist: {
+      findArtists: vi.fn(),
+      yearRange: vi.fn(),
+      countYear: vi.fn(),
+      shows: vi.fn(),
+      open: vi.fn(),
+      saveText: vi.fn()
+    },
+    audio: {
       pickFolder: vi.fn(),
       rescan: vi.fn().mockResolvedValue(null),
       write: vi.fn(),

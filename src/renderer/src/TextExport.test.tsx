@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, screen, within } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ExportRequest } from '../../shared/setlist-types'
@@ -7,14 +7,10 @@ import { TextExport } from './TextExport'
 import { mockApi } from './test-utils/api-mock'
 
 const request: ExportRequest = {
-  show: {
-    artist: 'Grateful Dead',
-    date: '1977-05-08',
-    venue: 'Barton Hall',
-    city: 'Ithaca',
-    state: 'NY'
-  },
   albumTitle: 'Album',
+  artist: 'Grateful Dead',
+  albumArtist: 'Grateful Dead',
+  date: '1977-05-08',
   tracks: [
     { title: 'Minglewood', track: 1, disk: 1 },
     { title: 'Scarlet Begonias', track: 2, disk: 2 }
@@ -27,10 +23,21 @@ beforeEach(() => {
 })
 
 describe('TextExport', () => {
-  it('lists every song with its disc and track number', () => {
+  it('previews exactly the rows that will be saved', () => {
     render(<TextExport request={request} />)
-    const rows = within(screen.getByRole('table')).getAllByRole('row').slice(1)
-    expect(rows.map((r) => r.textContent)).toEqual(['11Minglewood', '22Scarlet Begonias'])
+    expect(screen.getByLabelText('Preview').textContent).toBe(
+      '1977-05-08|Album|Minglewood|1|1\n1977-05-08|Album|Scarlet Begonias|2|2'
+    )
+  })
+
+  it('updates the preview when the album is edited', () => {
+    const { rerender } = render(<TextExport request={request} />)
+    rerender(
+      <TextExport request={{ ...request, albumTitle: 'Edited', tracks: [request.tracks[1]] }} />
+    )
+    expect(screen.getByLabelText('Preview').textContent).toBe(
+      '1977-05-08|Edited|Scarlet Begonias|2|2'
+    )
   })
 
   it('copies the Mp3tag rows to the clipboard', async () => {

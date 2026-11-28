@@ -1,13 +1,48 @@
 // Types and pure helpers shared by the main process and the renderer.
 
-import type { FlacFileInfo } from './flac-match'
+import type { AudioFileInfo } from './audio-match'
 
-export interface SetlistQuery {
-  /** Artist name. Default "Grateful Dead". */
-  band?: string
-  /** Show date as YYYY-MM-DD. Omit to get the artist's most recent setlist. */
-  date?: string
+/** A band as setlist.fm knows it. */
+export interface ArtistMatch {
+  mbid: string
+  name: string
+  /** setlist.fm's note telling same-named bands apart, e.g. "UK punk band". */
+  disambiguation?: string
 }
+
+export interface ArtistSearch {
+  /** Set when exactly one band's name matches what was typed. */
+  exact?: ArtistMatch
+  /** Other bands that might be meant: exact name matches, then setlist.fm's best matches. */
+  candidates: ArtistMatch[]
+  /** Set when setlist.fm has more matches; pass it back to get them. */
+  nextPage?: number
+}
+
+/** One show in a list, enough to choose it. */
+export interface ShowSummary {
+  /** setlist.fm's setlist id. */
+  id: string
+  /** yyyy-mm-dd */
+  date: string
+  artist: string
+  venue: string
+  city: string
+  state?: string
+  country?: string
+  tour?: string
+  songCount: number
+}
+
+/** What the date box can hold: nothing, a year, a year and month, or a full date. */
+export type DateQuery =
+  | { kind: 'any' }
+  | { kind: 'year'; year: number }
+  | { kind: 'month'; year: number; month: number }
+  | { kind: 'day'; date: string }
+
+/** Which shows to list for a band. */
+export type ShowQuery = { year: number; month?: number } | { date: string }
 
 export interface Track {
   title: string
@@ -35,28 +70,35 @@ export interface LookupResult {
   titleIssues: string[]
 }
 
-/** What both export paths need: the show, the confirmed album title and the songs. */
+/**
+ * The album as the user has confirmed/edited it. Both export paths use this,
+ * not the raw lookup, so edits to the title, artist, date or tracks apply.
+ */
 export interface ExportRequest {
-  show: ShowInfo
   albumTitle: string
+  artist: string
+  /** Usually the same as `artist`. */
+  albumArtist: string
+  /** yyyy-mm-dd, or as much of it as is known (e.g. yyyy). */
+  date: string
+  /** In order; `track` is the 1-based position. */
   tracks: Track[]
 }
 
-export interface FlacFolder {
+export interface AudioFolder {
   folder: string
   /** .flac files in the folder, in natural sort order ("2.flac" before "10.flac"). */
-  files: FlacFileInfo[]
+  files: AudioFileInfo[]
 }
 
-export interface FlacWriteRequest extends ExportRequest {
+/** Exactly which tags to write into which files. An empty value removes that tag. */
+export interface AudioWriteRequest {
   folder: string
-  /** Which file gets which setlist song (by track number). Files not listed are left alone. */
-  pairs: { file: string; track: number }[]
+  files: { file: string; tags: Record<string, string> }[]
 }
 
-export interface FlacWriteResult {
+export interface AudioWriteResult {
   file: string
-  title: string
   ok: boolean
   error?: string
 }
@@ -64,6 +106,30 @@ export interface FlacWriteResult {
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
+
+/**
+ * Read the date box: "" (any date), "1977", "1977-05" or "1977-05-08".
+ * Single-digit months and days are accepted ("1977-5-8"). Returns null if
+ * the text isn't one of those or isn't a real date.
+ */
+export function parseDateQuery(input: string): DateQuery | null {
+  const text = input.trim()
+  if (text === '') return { kind: 'any' }
+  let m = /^(\d{4})$/.exec(text)
+  if (m) return { kind: 'year', year: Number(m[1]) }
+  m = /^(\d{4})-(\d{1,2})$/.exec(text)
+  if (m) {
+    const month = Number(m[2])
+    return month >= 1 && month <= 12 ? { kind: 'month', year: Number(m[1]), month } : null
+  }
+  m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(text)
+  if (m) {
+    const [y, mo, d] = [m[1], m[2].padStart(2, '0'), m[3].padStart(2, '0')]
+    const iso = toIsoDate(`${d}-${mo}-${y}`)
+    return iso ? { kind: 'day', date: iso } : null
+  }
+  return null
+}
 
 /** setlist.fm's dd-MM-yyyy → yyyy-mm-dd. Returns null if it isn't a valid date. */
 export function toIsoDate(eventDate: string): string | null {
@@ -123,8 +189,6 @@ function mp3tagField(value: string | number): string {
 }
 
 /** Pipe-delimited rows for Mp3tag's "Text file → Tag" import: date|album|title|track|disk */
-export function formatMp3tagLines({ show, albumTitle, tracks }: ExportRequest): string[] {
-  return tracks.map((t) =>
-    [show.date, albumTitle, t.title, t.track, t.disk].map(mp3tagField).join('|')
-  )
+export function formatMp3tagLines({ date, albumTitle, tracks }: ExportRequest): string[] {
+  return tracks.map((t) => [date, albumTitle, t.title, t.track, t.disk].map(mp3tagField).join('|'))
 }

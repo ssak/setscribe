@@ -107,7 +107,13 @@ describe('app startup', () => {
 
   it('creates an isolated window with the preload script, shown once ready', async () => {
     const win = await start()
-    expect(win.options).toMatchObject({ width: 1100, height: 760, show: false })
+    expect(win.options).toMatchObject({
+      width: 1100,
+      height: 760,
+      minWidth: 640,
+      minHeight: 480,
+      show: false
+    })
     const prefs = win.options.webPreferences as Record<string, unknown>
     expect(prefs.contextIsolation).toBe(true)
     expect(String(prefs.preload)).toMatch(/preload[\\/]index\.js$/)

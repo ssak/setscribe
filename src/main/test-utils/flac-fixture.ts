@@ -2,7 +2,7 @@
 // bytes: the tag writer never decodes audio, it only has to copy it intact.
 
 import { randomBytes } from 'node:crypto'
-import { buildVorbisComment } from '../flac'
+import { buildVorbisComment } from '../audio/flac'
 
 export const STREAMINFO = 0
 export const PADDING = 1

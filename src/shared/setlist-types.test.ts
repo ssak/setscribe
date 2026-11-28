@@ -3,7 +3,9 @@ import {
   bestDate,
   buildAlbumTitle,
   formatMp3tagLines,
+  parseDateQuery,
   toIsoDate,
+  type ExportRequest,
   type ShowInfo,
   type Track
 } from './setlist-types'
@@ -141,38 +143,86 @@ describe('buildAlbumTitle', () => {
 })
 
 describe('formatMp3tagLines', () => {
+  const album = (albumTitle: string, tracks: Track[]): ExportRequest => ({
+    albumTitle,
+    artist: 'Grateful Dead',
+    albumArtist: 'Grateful Dead',
+    date: '1977-05-08',
+    tracks
+  })
   const tracks: Track[] = [
     { title: 'Minglewood', track: 1, disk: 1 },
     { title: 'Scarlet Begonias', track: 2, disk: 2 }
   ]
 
   it('produces one date|album|title|track|disk row per song', () => {
-    expect(formatMp3tagLines({ show: ithaca, albumTitle: 'Album', tracks })).toEqual([
+    expect(formatMp3tagLines(album('Album', tracks))).toEqual([
       '1977-05-08|Album|Minglewood|1|1',
       '1977-05-08|Album|Scarlet Begonias|2|2'
     ])
   })
 
   it('returns no rows for no songs', () => {
-    expect(formatMp3tagLines({ show: ithaca, albumTitle: 'Album', tracks: [] })).toEqual([])
+    expect(formatMp3tagLines(album('Album', []))).toEqual([])
   })
 
   it('keeps every row at exactly five columns when a field contains "|"', () => {
-    const [row] = formatMp3tagLines({
-      show: ithaca,
-      albumTitle: 'Live | Loud',
-      tracks: [{ title: 'Help!|Slipknot!', track: 1, disk: 1 }]
-    })
+    const [row] = formatMp3tagLines(
+      album('Live | Loud', [{ title: 'Help!|Slipknot!', track: 1, disk: 1 }])
+    )
     expect(row.split('|')).toHaveLength(5)
     expect(row).toBe('1977-05-08|Live / Loud|Help!/Slipknot!|1|1')
   })
 
   it('keeps each song on one line when a field contains a line break', () => {
-    const lines = formatMp3tagLines({
-      show: ithaca,
-      albumTitle: 'Album',
-      tracks: [{ title: 'Jam\r\nreprise', track: 1, disk: 1 }]
-    })
+    const lines = formatMp3tagLines(
+      album('Album', [{ title: 'Jam\r\nreprise', track: 1, disk: 1 }])
+    )
     expect(lines).toEqual(['1977-05-08|Album|Jam reprise|1|1'])
+  })
+})
+
+describe('formatMp3tagLines with edited values', () => {
+  it('uses the edited date, not the looked-up one', () => {
+    expect(
+      formatMp3tagLines({
+        albumTitle: 'A',
+        artist: 'X',
+        albumArtist: 'X',
+        date: '1977',
+        tracks: [{ title: 'T', track: 1, disk: 1 }]
+      })
+    ).toEqual(['1977|A|T|1|1'])
+  })
+})
+
+describe('parseDateQuery', () => {
+  it.each([
+    ['', { kind: 'any' }],
+    ['   ', { kind: 'any' }],
+    ['1977', { kind: 'year', year: 1977 }],
+    ['1977-05', { kind: 'month', year: 1977, month: 5 }],
+    ['1977-5', { kind: 'month', year: 1977, month: 5 }],
+    ['1977-12', { kind: 'month', year: 1977, month: 12 }],
+    ['1977-05-08', { kind: 'day', date: '1977-05-08' }],
+    [' 1977-5-8 ', { kind: 'day', date: '1977-05-08' }],
+    ['1980-02-29', { kind: 'day', date: '1980-02-29' }]
+  ])('reads %j', (text, expected) => {
+    expect(parseDateQuery(text)).toEqual(expected)
+  })
+
+  it.each([
+    '77',
+    '77-5',
+    '1977-13',
+    '1977-00',
+    '1977-02-30',
+    '1981-02-29',
+    '05/08/1977',
+    '08-05-1977',
+    'May 1977',
+    '1977-05-08x'
+  ])('rejects %j', (text) => {
+    expect(parseDateQuery(text)).toBeNull()
   })
 })

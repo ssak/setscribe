@@ -14,6 +14,8 @@ function createWindow(): void {
   const win = new BrowserWindow({
     width: 1100,
     height: 760,
+    minWidth: 640,
+    minHeight: 480,
     show: false,
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),

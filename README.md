@@ -1,0 +1,324 @@
+# Setlist tagger
+
+A desktop app that looks up a concert on [setlist.fm](https://www.setlist.fm) and uses the setlist to tag a recording of that show. It can:
+
+- **Export an Mp3tag import file**: a text file of `date|album|title|track|disc` rows for Mp3tag's _Text file → Tag_ import.
+- **Write tags straight into audio files**: FLAC, MP3, AAC, and AAC or ALAC in M4A. It compares each file's existing tags with the new values field by field and writes only the fields you tick.
+
+It's built for live-recording collections (Grateful Dead tapes in particular). Those folders often have a tuning track, songs split across several files, odd track numbering and typo-ridden titles, and the matching logic is designed around that.
+
+Built with Electron 45, React 19, TypeScript 6 and electron-vite, with tag writing for MP3/AAC/M4A by [node-taglib-sharp](https://github.com/benrr101/node-taglib-sharp). It's a port and extension of the original Python script, [`setlist.py`](setlist.py).
+
+---
+
+## Contents
+
+- [Quick start](#quick-start)
+- [The setlist.fm API key](#the-setlistfm-api-key)
+- [Running for development](#running-for-development)
+- [Packaging a standalone app](#packaging-a-standalone-app)
+- [Server deployment](#server-deployment)
+- [How it works](#how-it-works)
+- [Project layout](#project-layout)
+- [Testing](#testing)
+- [Troubleshooting](#troubleshooting)
+
+---
+
+## Quick start
+
+```bash
+npm install
+export SETLISTFM_API_KEY=your-key   # see below
+npm run dev
+```
+
+1. Enter a band (default **Grateful Dead**) and, optionally, a date in `yyyy-mm-dd` form, then click **Find shows**:
+   - **No date:** browse every year the band played, then expand a year to see its shows in date order.
+   - **A year (`1977`) or year and month (`1977-05`):** all matching shows, in date order.
+   - **A full date (`1977-05-08`):** that day's show (or early and late shows).
+
+   Nothing opens until you click **Open** on a show, and each new search closes the show that was open.
+
+   If the band name is ambiguous ("grateful", "genesis"), you choose from a list of bands with setlist.fm's description of each.
+
+2. Check the album title. If the show doesn't fit `yyyy-mm-dd Venue - City, State`, you're asked for one.
+3. Edit anything in the editor if needed: album title, artist, album artist, date, and the track list (titles, disc numbers, adding, deleting and reordering tracks).
+4. Choose an export:
+   - **Text file for Mp3tag**: copy the rows or save them as a `.txt` file.
+   - **Write to audio files**: pick the show's folder, check the file-to-song pairing and the comparison grid, tick the fields to write, then click **Write**.
+
+---
+
+## The setlist.fm API key
+
+The app needs a free setlist.fm API key (free for non-commercial use). Apply at <https://www.setlist.fm/settings/api>.
+
+The key is read from the **`SETLISTFM_API_KEY` environment variable** by the Electron main process. It never reaches the web page. There's no settings screen yet, so the variable has to be visible to the app when it starts:
+
+| How you start the app             | How to provide the key                                                                                                                                           |
+| --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run dev` / `npm run preview` | `export SETLISTFM_API_KEY=…` in the same shell, or `SETLISTFM_API_KEY=… npm run dev`                                                                             |
+| Packaged app on **Windows**       | `setx SETLISTFM_API_KEY "…"` once (or _System Properties → Environment Variables_), then start the app from the Start menu                                       |
+| Packaged app on **macOS**         | `launchctl setenv SETLISTFM_API_KEY "…"` (lasts until reboot), or start it from Terminal: `SETLISTFM_API_KEY=… /Applications/Setlist.app/Contents/MacOS/Setlist` |
+| Packaged **Linux** AppImage       | `SETLISTFM_API_KEY=… ./Setlist-0.1.0.AppImage`, or add the variable to your desktop session's environment                                                        |
+
+Never commit the key. Keep it in a file outside the repo (for example `~/.config/setlist.env`) and `source` it.
+
+---
+
+## Running for development
+
+### Requirements
+
+- **Node.js 22 or newer** (developed on Node 24) and npm.
+- On **WSL2**: Windows 11's WSLg, for the app window, and these libraries, which Electron needs:
+  ```bash
+  sudo apt install -y libnss3 libnspr4 libasound2t64
+  ```
+
+`npm install` downloads Electron's binary. If that download was interrupted and `npm run dev` says _"Electron uninstall"_, run `node node_modules/electron/install.js`.
+
+### Ways to run
+
+| Command                           | What it does                                                                                                                                                        |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run dev`                     | Starts the app with hot reload. Renderer (React) changes appear instantly; main/preload changes restart the app. React DevTools is loaded automatically (dev only). |
+| `npm run build`                   | Type-checks, then builds main, preload and renderer into `out/`.                                                                                                    |
+| `npm run preview`                 | Runs the built app from `out/`, close to how the packaged app behaves.                                                                                              |
+| `npm test`                        | Runs all unit tests once (Vitest).                                                                                                                                  |
+| `npm run test:watch`              | Re-runs affected tests as you edit.                                                                                                                                 |
+| `npm run coverage`                | Tests plus a coverage report (`coverage/`).                                                                                                                         |
+| `npm run typecheck`               | TypeScript checks for the Node side and the web side.                                                                                                               |
+| `npm run lint` / `npm run format` | ESLint / Prettier.                                                                                                                                                  |
+
+### Debugging in VS Code
+
+`.vscode/launch.json` has a **Debug All** configuration. It starts the app with source maps and attaches to both the main process (Node debugger) and the renderer (Chrome debugger), so breakpoints work in `src/main/**` and `src/renderer/**`. Recommended extensions (ESLint, Prettier, Error Lens, Pretty TypeScript Errors) are listed in `.vscode/extensions.json`, and VS Code offers to install them.
+
+You can also open Chromium DevTools in the running app with **Ctrl+Shift+I**. The **Components** and **Profiler** tabs come from React DevTools.
+
+---
+
+## Packaging a standalone app
+
+Packaging uses [electron-builder](https://www.electron.build), configured in [`electron-builder.yml`](electron-builder.yml). Output goes to `dist/`.
+
+| Command                                            | Produces                                                                                                                                           |
+| -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run package`                                  | An unpacked app folder for the current OS, e.g. `dist/linux-unpacked/setlistapp`. This is the quickest way to test a packaged build; no installer. |
+| `npm run dist`                                     | The installer for the current OS: **Windows** NSIS `.exe`, **macOS** `.dmg`, **Linux** `.AppImage`.                                                |
+| `npx electron-builder --win` / `--mac` / `--linux` | A specific platform (after `npm run build`).                                                                                                       |
+
+What ends up in the package: the built `out/` folder, `package.json`, and the runtime `dependencies` (notably `node-taglib-sharp`), inside `resources/app.asar`. The unpacked Linux app is about 290 MB, mostly Electron itself.
+
+**Building for each platform:**
+
+- **Build on the target OS** where you can. macOS `.dmg` files can only be built (and signed) on macOS.
+- **Windows from WSL:** to build the Windows installer from a WSL checkout, run `npm install` and `npm run dist` from a Windows shell in a Windows-side copy of the repo. Cross-building Windows targets on Linux requires Wine.
+- **No app icon yet:** add `build/icon.png` (512×512), and `build/icon.ico` / `build/icon.icns` for Windows / macOS. `directories.buildResources` already points at `build/`.
+- **Unsigned builds:** builds are unsigned, so Windows SmartScreen and macOS Gatekeeper will warn. Signing needs a code-signing certificate configured in electron-builder.
+- **Metadata:** set `author` (and ideally a real `description`) in `package.json`. electron-builder warns that `author` is missing, and Linux `.deb`/`.rpm` targets require it.
+
+Remember that the packaged app still needs `SETLISTFM_API_KEY` in its environment (see above).
+
+---
+
+## Server deployment
+
+**There is no server to deploy.** This is a desktop application:
+
+- **Nothing listens on a port.** There's no web server or backend service.
+- **setlist.fm is called directly** from the user's machine, from the Electron main process.
+- **Audio files are read and written locally,** wherever the app runs.
+
+What _can_ run on a server:
+
+- **Building installers on a build server or CI:** `npm ci && npm test && npm run dist` on runners for each OS (Windows, macOS, Linux), keeping the files under `dist/` as build artifacts. The tests don't need network access or an API key.
+- **Tagging files that live on a NAS or file server:** run the desktop app on a workstation that has the share mounted, and choose the folder on the share. Writes are safe over network shares (see [Safety](#safety)). The app does need write permission on the folder, because it creates a temporary file there.
+
+Running it headless (for example as a scheduled job on a server) isn't supported. Electron needs a display, and choosing pairings and fields is a manual step. The core logic is in plain TypeScript modules that don't depend on the UI (`src/main/audio/`, `src/main/setlistfm.ts`, `src/shared/`), so a command-line or service front end could be built on them. The `setlist.py` script shows that shape.
+
+---
+
+## How it works
+
+### Architecture
+
+Electron runs two kinds of process, and this app keeps privileged work in the main one:
+
+```
+┌──────────────── Renderer (React, sandboxed web page) ────────────────┐
+│ App → AlbumEditor, TitlePrompt, TextExport, AudioExport               │
+│ Calls window.api.* only                                               │
+└──────────────────────────────┬───────────────────────────────────────┘
+                   preload: contextBridge exposes window.api
+                   (setlist.lookup/saveText, audio.pickFolder/rescan/write/onProgress)
+┌──────────────────────────────┴───────────────────────────────────────┐
+│ Main process (Node)                                                   │
+│ exports.ts: IPC handlers, file dialogs, folder scan, write validation │
+│ setlistfm.ts: setlist.fm API (net.fetch)                              │
+│ audio/: format detection and tag reading/writing                      │
+└───────────────────────────────────────────────────────────────────────┘
+```
+
+- **The page can't touch the disk directly.** It can only ask the main process to do specific things through `window.api`, with `contextIsolation` on.
+- **The API key stays in the main process.**
+- **Writes are restricted to the folder you picked** in the folder dialog, and only to audio files the main process found there.
+- **Links open in your browser,** and only `http(s)` and `mailto` links are followed.
+
+### 1. Finding the show ([`src/main/setlistfm.ts`](src/main/setlistfm.ts), [`ShowFinder.tsx`](src/renderer/src/ShowFinder.tsx))
+
+- **Band:** _Grateful Dead_ uses a built-in MusicBrainz ID. Other bands are found with setlist.fm's artist search (`/search/artists`, sorted by relevance).
+  - **Picked automatically** only when exactly one band's name matches what you typed (ignoring case, punctuation and a leading "The") _and_ setlist.fm ranks it first. "phish" goes straight to Phish.
+  - **Otherwise you choose** from a list, with exact name matches first and setlist.fm's description of each band ("English rock band", "Grateful Dead tribute band"). "grateful" matches a tribute band called _Grateful_, so you're asked.
+  - **Page 2 is checked too** when page 1 has no exact name match ("the band" finds _The Band_ there). **More bands…** loads further pages.
+- **Date:** typed as `yyyy`, `yyyy-mm` or `yyyy-mm-dd` (single-digit months and days are accepted); anything else is refused before searching.
+  - **Full date:** `/search/setlists?artistMbid=…&date=dd-MM-yyyy`, listed like any other search.
+  - **Year or year and month:** every page of `/search/setlists?artistMbid=…&year=yyyy`, filtered to the month, oldest first.
+  - **No date:** the first and last years come from the newest and oldest pages of `/artist/{mbid}/setlists` (two requests). Each year is then counted in the background with one request, and years with no shows are hidden (for the Grateful Dead, 1996–2014). Expanding a year lists its shows, oldest first.
+- **Opening a show** only happens when you click **Open**, even when a search finds a single show. Each new search closes the open show (and any unsaved edits to it). Opening uses the copy already fetched for the list, otherwise `/setlist/{id}`.
+- **Pacing:** setlist.fm allows about 2 requests a second, so requests are spaced at least 550 ms apart. Requests you're waiting for go ahead of background year counts, and a _429 Too Many Requests_ is retried once after a pause.
+- **Caching:** everything fetched is kept for the session, so browsing back and forth costs no extra requests.
+- **Track numbers:** songs are numbered continuously across sets (1…N).
+- **Disc numbers:** each new set starts a new disc, and encores stay on the previous set's disc.
+- **Networking:** requests go through Electron's `net.fetch` (Chromium networking). That means IPv4/IPv6 fallback, system proxies and a 15-second timeout. It sends `Accept-Language: en`, because setlist.fm rejects locales such as `en-US` with _406_.
+- **Errors:** 404 means "no results". Other errors become plain-language messages (bad key, rate-limited, offline, timed out, setlist.fm down).
+
+### 2. Album title ([`src/shared/setlist-types.ts`](src/shared/setlist-types.ts))
+
+- **Format:** `yyyy-mm-dd Venue - City, State`, e.g. `1977-05-08 Barton Hall, Cornell University - Ithaca, NY`.
+- **When you're asked instead:** if there's no state (common outside the US), no city, an "Unknown Venue", a venue name already containing " - ", or a date that isn't valid, the app asks you for the title. The suggestion it prefills falls back to the country where the state is missing.
+
+### 3. Editing ([`src/renderer/src/AlbumEditor.tsx`](src/renderer/src/AlbumEditor.tsx))
+
+The downloaded show becomes an editable album, and both exports use the edited version.
+
+- **Album fields:** album title, artist, album artist (which follows artist while they're equal) and date.
+- **Track list:** edit titles and disc numbers, add, delete and reorder tracks.
+- **Numbering:** track numbers always follow list order.
+- **Stable ids:** each track has an id that never changes, so file pairings survive edits.
+- **Exports wait for a complete album:** they're disabled while there's no album title, no tracks, or an untitled track. They're disabled rather than hidden, so a chosen folder isn't lost.
+
+### 4. Pairing audio files with songs ([`src/shared/audio-match.ts`](src/shared/audio-match.ts))
+
+A folder's files rarely line up one-to-one with a setlist. Pairing tries the strongest evidence first and never pairs out of order:
+
+1. **Existing titles, in order.** Files and songs are aligned like a diff: the pairing keeps both lists in order and maximises total title similarity.
+   - _Similarity_ ignores case, punctuation, accents and filler words.
+   - It accepts subsets: "You Ain't Woman Enough" matches "…(to Take My Man)".
+   - It tolerates one typo per word of five or more letters: "Unclde" matches "Uncle".
+   - Matches scoring below 0.6 are ignored.
+   - Between two confident matches, leftover files and songs are paired in order _only if their counts are equal_. Files titled tuning, crowd, banter and the like are never filled in this way.
+
+   This places tuning tracks and songs split across files correctly. On gd85-09-03, for example, all 19 songs pair correctly, and the tuning track plus the two _Cryptical Envelopment_ parts of _That's It for the Other One_ are left for you.
+
+2. **Track numbers,** used if titles confidently place fewer than half the songs (for example missing titles, or "Track 01").
+   - The number comes from the `TRACKNUMBER`/`DISCNUMBER` tags, or failing that the file name (`d1t03`, `1-03`, `03 Title`, `t03`).
+   - Combined disc/track numbers such as `TRACKNUMBER=302` (disc 3, track 2, as used by many tapers and Roon) are decoded.
+   - Per-disc numbering (d1t01…, d2t01…) is made continuous.
+   - If the file names alone pair more files than the tags do, the names win.
+3. **You decide the rest.** Each file has a song picker, with _Reset to automatic matching_ to undo your changes.
+   - Anything doubtful is left as _don't tag_.
+   - Writing is blocked while two files point to the same song.
+   - A banner warns when the folder's file count differs from the setlist's track count.
+
+### 5. Comparing and writing tags
+
+The comparison grid shows, for each file and field, the new value and the file's current value. Changed cells are highlighted and the old value is struck through.
+
+- **Fields written:** TITLE, TRACKNUMBER, TRACKTOTAL, DISCNUMBER, DISCTOTAL, ALBUM, ARTIST, ALBUMARTIST and DATE (`yyyy-mm-dd`, or as much as is known).
+- **Choosing fields:** every cell has a checkbox, with _select all_ per column, a global **Select all**, and **Select changed only**.
+- **Removing a tag:** a blank value means "remove this tag".
+- **Other tags are kept:** tags the app doesn't manage (genre, comments, Roon tags…) and cover art are left untouched. They're shown under "N other tags".
+
+**Format detection** ([`src/main/audio/detect.ts`](src/main/audio/detect.ts)) reads each file's first bytes: `fLaC`, MPEG or ADTS sync words (also after an ID3 tag), or an MP4 `ftyp`. It falls back to the extension. If the two disagree, the content wins and the file is flagged, e.g. _"Named .mp3 but contains FLAC audio."_
+
+**Tag formats** (one module each in [`src/main/audio/`](src/main/audio/)):
+
+| Module    | Files                        | Tags                                | Notes                                                                                                                                                                                                                                                                                                               |
+| --------- | ---------------------------- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `flac.ts` | `.flac`                      | Vorbis comments                     | Our own reader/writer. It replaces only the comment block, reuses padding so the file size barely changes, and keeps every other block (pictures, seek tables, cue sheets) and any ID3 prefix.                                                                                                                      |
+| `id3.ts`  | `.mp3`, raw ADTS `.aac`      | ID3v2.3 (v2.4 kept if already used) | Written with node-taglib-sharp. Dates use `TYER` + `TDAT` in the spec's **DDMM** order (the library would write MMDD); v2.4 files get `TDRC`. Artist, album artist and composer are read and written whole, so **AC/DC** isn't split on ID3v2.3's "/" separator. No ID3v1 tag is added if the file didn't have one. |
+| `mp4.ts`  | `.m4a`, `.mp4` (AAC or ALAC) | iTunes-style atoms                  | Written with node-taglib-sharp; the date goes in `©day`. If a file has no `udta` box (the library crashes on those), an empty `udta/meta/ilst` is added first and every `stco`/`co64` chunk offset is moved so the audio is still found.                                                                            |
+
+### Safety
+
+Every write goes through [`safe-write.ts`](src/main/audio/safe-write.ts):
+
+1. **Build a temporary copy** next to the original. FLAC is rewritten as a stream; the other formats are copied and then edited.
+2. **Check it:**
+   - FLAC: the size must equal the new header plus the original audio.
+   - MP3, AAC and M4A: every written field must read back exactly as intended.
+3. **Swap it in,** with the original's permissions, by renaming it over the original.
+
+Any failure removes the temp file and leaves the original byte-for-byte unchanged. The audio data itself is never decoded or re-encoded.
+
+### Text export
+
+The text export is UTF-8 with a BOM and CRLF line endings, so Mp3tag on Windows reads non-ASCII titles correctly. A `|` inside a field becomes `/`, and line breaks become spaces, so each row always has five columns.
+
+---
+
+## Project layout
+
+```
+src/
+  main/                      Electron main process (Node)
+    index.ts                 window creation, security settings, DevTools in dev
+    exports.ts               IPC handlers: lookup, save text, pick/rescan folder, write tags
+    setlistfm.ts             setlist.fm API client and setlist → album conversion
+    audio/
+      index.ts               public API: listAudioFiles, detectFormat, readAudioTags, writeAudioTags
+      types.ts               TagHandler interface every format implements
+      detect.ts              folder listing and content-based format detection
+      flac.ts                FLAC Vorbis comments
+      id3.ts                 MP3 and AAC (ID3v2)
+      mp4.ts                 M4A/MP4 (AAC, ALAC) and the udta/chunk-offset fix
+      taglib.ts              shared node-taglib-sharp plumbing (write to copy, verify)
+      safe-write.ts          temp-file-then-rename replacement
+    test-utils/              fixture builders (FLAC, MP3, AAC, MP4, ID3) and temp folders
+  preload/                   window.api bridge (contextBridge)
+  renderer/                  React UI
+    src/App.tsx              finder, title prompt, editor, export tabs
+    src/ShowFinder.tsx       band and date search, band picker, browsing
+    src/YearBrowser.tsx      years with show counts, expandable
+    src/ShowList.tsx         shows in date order with Open buttons
+    src/AlbumEditor.tsx      editable album and track list
+    src/AudioExport.tsx      folder pairing, comparison grid, field selection, writing
+    src/TextExport.tsx       Mp3tag rows: preview, copy, save
+    src/TitlePrompt.tsx      album-title dialog
+  shared/                    pure logic used by both sides
+    setlist-types.ts         shared types, dates, album title rules, Mp3tag rows
+    audio-match.ts           pairing files with songs (titles, numbers, file names)
+    tag-fields.ts            the fields written, comparison helpers
+setlist.py                   the original Python script this app grew from
+```
+
+---
+
+## Testing
+
+There are about 500 Vitest unit tests, with every function covered. Coverage is reported by `npm run coverage`.
+
+- **Shared logic and the main process** run in Node. The audio tests build small but valid FLAC, MP3, ADTS-AAC and M4A files (AAC and ALAC, with the movie header first or last, 64-bit offsets, and existing tags). They write to them, read the tags back, and check that the audio bytes and chunk offsets are intact and that failures leave files unchanged.
+- **Electron** (dialogs, IPC, `net.fetch`) is mocked, so tests need no network or API key.
+- **React components** run in jsdom with Testing Library, against a mocked `window.api`.
+
+Tests sit next to the code they cover (`*.test.ts` / `*.test.tsx`). Shared helpers live in `src/main/test-utils/` and `src/renderer/src/test-utils/`.
+
+---
+
+## Troubleshooting
+
+| Symptom                                                           | Cause / fix                                                                                                                                     |
+| ----------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| "Set the SETLISTFM_API_KEY environment variable…"                 | The app was started without the key. See [the API key section](#the-setlistfm-api-key).                                                         |
+| "setlist.fm rejected the API key"                                 | The key is wrong or revoked; check it on setlist.fm.                                                                                            |
+| "Couldn't reach setlist.fm…" / "…didn't answer within 15 seconds" | You're offline, or a firewall or proxy is blocking `api.setlist.fm`.                                                                            |
+| "No shows found for … in/on …"                                    | setlist.fm has no show for that band and date. Check the date, or leave it empty to browse the band's years.                                    |
+| `npm run dev`: "Electron uninstall"                               | Electron's binary didn't download: `node node_modules/electron/install.js`.                                                                     |
+| WSL: `libnspr4.so: cannot open shared object file`                | `sudo apt install -y libnss3 libnspr4 libasound2t64`                                                                                            |
+| Files pair with the wrong songs                                   | Check the pairing column before writing, and use the song pickers. Matching uses titles first; files with no titles fall back to track numbers. |
+| A write fails with "…didn't save correctly"                       | The read-back check caught a value the format couldn't store (e.g. track number 0). The original file is unchanged.                             |
+| A write fails with `EBUSY` / `EPERM`                              | Another program (a player, Roon, Mp3tag) has the file open, or the folder is read-only. Close it and try again.                                 |

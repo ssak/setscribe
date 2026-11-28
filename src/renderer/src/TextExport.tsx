@@ -2,13 +2,14 @@ import { useState } from 'react'
 import { formatMp3tagLines, type ExportRequest } from '../../shared/setlist-types'
 import { cleanError } from './errors'
 
-/** Copy or save the Mp3tag import rows, with a table of the songs. */
+/** Copy or save the Mp3tag import rows, with a preview of what will be written. */
 export function TextExport({ request }: { request: ExportRequest }): React.JSX.Element {
   const [notice, setNotice] = useState<string | null>(null)
+  const lines = formatMp3tagLines(request)
 
   async function copy(): Promise<void> {
     try {
-      await navigator.clipboard.writeText(formatMp3tagLines(request).join('\n'))
+      await navigator.clipboard.writeText(lines.join('\n'))
       setNotice('Copied to clipboard.')
     } catch (err) {
       setNotice(`Couldn’t copy: ${cleanError(err)}`)
@@ -36,24 +37,9 @@ export function TextExport({ request }: { request: ExportRequest }): React.JSX.E
         </button>
         {notice && <span className="notice">{notice}</span>}
       </div>
-      <table>
-        <thead>
-          <tr>
-            <th className="num">Disk</th>
-            <th className="num">Track</th>
-            <th>Title</th>
-          </tr>
-        </thead>
-        <tbody>
-          {request.tracks.map((t) => (
-            <tr key={t.track}>
-              <td className="num">{t.disk}</td>
-              <td className="num">{t.track}</td>
-              <td>{t.title}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <pre className="preview" aria-label="Preview">
+        {lines.join('\n')}
+      </pre>
     </>
   )
 }

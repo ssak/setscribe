@@ -30,8 +30,10 @@ beforeEach(() => {
 })
 
 const request = {
-  show: { artist: 'A', date: '1977-05-08', venue: 'V', city: 'C', state: 'S' },
   albumTitle: 'Album',
+  artist: 'A',
+  albumArtist: 'A',
+  date: '1977-05-08',
   tracks: [{ title: 'T', track: 1, disk: 1 }]
 }
 
@@ -42,26 +44,53 @@ describe('preload bridge', () => {
   })
 
   it('exposes only the documented methods', () => {
-    expect(Object.keys(api).sort()).toEqual(['flac', 'setlist', 'versions'])
-    expect(Object.keys(api.setlist).sort()).toEqual(['lookup', 'saveText'])
-    expect(Object.keys(api.flac).sort()).toEqual(['onProgress', 'pickFolder', 'rescan', 'write'])
+    expect(Object.keys(api).sort()).toEqual(['audio', 'setlist', 'versions'])
+    expect(Object.keys(api.setlist).sort()).toEqual([
+      'countYear',
+      'findArtists',
+      'open',
+      'saveText',
+      'shows',
+      'yearRange'
+    ])
+    expect(Object.keys(api.audio).sort()).toEqual(['onProgress', 'pickFolder', 'rescan', 'write'])
   })
 
   it.each([
     [
-      'setlist.lookup',
-      () => api.setlist.lookup({ band: 'Phish' }),
-      'setlist:lookup',
-      [{ band: 'Phish' }]
+      'setlist.findArtists',
+      () => api.setlist.findArtists('Phish'),
+      'setlist:find-artists',
+      ['Phish', undefined]
     ],
+    [
+      'setlist.findArtists page',
+      () => api.setlist.findArtists('x', 2),
+      'setlist:find-artists',
+      ['x', 2]
+    ],
+    ['setlist.yearRange', () => api.setlist.yearRange('m'), 'setlist:year-range', ['m']],
+    [
+      'setlist.countYear',
+      () => api.setlist.countYear('m', 1977),
+      'setlist:count-year',
+      ['m', 1977]
+    ],
+    [
+      'setlist.shows',
+      () => api.setlist.shows('m', { year: 1977 }),
+      'setlist:shows',
+      ['m', { year: 1977 }]
+    ],
+    ['setlist.open', () => api.setlist.open('id1', 'GD'), 'setlist:open', ['id1', 'GD']],
     ['setlist.saveText', () => api.setlist.saveText(request), 'setlist:save-text', [request]],
-    ['flac.pickFolder', () => api.flac.pickFolder(), 'flac:pick-folder', []],
-    ['flac.rescan', () => api.flac.rescan(), 'flac:rescan', []],
+    ['flac.pickFolder', () => api.audio.pickFolder(), 'audio:pick-folder', []],
+    ['flac.rescan', () => api.audio.rescan(), 'audio:rescan', []],
     [
       'flac.write',
-      () => api.flac.write({ ...request, folder: '/f', pairs: [{ file: 'a.flac', track: 1 }] }),
-      'flac:write',
-      [{ ...request, folder: '/f', pairs: [{ file: 'a.flac', track: 1 }] }]
+      () => api.audio.write({ folder: '/f', files: [{ file: 'a.flac', tags: { TITLE: 'T' } }] }),
+      'audio:write',
+      [{ folder: '/f', files: [{ file: 'a.flac', tags: { TITLE: 'T' } }] }]
     ]
   ])('%s invokes %s', async (_name, call, channel, args) => {
     await expect(call()).resolves.toBe('reply')
@@ -70,15 +99,15 @@ describe('preload bridge', () => {
 
   it('flac.onProgress forwards progress events and can unsubscribe', () => {
     const cb = vi.fn()
-    const unsubscribe = api.flac.onProgress(cb)
+    const unsubscribe = api.audio.onProgress(cb)
     const [channel, handler] = m.on.mock.calls[0]
-    expect(channel).toBe('flac:progress')
+    expect(channel).toBe('audio:progress')
 
     handler({ sender: 'ignored' }, { done: 1, total: 3 })
     expect(cb).toHaveBeenCalledWith({ done: 1, total: 3 })
 
     unsubscribe()
-    expect(m.removeListener).toHaveBeenCalledWith('flac:progress', handler)
+    expect(m.removeListener).toHaveBeenCalledWith('audio:progress', handler)
   })
 
   it('reports the runtime versions', () => {

@@ -1,21 +1,11 @@
-import {
-  mkdir,
-  mkdtemp,
-  readdir,
-  readFile,
-  rename,
-  rm,
-  stat,
-  writeFile,
-  chmod
-} from 'node:fs/promises'
+import { mkdtemp, readdir, readFile, rename, rm, stat, writeFile, chmod } from 'node:fs/promises'
 import type { Stats } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   buildVorbisComment,
-  listFlacFiles,
+  flac,
   mergeTags,
   parseVorbisComment,
   readFlacTags,
@@ -30,7 +20,7 @@ import {
   listBlocks,
   makeFlac,
   streamInfo
-} from './test-utils/flac-fixture'
+} from '../test-utils/flac-fixture'
 
 // Wrap rename and stat so tests can make the final steps fail.
 vi.mock('node:fs/promises', async (importOriginal) => {
@@ -112,6 +102,10 @@ describe('mergeTags', () => {
     expect(mergeTags(['TITLESORT=x'], { TITLE: 'y' })).toEqual(['TITLESORT=x', 'TITLE=y'])
   })
 
+  it('removes a tag when its new value is empty', () => {
+    expect(mergeTags(['ALBUMARTIST=Old', 'TITLE=x'], { albumartist: '' })).toEqual(['TITLE=x'])
+  })
+
   it('keeps "=" characters inside values', () => {
     expect(mergeTags([], { COMMENT: 'a=b' })).toEqual(['COMMENT=a=b'])
   })
@@ -156,6 +150,12 @@ describe('writeFlacTags', () => {
         `TRACKNUMBER=${TAGS.TRACKNUMBER}`
       ]
     })
+  })
+
+  it('removes tags written with an empty value', async () => {
+    const path = await put('a.flac', makeFlac({ comments: ['TITLE=Old', 'DATE=1977'] }).file)
+    await writeFlacTags(path, { DATE: '', TITLE: 'New' })
+    expect((await readFlacTags(path))?.comments).toEqual(['TITLE=New'])
   })
 
   it('reuses existing padding so the file size does not change', async () => {
@@ -275,14 +275,16 @@ describe('writeFlacTags', () => {
     const { file } = makeFlac({ comments: ['TITLE=Old'] })
     const path = await put('a.flac', file)
     const realStat = vi.mocked(stat).getMockImplementation()!
-    // First call stats the original, second the rewritten temp copy.
-    vi.mocked(stat)
-      .mockImplementationOnce(realStat)
-      .mockImplementationOnce(async (p, ...rest) => {
-        const s = (await realStat(p, ...rest)) as Stats
-        return { ...s, size: s.size - 1 } as Stats
-      })
-    await expect(writeFlacTags(path, TAGS)).rejects.toThrow(/wrong size/)
+    // Report the rewritten temp copy as one byte short.
+    vi.mocked(stat).mockImplementation(async (p, ...rest) => {
+      const s = (await realStat(p, ...rest)) as Stats
+      return String(p).endsWith('.tmp') ? ({ ...s, size: s.size - 1 } as Stats) : s
+    })
+    try {
+      await expect(writeFlacTags(path, TAGS)).rejects.toThrow(/wrong size/)
+    } finally {
+      vi.mocked(stat).mockImplementation(realStat)
+    }
     expect((await readFile(path)).equals(file)).toBe(true)
     expect(await readdir(dir)).toEqual(['a.flac'])
   })
@@ -297,27 +299,18 @@ describe('writeFlacTags', () => {
   })
 })
 
-describe('listFlacFiles', () => {
-  it('lists .flac files in natural order, skipping other files, hidden files and folders', async () => {
-    for (const name of [
-      '10 x.flac',
-      '2 x.FLAC',
-      '1 x.flac',
-      'cover.jpg',
-      '.hidden.flac',
-      'notes.txt'
-    ]) {
-      await writeFile(join(dir, name), '')
-    }
-    await mkdir(join(dir, 'sub.flac'))
-    expect(await listFlacFiles(dir)).toEqual(['1 x.flac', '2 x.FLAC', '10 x.flac'])
+describe('flac handler', () => {
+  it('reads tags grouped by key, with the codec', async () => {
+    const path = await put('a.flac', makeFlac({ comments: ['TITLE=Loser', 'artist=X'] }).file)
+    expect(await flac.readTags(path)).toEqual({
+      tags: { TITLE: ['Loser'], ARTIST: ['X'] },
+      codec: 'FLAC'
+    })
   })
 
-  it('returns an empty list for a folder with no FLAC files', async () => {
-    expect(await listFlacFiles(dir)).toEqual([])
-  })
-
-  it('rejects a folder that does not exist', async () => {
-    await expect(listFlacFiles(join(dir, 'missing'))).rejects.toThrow()
+  it('writes with the FLAC writer', async () => {
+    const path = await put('a.flac', makeFlac({ comments: ['COMMENT=keep'] }).file)
+    await flac.writeTags(path, { TITLE: 'x' })
+    expect((await flac.readTags(path)).tags).toEqual({ COMMENT: ['keep'], TITLE: ['x'] })
   })
 })

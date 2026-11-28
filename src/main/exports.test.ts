@@ -2,8 +2,12 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { ExportRequest, FlacWriteRequest, ShowInfo, Track } from '../shared/setlist-types'
-import { readFlacTags } from './flac'
+import type { ExportRequest, AudioWriteRequest, Track } from '../shared/setlist-types'
+import { readAudioTags } from './audio'
+import { readFlacTags } from './audio/flac'
+import { makeAdts } from './test-utils/aac-fixture'
+import { makeMp3 } from './test-utils/mp3-fixture'
+import { makeMp4 } from './test-utils/mp4-fixture'
 import { makeFlac } from './test-utils/flac-fixture'
 
 // ---------------------------------------------------------------------------
@@ -18,7 +22,11 @@ const m = vi.hoisted(() => ({
   window: { id: 1 } as object | null,
   showSaveDialog: vi.fn(),
   showOpenDialog: vi.fn(),
-  lookUpShow: vi.fn()
+  findArtists: vi.fn(),
+  getYearRange: vi.fn(),
+  countYearShows: vi.fn(),
+  listShows: vi.fn(),
+  openShow: vi.fn()
 }))
 
 vi.mock('electron', () => ({
@@ -27,7 +35,13 @@ vi.mock('electron', () => ({
   dialog: { showSaveDialog: m.showSaveDialog, showOpenDialog: m.showOpenDialog },
   ipcMain: { handle: (channel: string, fn: Handler) => m.handlers.set(channel, fn) }
 }))
-vi.mock('./setlistfm', () => ({ lookUpShow: m.lookUpShow }))
+vi.mock('./setlistfm', () => ({
+  findArtists: m.findArtists,
+  getYearRange: m.getYearRange,
+  countYearShows: m.countYearShows,
+  listShows: m.listShows,
+  openShow: m.openShow
+}))
 
 const event = { sender: { send: vi.fn() } }
 const invoke = (channel: string, ...args: unknown[]): Promise<unknown> => {
@@ -38,20 +52,19 @@ const invoke = (channel: string, ...args: unknown[]): Promise<unknown> => {
 
 // ---------------------------------------------------------------------------
 
-const show: ShowInfo = {
-  artist: 'Grateful Dead',
-  date: '1977-05-08',
-  venue: 'Barton Hall',
-  city: 'Ithaca',
-  state: 'NY'
-}
 const tracks: Track[] = [
   { title: 'Minglewood', track: 1, disk: 1 },
   { title: 'Loser', track: 2, disk: 1 },
   { title: 'Scarlet Begonias', track: 3, disk: 2 }
 ]
 const ALBUM = '1977-05-08 Barton Hall - Ithaca, NY'
-const request: ExportRequest = { show, albumTitle: ALBUM, tracks }
+const request: ExportRequest = {
+  albumTitle: ALBUM,
+  artist: 'Grateful Dead',
+  albumArtist: 'Grateful Dead',
+  date: '1977-05-08',
+  tracks
+}
 
 let dir: string
 
@@ -61,7 +74,9 @@ beforeEach(async () => {
   m.window = { id: 1 }
   m.showSaveDialog.mockReset()
   m.showOpenDialog.mockReset()
-  m.lookUpShow.mockReset()
+  for (const f of [m.findArtists, m.getYearRange, m.countYearShows, m.listShows, m.openShow]) {
+    f.mockReset()
+  }
   event.sender.send.mockReset()
   // Fresh module per test so the remembered folder doesn't leak between tests.
   vi.resetModules()
@@ -75,7 +90,7 @@ afterEach(async () => {
 
 async function pickFolder(): Promise<{ folder: string; files: unknown[] }> {
   m.showOpenDialog.mockResolvedValueOnce({ canceled: false, filePaths: [dir] })
-  return (await invoke('flac:pick-folder')) as { folder: string; files: unknown[] }
+  return (await invoke('audio:pick-folder')) as { folder: string; files: unknown[] }
 }
 
 // ---------------------------------------------------------------------------
@@ -83,26 +98,37 @@ async function pickFolder(): Promise<{ folder: string; files: unknown[] }> {
 describe('registerSetlistHandlers', () => {
   it('registers every IPC channel', () => {
     expect([...m.handlers.keys()].sort()).toEqual([
-      'flac:pick-folder',
-      'flac:rescan',
-      'flac:write',
-      'setlist:lookup',
-      'setlist:save-text'
+      'audio:pick-folder',
+      'audio:rescan',
+      'audio:write',
+      'setlist:count-year',
+      'setlist:find-artists',
+      'setlist:open',
+      'setlist:save-text',
+      'setlist:shows',
+      'setlist:year-range'
     ])
   })
 })
 
-describe('setlist:lookup', () => {
-  it('passes the query to lookUpShow', async () => {
-    m.lookUpShow.mockResolvedValueOnce('result')
-    expect(await invoke('setlist:lookup', { band: 'Phish' })).toBe('result')
-    expect(m.lookUpShow).toHaveBeenCalledWith({ band: 'Phish' })
-  })
-
-  it('uses an empty query when none is sent', async () => {
-    m.lookUpShow.mockResolvedValueOnce('result')
-    await invoke('setlist:lookup')
-    expect(m.lookUpShow).toHaveBeenCalledWith({})
+describe('setlist lookups', () => {
+  it.each([
+    ['setlist:find-artists', ['Phish'], 'findArtists', ['Phish', undefined]],
+    ['setlist:find-artists', ['the band', 3], 'findArtists', ['the band', 3]],
+    ['setlist:year-range', ['mbid'], 'getYearRange', ['mbid']],
+    ['setlist:count-year', ['mbid', 1977], 'countYearShows', ['mbid', 1977]],
+    [
+      'setlist:shows',
+      ['mbid', { year: 1977, month: 5 }],
+      'listShows',
+      ['mbid', { year: 1977, month: 5 }]
+    ],
+    ['setlist:open', ['bd60516', 'Grateful Dead'], 'openShow', ['bd60516', 'Grateful Dead']]
+  ] as const)('%s passes its arguments through', async (channel, args, fn, expected) => {
+    const mock = m[fn] as ReturnType<typeof vi.fn>
+    mock.mockResolvedValueOnce('result')
+    expect(await invoke(channel, ...args)).toBe('result')
+    expect(mock).toHaveBeenCalledWith(...expected)
   })
 })
 
@@ -163,10 +189,10 @@ describe('setlist:save-text', () => {
   })
 })
 
-describe('flac:pick-folder', () => {
+describe('audio:pick-folder', () => {
   it('returns null when the dialog is cancelled', async () => {
     m.showOpenDialog.mockResolvedValueOnce({ canceled: true, filePaths: [] })
-    expect(await invoke('flac:pick-folder')).toBeNull()
+    expect(await invoke('audio:pick-folder')).toBeNull()
   })
 
   it('opens a folder picker, parented to the window when there is one', async () => {
@@ -180,7 +206,7 @@ describe('flac:pick-folder', () => {
     expect(m.showOpenDialog.mock.calls[1]).toHaveLength(1)
   })
 
-  it('reads numbers from tags first, then file names, and keeps titles for reference', async () => {
+  it('reads every existing tag, and numbers from tags first, then file names', async () => {
     await writeFile(
       join(dir, '01 x.flac'),
       makeFlac({ comments: ['TITLE=Wrong title', 'tracknumber=3/12', 'DISCNUMBER=2'] }).file
@@ -198,7 +224,10 @@ describe('flac:pick-folder', () => {
           title: 'Wrong title',
           trackNumber: 3,
           discNumber: 2,
-          numberSource: 'tag'
+          numberSource: 'tag',
+          format: 'flac',
+          codec: 'FLAC',
+          tags: { TITLE: ['Wrong title'], TRACKNUMBER: ['3/12'], DISCNUMBER: ['2'] }
         },
         {
           name: '10 broken.flac',
@@ -212,147 +241,248 @@ describe('flac:pick-folder', () => {
           title: 'Loser',
           trackNumber: 2,
           discNumber: 1,
-          numberSource: 'filename'
+          numberSource: 'filename',
+          format: 'flac',
+          codec: 'FLAC',
+          tags: { TITLE: ['Loser'] }
         },
-        { name: 'untitled.flac', title: undefined }
+        { name: 'untitled.flac', format: 'flac', codec: 'FLAC', title: undefined, tags: {} }
       ]
     })
   })
 })
 
-describe('flac:rescan', () => {
+describe('audio:pick-folder with mixed formats', () => {
+  it('detects each file’s format and codec and reads its tags', async () => {
+    await writeFile(join(dir, '01.flac'), makeFlac({ comments: ['TITLE=A'] }).file)
+    await writeFile(join(dir, '02.mp3'), makeMp3().file)
+    await writeFile(join(dir, '03.aac'), makeAdts().file)
+    await writeFile(join(dir, '04.m4a'), makeMp4({ codec: 'alac', withUserData: true }).file)
+    await writeFile(join(dir, '05.mp3'), makeFlac().file)
+    const { files } = (await pickFolder()) as { files: Record<string, unknown>[] }
+    expect(files.map((f) => [f.name, f.format, f.codec, f.note])).toEqual([
+      ['01.flac', 'flac', 'FLAC', undefined],
+      ['02.mp3', 'mp3', 'MP3', undefined],
+      ['03.aac', 'aac', 'AAC', undefined],
+      ['04.m4a', 'mp4', 'ALAC (M4A)', undefined],
+      ['05.mp3', 'flac', 'FLAC', 'Named .mp3 but contains FLAC audio.']
+    ])
+    expect(files[3]).toMatchObject({
+      title: 'Existing title',
+      trackNumber: 4,
+      numberSource: 'filename'
+    })
+  })
+})
+
+describe('audio:write with mixed formats', () => {
+  it('writes each file in its own format', async () => {
+    const tags = { TITLE: 'Loser', TRACKNUMBER: '2', DATE: '1977-05-08', ARTIST: 'AC/DC' }
+    await writeFile(join(dir, 'a.flac'), makeFlac().file)
+    await writeFile(join(dir, 'b.mp3'), makeMp3().file)
+    await writeFile(join(dir, 'c.aac'), makeAdts().file)
+    await writeFile(join(dir, 'd.m4a'), makeMp4().file)
+    await writeFile(join(dir, 'e.m4a'), makeMp4({ codec: 'alac' }).file)
+    await pickFolder()
+    const names = ['a.flac', 'b.mp3', 'c.aac', 'd.m4a', 'e.m4a']
+    const results = await invoke('audio:write', {
+      folder: dir,
+      files: names.map((file) => ({ file, tags }))
+    })
+    expect(results).toEqual(names.map((file) => ({ file, ok: true })))
+    const formats = ['flac', 'mp3', 'aac', 'mp4', 'mp4'] as const
+    for (const [i, name] of names.entries()) {
+      const { tags: read } = await readAudioTags(join(dir, name), formats[i])
+      expect(read).toMatchObject({
+        TITLE: ['Loser'],
+        TRACKNUMBER: ['2'],
+        DATE: ['1977-05-08'],
+        ARTIST: ['AC/DC']
+      })
+    }
+  })
+
+  it('reports a file it can’t identify without stopping the others', async () => {
+    await writeFile(join(dir, 'a.mp3'), makeMp3().file)
+    await writeFile(join(dir, 'b.mp3'), 'not audio at all')
+    await pickFolder()
+    const results = await invoke('audio:write', {
+      folder: dir,
+      files: [
+        { file: 'b.mp3', tags: { TITLE: 'x' } },
+        { file: 'a.mp3', tags: { TITLE: 'y' } }
+      ]
+    })
+    expect(results).toEqual([
+      { file: 'b.mp3', ok: false, error: expect.any(String) },
+      { file: 'a.mp3', ok: true }
+    ])
+  })
+})
+
+describe('audio:pick-folder with combined disc/track numbers', () => {
+  it('decodes TRACKNUMBER=101 as disc 1, track 1 when there is no DISCNUMBER', async () => {
+    await writeFile(join(dir, 'gd73d1t01.flac'), makeFlac({ comments: ['TRACKNUMBER=101'] }).file)
+    await writeFile(join(dir, 'gd73d3t02.flac'), makeFlac({ comments: ['TRACKNUMBER=302'] }).file)
+    const { files } = (await pickFolder()) as { files: Record<string, unknown>[] }
+    expect(files.map((f) => [f.name, f.discNumber, f.trackNumber, f.numberSource])).toEqual([
+      ['gd73d1t01.flac', 1, 1, 'tag'],
+      ['gd73d3t02.flac', 3, 2, 'tag']
+    ])
+  })
+})
+
+describe('audio:rescan', () => {
   it('returns null before a folder has been chosen', async () => {
-    expect(await invoke('flac:rescan')).toBeNull()
+    expect(await invoke('audio:rescan')).toBeNull()
   })
 
   it('re-reads the chosen folder', async () => {
     await pickFolder()
     await writeFile(join(dir, '01.flac'), makeFlac({ comments: ['TITLE=New'] }).file)
-    expect(await invoke('flac:rescan')).toMatchObject({
+    expect(await invoke('audio:rescan')).toMatchObject({
       folder: dir,
       files: [{ name: '01.flac', title: 'New' }]
     })
   })
 })
 
-describe('flac:write', () => {
-  const write = (extra: Partial<FlacWriteRequest>): Promise<unknown> =>
-    invoke('flac:write', { ...request, folder: dir, pairs: [], ...extra })
+describe('audio:write', () => {
+  const write = (files: AudioWriteRequest['files'], folder = dir): Promise<unknown> =>
+    invoke('audio:write', { folder, files })
+
+  const ALL = {
+    TITLE: 'Scarlet Begonias',
+    TRACKNUMBER: '3',
+    TRACKTOTAL: '3',
+    DISCNUMBER: '2',
+    DISCTOTAL: '2',
+    ALBUM,
+    ARTIST: 'Grateful Dead',
+    ALBUMARTIST: 'Grateful Dead',
+    DATE: '1977-05-08'
+  }
 
   beforeEach(async () => {
     for (const name of ['a.flac', 'b.flac', 'c.flac']) {
-      await writeFile(join(dir, name), makeFlac({ comments: ['TITLE=Old', 'COMMENT=keep'] }).file)
+      await writeFile(
+        join(dir, name),
+        makeFlac({ comments: ['TITLE=Old', 'COMMENT=keep', 'DATE=1977'] }).file
+      )
     }
   })
 
-  it('writes every tag for each paired file and leaves unpaired files alone', async () => {
+  it('writes exactly the fields sent for each file and leaves other files alone', async () => {
     await pickFolder()
     const before = await readFile(join(dir, 'c.flac'))
-    const results = await write({
-      pairs: [
-        { file: 'b.flac', track: 3 },
-        { file: 'a.flac', track: 1 }
-      ]
-    })
+    const results = await write([
+      { file: 'b.flac', tags: ALL },
+      { file: 'a.flac', tags: { TITLE: 'Minglewood' } }
+    ])
     expect(results).toEqual([
-      { file: 'b.flac', title: 'Scarlet Begonias', ok: true },
-      { file: 'a.flac', title: 'Minglewood', ok: true }
+      { file: 'b.flac', ok: true },
+      { file: 'a.flac', ok: true }
     ])
     expect((await readFlacTags(join(dir, 'b.flac')))?.comments).toEqual([
       'COMMENT=keep',
-      'TITLE=Scarlet Begonias',
-      `ALBUM=${ALBUM}`,
-      'ARTIST=Grateful Dead',
-      'ALBUMARTIST=Grateful Dead',
-      'DATE=1977-05-08',
-      'TRACKNUMBER=3',
-      'TRACKTOTAL=3',
-      'DISCNUMBER=2',
-      'DISCTOTAL=2'
+      ...Object.entries(ALL).map(([k, v]) => `${k}=${v}`)
+    ])
+    expect((await readFlacTags(join(dir, 'a.flac')))?.comments).toEqual([
+      'COMMENT=keep',
+      'DATE=1977',
+      'TITLE=Minglewood'
     ])
     expect((await readFile(join(dir, 'c.flac'))).equals(before)).toBe(true)
   })
 
+  it('removes a field sent with an empty value', async () => {
+    await pickFolder()
+    await write([{ file: 'a.flac', tags: { DATE: '' } }])
+    expect((await readFlacTags(join(dir, 'a.flac')))?.comments).toEqual([
+      'TITLE=Old',
+      'COMMENT=keep'
+    ])
+  })
+
   it('reports progress after each file', async () => {
     await pickFolder()
-    await write({
-      pairs: [
-        { file: 'a.flac', track: 1 },
-        { file: 'b.flac', track: 2 }
-      ]
-    })
+    await write([
+      { file: 'a.flac', tags: { TITLE: 'x' } },
+      { file: 'b.flac', tags: { TITLE: 'y' } }
+    ])
     expect(event.sender.send.mock.calls).toEqual([
-      ['flac:progress', { done: 1, total: 2 }],
-      ['flac:progress', { done: 2, total: 2 }]
+      ['audio:progress', { done: 1, total: 2 }],
+      ['audio:progress', { done: 2, total: 2 }]
     ])
   })
 
   it('keeps going when one file fails and reports which one', async () => {
     await writeFile(join(dir, 'b.flac'), 'corrupt')
     await pickFolder()
-    const results = await write({
-      pairs: [
-        { file: 'a.flac', track: 1 },
-        { file: 'b.flac', track: 2 },
-        { file: 'c.flac', track: 3 }
-      ]
-    })
+    const results = await write([
+      { file: 'a.flac', tags: { TITLE: 'x' } },
+      { file: 'b.flac', tags: { TITLE: 'y' } },
+      { file: 'c.flac', tags: { TITLE: 'z' } }
+    ])
     expect(results).toEqual([
-      { file: 'a.flac', title: 'Minglewood', ok: true },
-      { file: 'b.flac', title: 'Loser', ok: false, error: 'Not a FLAC file (no "fLaC" marker).' },
-      { file: 'c.flac', title: 'Scarlet Begonias', ok: true }
+      { file: 'a.flac', ok: true },
+      { file: 'b.flac', ok: false, error: 'Not a FLAC file (no "fLaC" marker).' },
+      { file: 'c.flac', ok: true }
     ])
   })
 
   it('refuses to write before a folder has been chosen in the dialog', async () => {
-    await expect(write({ pairs: [{ file: 'a.flac', track: 1 }] })).rejects.toThrow(
+    await expect(write([{ file: 'a.flac', tags: { TITLE: 'x' } }])).rejects.toThrow(
       /Choose the folder again/
     )
   })
 
   it('refuses a folder other than the one chosen', async () => {
     await pickFolder()
-    await expect(
-      write({ folder: tmpdir(), pairs: [{ file: 'a.flac', track: 1 }] })
-    ).rejects.toThrow(/Choose the folder again/)
+    await expect(write([{ file: 'a.flac', tags: { TITLE: 'x' } }], tmpdir())).rejects.toThrow(
+      /Choose the folder again/
+    )
+  })
+
+  it('refuses a missing request', async () => {
+    await pickFolder()
+    await expect(invoke('audio:write')).rejects.toThrow(/Choose the folder again/)
   })
 
   it.each([
-    ['no pairs', [], /No files are paired/],
+    ['nothing to write', [], /Nothing is selected/],
     [
       'a file outside the folder',
-      [{ file: '../a.flac', track: 1 }],
-      /isn’t a FLAC file in the chosen folder/
+      [{ file: '../a.flac', tags: { TITLE: 'x' } }],
+      /isn’t an audio file in the chosen folder/
     ],
-    ['a file that does not exist', [{ file: 'z.flac', track: 1 }], /isn’t a FLAC file/],
-    ['a song not in the setlist', [{ file: 'a.flac', track: 9 }], /isn’t in the setlist/],
+    [
+      'a file that does not exist',
+      [{ file: 'z.flac', tags: { TITLE: 'x' } }],
+      /isn’t an audio file in the chosen folder/
+    ],
+    [
+      'a file name that is not text',
+      [{ file: 1, tags: { TITLE: 'x' } }],
+      /isn’t an audio file in the chosen folder/
+    ],
+    ['a file with no fields', [{ file: 'a.flac', tags: {} }], /No fields are selected/],
+    ['a file with no tags object', [{ file: 'a.flac' }], /No fields are selected/],
+    ['a field the app does not manage', [{ file: 'a.flac', tags: { COMMENT: 'x' } }], /"COMMENT"/],
+    ['a lower-case field name', [{ file: 'a.flac', tags: { title: 'x' } }], /"title"/],
+    ['a value that is not text', [{ file: 'a.flac', tags: { TITLE: 3 } }], /"TITLE"/],
     [
       'the same file twice',
       [
-        { file: 'a.flac', track: 1 },
-        { file: 'a.flac', track: 2 }
+        { file: 'a.flac', tags: { TITLE: 'x' } },
+        { file: 'a.flac', tags: { TITLE: 'y' } }
       ],
       /listed twice/
-    ],
-    [
-      'the same song twice',
-      [
-        { file: 'a.flac', track: 1 },
-        { file: 'b.flac', track: 1 }
-      ],
-      /same song/
     ]
-  ])('rejects %s without touching any file', async (_label, pairs, message) => {
+  ])('rejects %s without touching any file', async (_label, files, message) => {
     await pickFolder()
     const before = await readFile(join(dir, 'a.flac'))
-    await expect(write({ pairs })).rejects.toThrow(message)
+    await expect(write(files as AudioWriteRequest['files'])).rejects.toThrow(message)
     expect((await readFile(join(dir, 'a.flac'))).equals(before)).toBe(true)
-  })
-
-  it('rejects a request without an album title', async () => {
-    await pickFolder()
-    await expect(write({ albumTitle: '', pairs: [{ file: 'a.flac', track: 1 }] })).rejects.toThrow(
-      /album title is required/
-    )
   })
 })

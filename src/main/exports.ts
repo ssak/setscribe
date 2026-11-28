@@ -1,20 +1,21 @@
 // IPC handlers for the two export paths: an Mp3tag text file, or tags
-// written straight into a folder of FLAC files.
+// written straight into a folder of audio files (FLAC, MP3, AAC, ALAC/AAC in M4A).
 
 import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { app, BrowserWindow, dialog, ipcMain, type IpcMainInvokeEvent } from 'electron'
 import { formatMp3tagLines } from '../shared/setlist-types'
 import type {
+  ShowQuery,
   ExportRequest,
-  FlacFolder,
-  FlacWriteRequest,
-  FlacWriteResult,
-  Track
+  AudioFolder,
+  AudioWriteRequest,
+  AudioWriteResult
 } from '../shared/setlist-types'
-import { parseNumberTag, parseNumbersFromName, type FlacFileInfo } from '../shared/flac-match'
-import { listFlacFiles, readFlacTags, writeFlacTags } from './flac'
-import { lookUpShow } from './setlistfm'
+import { TAG_KEYS } from '../shared/tag-fields'
+import { parseNumbersFromName, parseTrackTags, type AudioFileInfo } from '../shared/audio-match'
+import { detectFormat, listAudioFiles, readAudioTags, writeAudioTags } from './audio'
+import { countYearShows, findArtists, getYearRange, listShows, openShow } from './setlistfm'
 
 /** Strip characters Windows/macOS/Linux don't allow in file names. */
 function safeFileName(name: string): string {
@@ -60,19 +61,22 @@ async function saveTextFile(win: BrowserWindow | null, req: ExportRequest): Prom
 }
 
 // ---------------------------------------------------------------------------
-// FLAC files
+// Audio files
 // ---------------------------------------------------------------------------
 
 /** Only the folder the user picked in the dialog may be written to. */
 let pickedFolder: string | null = null
 
-/** Read each file's existing number/title tags, falling back to the file name for numbers. */
-async function scanFolder(folder: string): Promise<FlacFolder> {
-  const names = await listFlacFiles(folder)
+/**
+ * Detect each file's format and read its existing tags. Track numbers come
+ * from the tags, falling back to the file name.
+ */
+async function scanFolder(folder: string): Promise<AudioFolder> {
+  const names = await listAudioFiles(folder)
   const files = await Promise.all(
-    names.map(async (name): Promise<FlacFileInfo> => {
+    names.map(async (name): Promise<AudioFileInfo> => {
       const fromName = parseNumbersFromName(name)
-      const byName = (): FlacFileInfo =>
+      const byName = (): AudioFileInfo =>
         fromName.track !== undefined
           ? {
               name,
@@ -82,20 +86,17 @@ async function scanFolder(folder: string): Promise<FlacFolder> {
             }
           : { name }
       try {
-        const tags = await readFlacTags(join(folder, name))
-        const get = (key: string): string | undefined =>
-          tags?.comments
-            .find((c) => c.slice(0, c.indexOf('=')).toUpperCase() === key)
-            ?.slice(key.length + 1)
-        const title = get('TITLE')
-        const trackNumber = parseNumberTag(get('TRACKNUMBER'))
-        if (trackNumber === undefined) return { ...byName(), title }
+        const { format, note } = await detectFormat(join(folder, name))
+        const { tags, codec } = await readAudioTags(join(folder, name), format)
+        const about = { format, codec, ...(note ? { note } : {}), title: tags.TITLE?.[0], tags }
+        const fromTags = parseTrackTags(tags.TRACKNUMBER?.[0], tags.DISCNUMBER?.[0])
+        if (fromTags.track === undefined) return { ...byName(), ...about }
         return {
           name,
-          title,
-          trackNumber,
-          discNumber: parseNumberTag(get('DISCNUMBER')),
-          numberSource: 'tag'
+          trackNumber: fromTags.track,
+          discNumber: fromTags.disc,
+          numberSource: 'tag',
+          ...about
         }
       } catch (err) {
         return { ...byName(), error: (err as Error).message }
@@ -105,9 +106,9 @@ async function scanFolder(folder: string): Promise<FlacFolder> {
   return { folder, files }
 }
 
-async function pickFlacFolder(win: BrowserWindow | null): Promise<FlacFolder | null> {
+async function pickAudioFolder(win: BrowserWindow | null): Promise<AudioFolder | null> {
   const options: Electron.OpenDialogOptions = {
-    title: 'Choose the folder with this show’s FLAC files',
+    title: 'Choose the folder with this show’s audio files',
     properties: ['openDirectory']
   }
   const { canceled, filePaths } = win
@@ -118,57 +119,46 @@ async function pickFlacFolder(win: BrowserWindow | null): Promise<FlacFolder | n
   return scanFolder(pickedFolder)
 }
 
-async function rescanFolder(): Promise<FlacFolder | null> {
+async function rescanFolder(): Promise<AudioFolder | null> {
   return pickedFolder ? scanFolder(pickedFolder) : null
 }
 
-function flacTags(req: FlacWriteRequest, t: Track): Record<string, string> {
-  return {
-    TITLE: t.title,
-    ALBUM: req.albumTitle,
-    ARTIST: req.show.artist,
-    ALBUMARTIST: req.show.artist,
-    DATE: req.show.date,
-    TRACKNUMBER: String(t.track),
-    TRACKTOTAL: String(req.tracks.length),
-    DISCNUMBER: String(t.disk),
-    DISCTOTAL: String(Math.max(...req.tracks.map((x) => x.disk)))
-  }
-}
-
-async function writeFlacFolder(
+async function writeAudioFolder(
   event: IpcMainInvokeEvent,
-  req: FlacWriteRequest
-): Promise<FlacWriteResult[]> {
-  checkExportRequest(req)
-  if (!pickedFolder || req.folder !== pickedFolder) {
+  req: AudioWriteRequest
+): Promise<AudioWriteResult[]> {
+  if (!pickedFolder || req?.folder !== pickedFolder) {
     throw new Error('Choose the folder again before writing tags.')
   }
-  if (!Array.isArray(req.pairs) || req.pairs.length === 0)
-    throw new Error('No files are paired with songs.')
+  if (!Array.isArray(req.files) || req.files.length === 0) {
+    throw new Error('Nothing is selected to write.')
+  }
 
-  const available = new Set(await listFlacFiles(pickedFolder))
-  const byNumber = new Map(req.tracks.map((t) => [t.track, t]))
-  const files = req.pairs.map((p) => p.file)
-  const numbers = req.pairs.map((p) => p.track)
-  const unknownFile = files.find((f) => !available.has(f))
-  if (unknownFile) throw new Error(`"${unknownFile}" isn’t a FLAC file in the chosen folder.`)
-  if (numbers.some((n) => !byNumber.has(n)))
-    throw new Error('A file is paired with a song that isn’t in the setlist.')
-  if (new Set(files).size !== files.length) throw new Error('A file is listed twice.')
-  if (new Set(numbers).size !== numbers.length)
-    throw new Error('Two files are paired with the same song.')
-
-  const results: FlacWriteResult[] = []
-  for (const [i, { file, track }] of req.pairs.entries()) {
-    const t = byNumber.get(track)!
-    try {
-      await writeFlacTags(join(pickedFolder, file), flacTags(req, t))
-      results.push({ file, title: t.title, ok: true })
-    } catch (err) {
-      results.push({ file, title: t.title, ok: false, error: (err as Error).message })
+  const available = new Set(await listAudioFiles(pickedFolder))
+  for (const { file, tags } of req.files) {
+    if (typeof file !== 'string' || !available.has(file)) {
+      throw new Error(`"${file}" isn’t an audio file in the chosen folder.`)
     }
-    event.sender.send('flac:progress', { done: i + 1, total: req.pairs.length })
+    const entries = tags && typeof tags === 'object' ? Object.entries(tags) : []
+    if (entries.length === 0) throw new Error(`No fields are selected for "${file}".`)
+    const bad = entries.find(([k, v]) => !TAG_KEYS.has(k) || typeof v !== 'string')
+    if (bad) throw new Error(`"${bad[0]}" isn’t a field this app writes.`)
+  }
+  const names = req.files.map((f) => f.file)
+  if (new Set(names).size !== names.length) throw new Error('A file is listed twice.')
+
+  const results: AudioWriteResult[] = []
+  for (const [i, { file, tags }] of req.files.entries()) {
+    try {
+      // Detect again at write time: the file may have changed since the scan.
+      const path = join(pickedFolder, file)
+      const { format } = await detectFormat(path)
+      await writeAudioTags(path, format, tags)
+      results.push({ file, ok: true })
+    } catch (err) {
+      results.push({ file, ok: false, error: (err as Error).message })
+    }
+    event.sender.send('audio:progress', { done: i + 1, total: req.files.length })
   }
   return results
 }
@@ -176,9 +166,17 @@ async function writeFlacFolder(
 // ---------------------------------------------------------------------------
 
 export function registerSetlistHandlers(): void {
-  ipcMain.handle('setlist:lookup', (_e, query) => lookUpShow(query ?? {}))
+  ipcMain.handle('setlist:find-artists', (_e, name: string, page?: number) =>
+    findArtists(name, page)
+  )
+  ipcMain.handle('setlist:year-range', (_e, mbid: string) => getYearRange(mbid))
+  ipcMain.handle('setlist:count-year', (_e, mbid: string, year: number) =>
+    countYearShows(mbid, year)
+  )
+  ipcMain.handle('setlist:shows', (_e, mbid: string, query: ShowQuery) => listShows(mbid, query))
+  ipcMain.handle('setlist:open', (_e, id: string, artist: string) => openShow(id, artist))
   ipcMain.handle('setlist:save-text', (e, req: ExportRequest) => saveTextFile(windowOf(e), req))
-  ipcMain.handle('flac:pick-folder', (e) => pickFlacFolder(windowOf(e)))
-  ipcMain.handle('flac:rescan', () => rescanFolder())
-  ipcMain.handle('flac:write', (e, req: FlacWriteRequest) => writeFlacFolder(e, req))
+  ipcMain.handle('audio:pick-folder', (e) => pickAudioFolder(windowOf(e)))
+  ipcMain.handle('audio:rescan', () => rescanFolder())
+  ipcMain.handle('audio:write', (e, req: AudioWriteRequest) => writeAudioFolder(e, req))
 }

@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { LookupResult } from '../../shared/setlist-types'
 import App from './App'
-import { deferred, mockApi } from './test-utils/api-mock'
+import { mockApi } from './test-utils/api-mock'
 
 const fits: LookupResult = {
   show: {
@@ -34,66 +34,98 @@ beforeEach(() => {
   mock = mockApi()
 })
 
+const GD = { mbid: '6faa7ca7-0d99-4a5e-bfa6-1fd5037520c6', name: 'Grateful Dead' }
+
+/** Make the finder's next exact-date search return one show that opens as `result`. */
+function nextShow(result: LookupResult): void {
+  mock.api.setlist.findArtists.mockResolvedValueOnce({ exact: GD, candidates: [] })
+  mock.api.setlist.shows.mockResolvedValueOnce([
+    {
+      id: `id-${result.show.date}`,
+      date: result.show.date,
+      artist: result.show.artist,
+      venue: result.show.venue,
+      city: result.show.city,
+      songCount: result.tracks.length
+    }
+  ])
+  mock.api.setlist.open.mockResolvedValueOnce(result)
+}
+
+/** Search for the show's date, then open it (shows only ever open when the user clicks Open). */
+async function search(
+  user: ReturnType<typeof userEvent.setup>,
+  result: LookupResult
+): Promise<void> {
+  nextShow(result)
+  const date = screen.getByLabelText('Date (optional)')
+  await user.clear(date)
+  await user.type(date, result.show.date)
+  await user.click(screen.getByRole('button', { name: 'Find shows' }))
+  await user.click(await screen.findByRole('button', { name: /^Open / }))
+  await screen.findByText(`${result.show.artist} · ${result.tracks.length} songs`)
+}
+
 async function lookUp(result: LookupResult): Promise<ReturnType<typeof userEvent.setup>> {
   const user = userEvent.setup()
-  mock.api.setlist.lookup.mockResolvedValueOnce(result)
   render(<App />)
-  await user.click(screen.getByRole('button', { name: 'Look up' }))
-  await screen.findByText(/songs$/)
+  await search(user, result)
   return user
 }
 
-describe('App: looking up a show', () => {
-  it('searches for Grateful Dead by default with no date', async () => {
+describe('App: opening a show', () => {
+  it('opens the show the finder chose', async () => {
     await lookUp(fits)
-    expect(mock.api.setlist.lookup).toHaveBeenCalledWith({ band: 'Grateful Dead', date: '' })
+    expect(mock.api.setlist.open).toHaveBeenCalledWith('id-1977-05-08', 'Grateful Dead')
+    expect(screen.getByLabelText('Title of track 1')).toHaveValue('Minglewood')
   })
 
-  it('sends the typed band and date, and treats a blank band as the default', async () => {
-    const user = userEvent.setup()
-    mock.api.setlist.lookup.mockResolvedValue(fits)
+  it('shows nothing below the finder until a show is open', () => {
     render(<App />)
-    const band = screen.getByLabelText('Band')
-    await user.clear(band)
-    await user.type(band, 'Phish')
-    fireEvent.change(screen.getByLabelText('Date'), { target: { value: '1997-12-31' } })
-    await user.click(screen.getByRole('button', { name: 'Look up' }))
-    expect(mock.api.setlist.lookup).toHaveBeenLastCalledWith({ band: 'Phish', date: '1997-12-31' })
+    expect(screen.queryByLabelText('Album title')).not.toBeInTheDocument()
+  })
+})
 
-    await user.clear(band)
-    await user.click(screen.getByRole('button', { name: 'Look up' }))
-    expect(mock.api.setlist.lookup).toHaveBeenLastCalledWith({
-      band: undefined,
-      date: '1997-12-31'
-    })
+describe('App: new searches', () => {
+  it('closes the open show when a new search starts, and opens nothing by itself', async () => {
+    // Search a month, open a show, then search a different month.
+    const user = await lookUp(fits)
+    expect(screen.getByLabelText('Album title')).toHaveValue(fits.suggestedTitle)
+
+    mock.api.setlist.findArtists.mockResolvedValueOnce({ exact: GD, candidates: [] })
+    mock.api.setlist.shows.mockResolvedValueOnce([
+      {
+        id: 'jun',
+        date: '1977-06-09',
+        artist: 'Grateful Dead',
+        venue: 'Winterland',
+        city: 'San Francisco',
+        songCount: 20
+      }
+    ])
+    const date = screen.getByLabelText('Date (optional)')
+    await user.clear(date)
+    await user.type(date, '1977-06')
+    await user.click(screen.getByRole('button', { name: 'Find shows' }))
+
+    expect(
+      await screen.findByRole('heading', { name: '1 show by Grateful Dead in June 1977' })
+    ).toBeInTheDocument()
+    expect(screen.queryByLabelText('Album title')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Choose another show' })).not.toBeInTheDocument()
+    expect(mock.api.setlist.open).toHaveBeenCalledTimes(1)
   })
 
-  it('only shows the "leave the date empty" hint while the date is empty', () => {
-    render(<App />)
-    expect(screen.getByText(/Leave the date empty/)).toBeInTheDocument()
-    fireEvent.change(screen.getByLabelText('Date'), { target: { value: '1977-05-08' } })
-    expect(screen.queryByText(/Leave the date empty/)).not.toBeInTheDocument()
-  })
-
-  it('disables the button while looking up', async () => {
-    const user = userEvent.setup()
-    const pending = deferred<LookupResult>()
-    mock.api.setlist.lookup.mockReturnValueOnce(pending.promise)
-    render(<App />)
-    await user.click(screen.getByRole('button', { name: 'Look up' }))
-    expect(screen.getByRole('button', { name: 'Looking up…' })).toBeDisabled()
-    pending.resolve(fits)
-    expect(await screen.findByRole('button', { name: 'Look up' })).toBeEnabled()
-  })
-
-  it('shows lookup errors without the IPC wrapper text', async () => {
-    const user = userEvent.setup()
-    mock.api.setlist.lookup.mockRejectedValueOnce(
-      new Error("Error invoking remote method 'setlist:lookup': Error: No setlist found for Phish")
-    )
-    render(<App />)
-    await user.click(screen.getByRole('button', { name: 'Look up' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent('No setlist found for Phish')
+  it('closes a pending title prompt when a new search starts', async () => {
+    const user = await lookUp(london)
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+    mock.api.setlist.findArtists.mockResolvedValueOnce({ exact: GD, candidates: [] })
+    mock.api.setlist.shows.mockResolvedValueOnce([])
+    await user.click(screen.getByRole('button', { name: 'Find shows' }))
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Album title')).not.toBeInTheDocument()
   })
 })
 
@@ -126,25 +158,22 @@ describe('App: album title', () => {
     expect(screen.getByRole('button', { name: 'Copy rows' })).toBeInTheDocument()
   })
 
-  it('keeps exports locked after cancelling, and can ask again with the same reasons', async () => {
+  it('keeps exports disabled after cancelling until a title is typed in the editor', async () => {
     const user = await lookUp(london)
     await user.click(screen.getByRole('button', { name: 'Cancel' }))
     expect(screen.getByRole('heading', { name: 'No album title yet' })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Copy rows' })).not.toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('Set an album title to export this show.')
+    expect(screen.getByRole('button', { name: 'Copy rows' })).toBeDisabled()
 
-    await user.click(screen.getByRole('button', { name: 'Set album title…' }))
-    expect(within(screen.getByRole('dialog')).getByText(london.titleIssues[0])).toBeInTheDocument()
+    await user.type(screen.getByLabelText('Album title'), 'My title')
+    expect(screen.getByRole('heading', { name: 'My title' })).toBeInTheDocument()
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Copy rows' })).toBeEnabled()
   })
 
-  it('lets the user edit a title that already fits', async () => {
+  it('lets the user edit a title that already fits, in the editor', async () => {
     const user = await lookUp(fits)
-    await user.click(screen.getByRole('button', { name: 'Edit title' }))
-    const dialog = screen.getByRole('dialog')
-    expect(within(dialog).queryByRole('list')).not.toBeInTheDocument()
-    const input = within(dialog).getByLabelText('Album title')
-    expect(input).toHaveValue(fits.suggestedTitle)
-    await user.type(input, ' (SBD)')
-    await user.click(screen.getByRole('button', { name: 'Use this title' }))
+    await user.type(screen.getByLabelText('Album title'), ' (SBD)')
     expect(
       screen.getByRole('heading', { name: `${fits.suggestedTitle} (SBD)` })
     ).toBeInTheDocument()
@@ -152,20 +181,19 @@ describe('App: album title', () => {
 
   it('clears the old title when a new show is looked up', async () => {
     const user = await lookUp(fits)
-    mock.api.setlist.lookup.mockResolvedValueOnce(london)
-    await user.click(screen.getByRole('button', { name: 'Look up' }))
+    await search(user, london)
     expect(await screen.findByRole('dialog')).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: fits.suggestedTitle })).not.toBeInTheDocument()
   })
 })
 
 describe('App: export choice', () => {
-  it('defaults to the text export and can switch to FLAC files', async () => {
+  it('defaults to the text export and can switch to audio files', async () => {
     const user = await lookUp(fits)
     expect(screen.getByRole('radio', { name: 'Text file for Mp3tag' })).toBeChecked()
     expect(screen.getByRole('button', { name: 'Save as .txt…' })).toBeInTheDocument()
 
-    await user.click(screen.getByRole('radio', { name: 'Write to FLAC files' }))
+    await user.click(screen.getByRole('radio', { name: 'Write to audio files' }))
     expect(screen.getByRole('button', { name: 'Choose folder…' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Save as .txt…' })).not.toBeInTheDocument()
 
@@ -173,14 +201,72 @@ describe('App: export choice', () => {
     expect(screen.getByRole('button', { name: 'Save as .txt…' })).toBeInTheDocument()
   })
 
-  it('passes the confirmed title to the export', async () => {
+  it('passes the edited album to the export', async () => {
     const user = await lookUp(fits)
+    await user.clear(screen.getByLabelText('Title of track 2'))
+    await user.type(screen.getByLabelText('Title of track 2'), 'Scarlet')
+    await user.click(screen.getByRole('button', { name: 'Delete track 1' }))
     mock.api.setlist.saveText.mockResolvedValueOnce(null)
     await user.click(screen.getByRole('button', { name: 'Save as .txt…' }))
     expect(mock.api.setlist.saveText).toHaveBeenCalledWith({
-      show: fits.show,
       albumTitle: fits.suggestedTitle,
-      tracks: fits.tracks
+      artist: 'Grateful Dead',
+      albumArtist: 'Grateful Dead',
+      date: '1977-05-08',
+      tracks: [{ id: 2, title: 'Scarlet', track: 1, disk: 2 }]
     })
+  })
+
+  it('disables exports while a track has no title, without losing the chosen folder', async () => {
+    const user = await lookUp(fits)
+    await user.click(screen.getByRole('radio', { name: 'Write to audio files' }))
+    mock.api.audio.pickFolder.mockResolvedValueOnce({
+      folder: '/music/show',
+      files: [{ name: '01.flac', trackNumber: 1 }]
+    })
+    await user.click(screen.getByRole('button', { name: 'Choose folder…' }))
+    await screen.findByText('/music/show')
+
+    await user.clear(screen.getByLabelText('Title of track 1'))
+    expect(screen.getByRole('status')).toHaveTextContent('Track 1 has no title.')
+    expect(screen.getByRole('button', { name: 'Choose a different folder…' })).toBeDisabled()
+
+    await user.type(screen.getByLabelText('Title of track 1'), 'Minglewood')
+    expect(screen.getByText('/music/show')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Write \d+ fields to 1 file$/ })).toBeEnabled()
+  })
+
+  it('starts the audio panel fresh for each show opened', async () => {
+    const user = await lookUp(fits)
+    await user.click(screen.getByRole('radio', { name: 'Write to audio files' }))
+    mock.api.audio.pickFolder.mockResolvedValueOnce({ folder: '/music/show', files: [] })
+    await user.click(screen.getByRole('button', { name: 'Choose folder…' }))
+    await screen.findByText('/music/show')
+
+    nextShow(fits)
+    await user.click(screen.getByRole('button', { name: 'Find shows' }))
+    await user.click(await screen.findByRole('button', { name: /^Open / }))
+    await screen.findByRole('button', { name: 'Choose folder…' })
+    expect(screen.queryByText('/music/show')).not.toBeInTheDocument()
+  })
+})
+
+describe('App: editing the downloaded show', () => {
+  it('shows the editor with the downloaded details', async () => {
+    await lookUp(fits)
+    expect(screen.getByLabelText('Artist')).toHaveValue('Grateful Dead')
+    expect(screen.getByLabelText('Date')).toHaveValue('1977-05-08')
+    expect(screen.getByLabelText('Title of track 1')).toHaveValue('Minglewood')
+  })
+
+  it('updates the song count as tracks are added and deleted', async () => {
+    const user = await lookUp(fits)
+    await user.click(screen.getByRole('button', { name: 'Add track' }))
+    expect(screen.getByText('Grateful Dead · 3 songs')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Delete track 1' }))
+    await user.click(screen.getByRole('button', { name: 'Delete track 1' }))
+    await user.click(screen.getByRole('button', { name: 'Delete track 1' }))
+    expect(screen.getByText('Grateful Dead · 0 songs')).toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('Add at least one track.')
   })
 })
