@@ -1,0 +1,28 @@
+/* Years with show counts, each expandable to its shows. */
+
+ul.years {
+  list-style: none;
+  margin: 0.5rem 0;
+  padding: 0;
+}
+
+ul.years > li {
+  border-bottom: 1px solid var(--border);
+}
+
+.year-toggle {
+  border: 0;
+  background: none;
+  padding: 0.45rem 0.25rem;
+  width: 100%;
+  text-align: left;
+  font-weight: 600;
+}
+
+.year-toggle:hover {
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+}
+
+.year-shows {
+  margin: 0 0 0.5rem 1.25rem;
+}

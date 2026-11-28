@@ -1,7 +1,15 @@
 import { join } from 'node:path'
 import { app, BrowserWindow, shell } from 'electron'
-import { registerSetlistHandlers } from './exports'
+import { AudioFolderSession } from './audio-folder'
+import { registerIpcHandlers } from './ipc'
+import { SetlistService } from './setlistfm'
 
+/**
+ * Decides whether a link may be handed to the system's browser.
+ *
+ * @param url - The link the page tried to open.
+ * @returns True only for http, https and mailto links; false for other schemes and invalid URLs.
+ */
 export function isExternalWebUrl(url: string): boolean {
   try {
     return ['http:', 'https:', 'mailto:'].includes(new URL(url).protocol)
@@ -10,6 +18,12 @@ export function isExternalWebUrl(url: string): boolean {
   }
 }
 
+/**
+ * Creates the app window: 1100×760 (minimum 640×480), context-isolated, with
+ * the preload bridge. It's shown once ready; links open in the system browser
+ * (web links only); in development it loads the Vite dev server, otherwise the
+ * built page.
+ */
 function createWindow(): void {
   const win = new BrowserWindow({
     width: 1100,
@@ -20,7 +34,7 @@ function createWindow(): void {
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
       contextIsolation: true,
-      sandbox: false
+      sandbox: true
     }
   })
 
@@ -41,7 +55,12 @@ function createWindow(): void {
   }
 }
 
-// Load React DevTools into Electron's Chromium in development only.
+/**
+ * Loads React DevTools into Electron's Chromium, in development only. A
+ * failure (e.g. offline) is logged and otherwise ignored.
+ *
+ * @returns Resolves once the extension is loaded, skipped or has failed.
+ */
 async function installDevTools(): Promise<void> {
   if (app.isPackaged) return
   try {
@@ -56,7 +75,7 @@ async function installDevTools(): Promise<void> {
 }
 
 app.whenReady().then(async () => {
-  registerSetlistHandlers()
+  registerIpcHandlers({ setlist: new SetlistService(), folders: new AudioFolderSession() })
 
   await installDevTools()
 

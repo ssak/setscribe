@@ -1,3 +1,7 @@
+/* Shared styles: theme colours, page layout, form controls and small
+   utility classes used across components. Component-specific styles live in
+   each component's .module.css file. */
+
 :root {
   color-scheme: light dark;
   font-family: system-ui, sans-serif;
@@ -9,6 +13,7 @@
   --warn-bg: #fff4d6;
   --warn-border: #e0b84a;
 }
+
 @media (prefers-color-scheme: dark) {
   :root {
     --muted: #a0a0a0;
@@ -21,23 +26,26 @@
   }
 }
 
-/* The page fills the window at any size; padding shrinks on small windows. */
 html,
 body {
   margin: 0;
   min-width: 0;
 }
+
 body {
   padding: clamp(0.75rem, 2.5vw, 2rem);
   box-sizing: border-box;
 }
+
 main {
   width: 100%;
   min-width: 0;
 }
+
 h1 {
   margin-top: 0;
 }
+
 h2 {
   font-size: 1.1rem;
   margin: 2rem 0 0.75rem;
@@ -47,27 +55,23 @@ h2 {
   color: var(--muted);
   margin: 0.5rem 0;
 }
+
 .error {
   color: var(--error);
 }
+
 .notice {
   color: var(--muted);
   font-size: 0.9rem;
 }
 
-form.lookup {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.75rem;
-  align-items: flex-end;
-  margin-top: 1.5rem;
-}
 label {
   display: flex;
   flex-direction: column;
   gap: 0.25rem;
   font-size: 0.9rem;
 }
+
 input,
 select {
   font: inherit;
@@ -78,6 +82,7 @@ select {
   max-width: 100%;
   box-sizing: border-box;
 }
+
 button {
   font: inherit;
   padding: 0.45rem 0.9rem;
@@ -85,11 +90,13 @@ button {
   border: 1px solid var(--border);
   cursor: pointer;
 }
+
 button.primary {
   background: var(--accent);
   border-color: var(--accent);
   color: Canvas;
 }
+
 button:disabled {
   opacity: 0.6;
   cursor: default;
@@ -106,17 +113,20 @@ table {
   border-collapse: collapse;
   width: 100%;
 }
+
 th,
 td {
   text-align: left;
   padding: 0.35rem 0.6rem;
   border-bottom: 1px solid var(--border);
 }
+
 th {
   font-weight: 600;
   font-size: 0.85rem;
   color: var(--muted);
 }
+
 .num {
   width: 4rem;
   text-align: right;
@@ -126,59 +136,22 @@ th {
 code {
   font-size: 0.9em;
 }
+
 .muted {
   color: var(--muted);
 }
+
 .ok {
   color: var(--ok);
 }
+
 .path {
   word-break: break-all;
 }
+
 .actions.end {
   justify-content: flex-end;
   margin: 1rem 0 0;
-}
-
-.album {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  margin-top: 2rem;
-}
-.album h2 {
-  margin: 0;
-}
-
-.tabs {
-  display: inline-flex;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  overflow: hidden;
-  margin: 1rem 0;
-}
-.tabs label {
-  flex-direction: row;
-  align-items: center;
-  padding: 0.45rem 0.9rem;
-  cursor: pointer;
-  font-size: 0.95rem;
-}
-.tabs label + label {
-  border-left: 1px solid var(--border);
-}
-.tabs label.selected {
-  background: var(--accent);
-  color: Canvas;
-}
-.tabs input {
-  position: absolute;
-  opacity: 0;
-  pointer-events: none;
-}
-.tabs label:has(input:focus-visible) {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
 }
 
 .warning {
@@ -188,54 +161,29 @@ code {
   padding: 0.75rem 1rem;
   margin-bottom: 1rem;
 }
+
 .warning p {
   margin: 0 0 0.5rem;
 }
+
 label.checkbox {
   flex-direction: row;
   align-items: center;
   gap: 0.5rem;
 }
+
 label.checkbox input {
   min-width: 0;
-}
-
-tr.unpaired td {
-  color: var(--muted);
-}
-
-dialog.title-prompt {
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  padding: 1.25rem 1.5rem;
-  width: min(560px, calc(100vw - 2rem));
-}
-dialog.title-prompt::backdrop {
-  background: rgb(0 0 0 / 0.4);
-}
-dialog.title-prompt h2 {
-  margin: 0 0 0.75rem;
-}
-dialog.title-prompt input {
-  width: 100%;
-  box-sizing: border-box;
 }
 
 .small {
   font-size: 0.85rem;
 }
+
 .nowrap {
   white-space: nowrap;
 }
-table.pairing td {
-  vertical-align: top;
-}
-table.pairing select {
-  min-width: 0;
-  max-width: 22rem;
-  width: 100%;
-  padding: 0.25rem 0.35rem;
-}
+
 select.invalid {
   border-color: var(--error);
   outline: 1px solid var(--error);
@@ -247,6 +195,7 @@ fieldset.plain {
   padding: 0;
   min-width: 0;
 }
+
 .visually-hidden {
   position: absolute;
   width: 1px;
@@ -256,228 +205,6 @@ fieldset.plain {
   white-space: nowrap;
 }
 
-/* Album editor */
-.album-editor .fields {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.75rem;
-  margin: 1rem 0;
-}
-/* Fields share each row evenly and wrap onto more rows as the window narrows. */
-.album-editor .fields label {
-  flex: 1 1 14rem;
-  min-width: 0;
-}
-.album-editor .fields .wide {
-  flex-basis: 100%;
-}
-.album-editor .fields input {
-  min-width: 0;
-}
-table.tracks td {
-  padding: 0.2rem 0.4rem;
-}
-table.tracks input {
-  min-width: 0;
-  width: 100%;
-  box-sizing: border-box;
-  padding: 0.3rem 0.4rem;
-}
-table.tracks input.disc {
-  width: 4.5rem;
-  text-align: right;
-}
 input.invalid {
   border-color: var(--error);
-}
-.row-actions {
-  white-space: nowrap;
-  width: 1%;
-}
-.row-actions button {
-  padding: 0.2rem 0.5rem;
-  margin-left: 0.2rem;
-}
-
-pre.preview {
-  max-height: max(12rem, 45vh);
-  overflow: auto;
-  padding: 0.75rem;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  font-size: 0.85rem;
-}
-
-/* FLAC comparison grid */
-.actions.toolbar {
-  flex-wrap: wrap;
-}
-.grid-scroll {
-  overflow: auto;
-  max-height: max(16rem, calc(100vh - 8rem));
-  border: 1px solid var(--border);
-  border-radius: 6px;
-}
-table.compare thead th {
-  position: sticky;
-  top: 0;
-  background: Canvas;
-  z-index: 2;
-}
-table.compare thead th.file-col {
-  z-index: 3;
-}
-table.compare {
-  width: max-content;
-  min-width: 100%;
-}
-table.compare th,
-table.compare td {
-  vertical-align: top;
-  max-width: clamp(10rem, 22vw, 20rem);
-  font-size: 0.9rem;
-  overflow-wrap: anywhere;
-}
-table.compare th .checkbox {
-  gap: 0.35rem;
-  white-space: nowrap;
-}
-table.compare .file-col {
-  position: sticky;
-  left: 0;
-  background: Canvas;
-  min-width: clamp(11rem, 22vw, 18rem);
-  border-right: 1px solid var(--border);
-  z-index: 1;
-}
-table.compare .file-col select {
-  margin-top: 0.3rem;
-  width: 100%;
-  min-width: 0;
-}
-table.compare td.changed {
-  background: var(--warn-bg);
-}
-table.compare td.same .new {
-  color: var(--muted);
-}
-table.compare .cell {
-  flex-direction: row;
-  align-items: flex-start;
-  gap: 0.35rem;
-  font-size: inherit;
-}
-table.compare .cell input {
-  min-width: 0;
-  margin-top: 0.15rem;
-}
-table.compare .old {
-  color: var(--muted);
-  font-size: 0.8rem;
-  margin-left: 1.4rem;
-  text-decoration: line-through;
-  text-decoration-color: color-mix(in srgb, var(--muted) 60%, transparent);
-}
-table.compare .cell-existing {
-  color: var(--muted);
-}
-table.compare details dl {
-  margin: 0.25rem 0 0;
-}
-table.compare details dl div {
-  display: flex;
-  gap: 0.4rem;
-}
-table.compare details dt {
-  font-weight: 600;
-}
-table.compare details dd {
-  margin: 0;
-  word-break: break-word;
-}
-
-.warning.count-mismatch {
-  border-width: 2px;
-  border-left-width: 6px;
-}
-
-.codec {
-  display: inline-block;
-  font-size: 0.75rem;
-  font-weight: 600;
-  padding: 0 0.35rem;
-  margin-right: 0.4rem;
-  border: 1px solid var(--border);
-  border-radius: 4px;
-}
-.warn-text {
-  color: var(--error);
-}
-
-/* Finding a show */
-.artist-picker ul,
-ul.years,
-ul.show-list {
-  list-style: none;
-  margin: 0.5rem 0;
-  padding: 0;
-}
-.artist-picker li {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0.5rem;
-  padding: 0.25rem 0;
-}
-.artist-picker h2,
-.list-heading {
-  font-size: 1.05rem;
-  margin: 1.25rem 0 0.5rem;
-}
-ul.years > li {
-  border-bottom: 1px solid var(--border);
-}
-.year-toggle {
-  border: 0;
-  background: none;
-  padding: 0.45rem 0.25rem;
-  width: 100%;
-  text-align: left;
-  font-weight: 600;
-}
-.year-toggle:hover {
-  background: color-mix(in srgb, var(--accent) 8%, transparent);
-}
-ul.years ul.show-list {
-  margin: 0 0 0.5rem 1.25rem;
-}
-ul.show-list li {
-  display: grid;
-  grid-template-columns: 6.5rem minmax(0, 1fr) auto auto;
-  align-items: center;
-  gap: 0.5rem 0.75rem;
-  padding: 0.3rem 0.25rem;
-  border-bottom: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
-}
-ul.show-list li.opened {
-  background: color-mix(in srgb, var(--accent) 12%, transparent);
-}
-.show-date {
-  font-variant-numeric: tabular-nums;
-  font-weight: 600;
-}
-.show-where {
-  overflow-wrap: anywhere;
-}
-ul.show-list button {
-  padding: 0.25rem 0.7rem;
-}
-/* Narrow windows: venue on its own line under the date. */
-@media (max-width: 560px) {
-  ul.show-list li {
-    grid-template-columns: 6.5rem minmax(0, 1fr) auto;
-  }
-  .show-songs {
-    display: none;
-  }
 }

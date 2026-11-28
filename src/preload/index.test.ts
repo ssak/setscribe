@@ -24,7 +24,7 @@ beforeAll(async () => {
 })
 
 beforeEach(() => {
-  m.invoke.mockReset().mockResolvedValue('reply')
+  m.invoke.mockReset().mockResolvedValue({ ok: true, value: 'reply' })
   m.on.mockReset()
   m.removeListener.mockReset()
 })
@@ -34,7 +34,7 @@ const request = {
   artist: 'A',
   albumArtist: 'A',
   date: '1977-05-08',
-  tracks: [{ title: 'T', track: 1, disk: 1 }]
+  tracks: [{ title: 'T', track: 1, disc: 1 }]
 }
 
 describe('preload bridge', () => {
@@ -44,7 +44,7 @@ describe('preload bridge', () => {
   })
 
   it('exposes only the documented methods', () => {
-    expect(Object.keys(api).sort()).toEqual(['audio', 'setlist', 'versions'])
+    expect(Object.keys(api).sort()).toEqual(['audio', 'setlist'])
     expect(Object.keys(api.setlist).sort()).toEqual([
       'countYear',
       'findArtists',
@@ -84,10 +84,10 @@ describe('preload bridge', () => {
     ],
     ['setlist.open', () => api.setlist.open('id1', 'GD'), 'setlist:open', ['id1', 'GD']],
     ['setlist.saveText', () => api.setlist.saveText(request), 'setlist:save-text', [request]],
-    ['flac.pickFolder', () => api.audio.pickFolder(), 'audio:pick-folder', []],
-    ['flac.rescan', () => api.audio.rescan(), 'audio:rescan', []],
+    ['audio.pickFolder', () => api.audio.pickFolder(), 'audio:pick-folder', []],
+    ['audio.rescan', () => api.audio.rescan(), 'audio:rescan', []],
     [
-      'flac.write',
+      'audio.write',
       () => api.audio.write({ folder: '/f', files: [{ file: 'a.flac', tags: { TITLE: 'T' } }] }),
       'audio:write',
       [{ folder: '/f', files: [{ file: 'a.flac', tags: { TITLE: 'T' } }] }]
@@ -97,7 +97,7 @@ describe('preload bridge', () => {
     expect(m.invoke).toHaveBeenCalledWith(channel, ...(args as unknown[]))
   })
 
-  it('flac.onProgress forwards progress events and can unsubscribe', () => {
+  it('audio.onProgress forwards progress events and can unsubscribe', () => {
     const cb = vi.fn()
     const unsubscribe = api.audio.onProgress(cb)
     const [channel, handler] = m.on.mock.calls[0]
@@ -110,11 +110,18 @@ describe('preload bridge', () => {
     expect(m.removeListener).toHaveBeenCalledWith('audio:progress', handler)
   })
 
-  it('reports the runtime versions', () => {
-    expect(api.versions).toEqual({
-      node: process.versions.node,
-      chrome: process.versions.chrome,
-      electron: process.versions.electron
+  it('turns a failed result into an Error with the handler’s message', async () => {
+    m.invoke.mockResolvedValueOnce({
+      ok: false,
+      message: 'No band found on setlist.fm matching "zz".'
     })
+    await expect(api.setlist.findArtists('zz')).rejects.toThrow(
+      /^No band found on setlist.fm matching "zz".$/
+    )
+  })
+
+  it('passes a null result through as a value, not an error', async () => {
+    m.invoke.mockResolvedValueOnce({ ok: true, value: null })
+    await expect(api.audio.pickFolder()).resolves.toBeNull()
   })
 })

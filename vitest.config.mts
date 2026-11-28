@@ -4,6 +4,7 @@ import { defineConfig } from 'vitest/config'
 
 export default defineConfig({
   plugins: [react()],
+  css: { modules: { localsConvention: 'camelCaseOnly' } },
   resolve: {
     alias: { '@renderer': resolve('src/renderer/src') }
   },
@@ -14,6 +15,9 @@ export default defineConfig({
     include: ['src/**/*.test.{ts,tsx}'],
     setupFiles: ['src/renderer/src/test-utils/setup.ts'],
     restoreMocks: true,
+    // Process CSS Modules but keep class names unscoped, so tests can check
+    // state classes like "changed" or "unpaired" by name.
+    css: { include: /\.module\.css$/, modules: { classNameStrategy: 'non-scoped' } },
     unstubEnvs: true,
     unstubGlobals: true,
     coverage: {

@@ -2,18 +2,18 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { ExportRequest } from '../../shared/setlist-types'
+import type { Album } from '../../shared/types'
 import { TextExport } from './TextExport'
 import { mockApi } from './test-utils/api-mock'
 
-const request: ExportRequest = {
+const request: Album = {
   albumTitle: 'Album',
   artist: 'Grateful Dead',
   albumArtist: 'Grateful Dead',
   date: '1977-05-08',
   tracks: [
-    { title: 'Minglewood', track: 1, disk: 1 },
-    { title: 'Scarlet Begonias', track: 2, disk: 2 }
+    { title: 'Minglewood', track: 1, disc: 1 },
+    { title: 'Scarlet Begonias', track: 2, disc: 2 }
   ]
 }
 
@@ -77,11 +77,7 @@ describe('TextExport', () => {
 
   it('says when saving fails, without the IPC wrapper text', async () => {
     const user = userEvent.setup()
-    mock.api.setlist.saveText.mockRejectedValueOnce(
-      new Error(
-        "Error invoking remote method 'setlist:save-text': Error: EACCES: permission denied"
-      )
-    )
+    mock.api.setlist.saveText.mockRejectedValueOnce(new Error('EACCES: permission denied'))
     render(<TextExport request={request} />)
     await user.click(screen.getByRole('button', { name: 'Save as .txt…' }))
     expect(screen.getByText('Couldn’t save: EACCES: permission denied')).toBeInTheDocument()

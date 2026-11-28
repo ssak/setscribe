@@ -4,7 +4,11 @@ type Api = Window['api']
 
 type Progress = { done: number; total: number }
 
-/** Install a mock window.api and return it plus a way to fire progress events. */
+/**
+ * Installs a mock `window.api` whose methods are Vitest mocks, for component tests.
+ *
+ * @returns The mock API, a way to send write-progress events, and how many progress listeners are subscribed.
+ */
 export function mockApi(): {
   api: Api & {
     setlist: { [K in keyof Api['setlist']]: ReturnType<typeof vi.fn> }
@@ -37,12 +41,28 @@ export function mockApi(): {
   Object.defineProperty(window, 'api', { value: api, configurable: true, writable: true })
   return {
     api: api as never,
-    emitProgress: (p) => listeners.forEach((cb) => cb(p)),
+    /**
+     * Sends a write-progress event to every subscriber.
+     *
+     * @param p - Files done and total.
+     */
+    emitProgress: (p) => {
+      for (const cb of listeners) cb(p)
+    },
+    /**
+     * Counts progress subscribers (to check components unsubscribe).
+     *
+     * @returns The number subscribed.
+     */
     progressListeners: () => listeners.size
   }
 }
 
-/** A promise you resolve or reject from the test. */
+/**
+ * Makes a promise that the test settles when it chooses, to check in-between states.
+ *
+ * @returns The promise and functions to resolve or reject it.
+ */
 export function deferred<T>(): {
   promise: Promise<T>
   resolve: (v: T) => void

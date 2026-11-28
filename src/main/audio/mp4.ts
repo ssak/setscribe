@@ -12,6 +12,7 @@
 
 import { readFile, writeFile } from 'node:fs/promises'
 import { Mpeg4BoxType, TagTypes, type Mpeg4AppleTag } from 'node-taglib-sharp'
+import { u32 } from './bytes'
 import { taglibHandler } from './taglib'
 
 interface BoxRef {
@@ -24,6 +25,16 @@ interface BoxRef {
 /** Boxes whose children we walk to find the chunk offset tables. */
 const CONTAINERS = new Set(['moov', 'trak', 'mdia', 'minf', 'stbl'])
 
+/**
+ * Lists the boxes laid out one after another in a region of an MP4 file,
+ * handling 64-bit sizes and size 0 ("runs to the end of its parent").
+ *
+ * @param buf - The whole file.
+ * @param start - Offset where the first box starts.
+ * @param end - Offset where the region ends.
+ * @returns Each box's type, offset, total size and header size, in order.
+ * @throws If a box's size is smaller than its header or runs past `end`.
+ */
 function readBoxes(buf: Buffer, start: number, end: number): BoxRef[] {
   const boxes: BoxRef[] = []
   let pos = start
@@ -47,6 +58,14 @@ function readBoxes(buf: Buffer, start: number, end: number): BoxRef[] {
   return boxes
 }
 
+/**
+ * Finds every chunk offset table (stco or co64) under a box, through
+ * moov > trak > mdia > minf > stbl.
+ *
+ * @param buf - The whole file.
+ * @param parent - The box to search, normally moov.
+ * @returns The offset tables found, in file order.
+ */
 function findOffsetTables(buf: Buffer, parent: BoxRef): BoxRef[] {
   const found: BoxRef[] = []
   for (const child of readBoxes(
@@ -60,12 +79,13 @@ function findOffsetTables(buf: Buffer, parent: BoxRef): BoxRef[] {
   return found
 }
 
-function u32(n: number): Buffer {
-  const b = Buffer.alloc(4)
-  b.writeUInt32BE(n)
-  return b
-}
-
+/**
+ * Builds an MP4 box: 32-bit size, 4-character type, then the payload.
+ *
+ * @param type - Box type, e.g. "udta".
+ * @param payload - Contents, concatenated in order.
+ * @returns The box's bytes.
+ */
 function box(type: string, ...payload: Buffer[]): Buffer {
   const body = Buffer.concat(payload)
   return Buffer.concat([u32(8 + body.length), Buffer.from(type, 'latin1'), body])
@@ -89,9 +109,14 @@ export const EMPTY_USER_DATA = box(
 )
 
 /**
- * Return a copy of the file with an empty user-data box added to "moov", or
- * null when the file already has one. Chunk offsets that point past the
- * insertion are moved so the audio is still found.
+ * Adds an empty user-data box (udta > meta > hdlr + ilst) to the end of
+ * "moov", which node-taglib-sharp needs before it can tag a file. moov's size
+ * is updated, and every chunk offset pointing past the insertion point moves
+ * by the same amount so the audio is still found.
+ *
+ * @param buf - The whole MP4/M4A file.
+ * @returns A patched copy of the file, or null when it already has user data.
+ * @throws If there's no moov box, the box structure or an offset table is damaged, or a 32-bit offset would overflow.
  */
 export function addMp4UserData(buf: Buffer): Buffer | null {
   const moov = readBoxes(buf, 0, buf.length).find((b) => b.type === 'moov')
@@ -145,23 +170,54 @@ export function addMp4UserData(buf: Buffer): Buffer | null {
 /** M4A/MP4 files (AAC or ALAC): iTunes-style metadata. The full date goes in ©day. */
 export const mp4 = taglibHandler({
   mime: 'taglib/m4a',
+  /**
+   * Names the codec from the audio track's sample entry.
+   *
+   * @param file - An open M4A file.
+   * @returns "ALAC (M4A)" or "AAC (M4A)".
+   */
   codec(file) {
     const desc = (file.properties?.codecs ?? []).map((c) => c?.description ?? '').join(' ')
     return /alac/i.test(desc) ? 'ALAC (M4A)' : 'AAC (M4A)'
   },
+  /**
+   * Reads the full date from the ©day atom (the generic tag only gives a year).
+   *
+   * @param file - An open M4A file.
+   * @returns `{ DATE }` when ©day is set, otherwise nothing (the generic year is used).
+   */
   readFields(file) {
     const apple = file.getTag(TagTypes.Apple, false) as Mpeg4AppleTag | undefined
     const day = apple?.getFirstQuickTimeString(Mpeg4BoxType.DAY)
     return day ? { DATE: day } : {}
   },
+  /**
+   * Makes sure the file has an iTunes-style tag to write into.
+   *
+   * @param file - The temp copy being written.
+   */
   beginWrite(file) {
     file.getTag(TagTypes.Apple, true)
   },
+  /**
+   * Writes the date into ©day (other fields are handled by the generic tag).
+   *
+   * @param file - The temp copy being written.
+   * @param key - Field key; only DATE is handled here.
+   * @param value - The date; empty removes it.
+   */
   writeField(file, key, value) {
     if (key !== 'DATE') return
     const apple = file.getTag(TagTypes.Apple, true) as Mpeg4AppleTag
     apple.setQuickTimeString(Mpeg4BoxType.DAY, value || undefined!)
   },
+  /**
+   * Adds user data to the temp copy if it has none (see {@link addMp4UserData}).
+   *
+   * @param tmp - Path of the temp copy.
+   * @returns Resolves once the copy is ready for the library.
+   * @throws If the MP4 structure is damaged.
+   */
   async prepareCopy(tmp) {
     const patched = addMp4UserData(await readFile(tmp))
     if (patched) await writeFile(tmp, patched)

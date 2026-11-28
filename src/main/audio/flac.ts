@@ -44,6 +44,15 @@ export interface VorbisComment {
 // Reading
 // ---------------------------------------------------------------------------
 
+/**
+ * Reads exactly `length` bytes, however many reads that takes.
+ *
+ * @param fh - Open file to read from.
+ * @param position - Byte offset to start at.
+ * @param length - Number of bytes wanted.
+ * @returns A buffer of exactly `length` bytes.
+ * @throws If the file ends first (a truncated FLAC file).
+ */
 async function readExact(fh: FileHandle, position: number, length: number): Promise<Buffer> {
   const buf = Buffer.alloc(length)
   let done = 0
@@ -55,6 +64,14 @@ async function readExact(fh: FileHandle, position: number, length: number): Prom
   return buf
 }
 
+/**
+ * Reads a FLAC file's header: any ID3v2 tag in front, then every metadata
+ * block up to the one marked last.
+ *
+ * @param fh - Open FLAC file.
+ * @returns The ID3 prefix (possibly empty), the blocks in order, and where the audio starts.
+ * @throws If the file isn't FLAC, is truncated, has an invalid block, or doesn't start with STREAMINFO.
+ */
 async function readMetadata(fh: FileHandle): Promise<FlacMetadata> {
   let pos = 0
   let prefix: Buffer = Buffer.alloc(0)
@@ -88,8 +105,22 @@ async function readMetadata(fh: FileHandle): Promise<FlacMetadata> {
   return { prefix, blocks, audioOffset: pos }
 }
 
+/**
+ * Decodes a VORBIS_COMMENT block (little-endian lengths, UTF-8 text).
+ *
+ * @param data - The block's contents, without its 4-byte header.
+ * @returns The vendor string and the "KEY=value" comments in file order.
+ * @throws If a length points past the end of the block (corrupt tags).
+ */
 export function parseVorbisComment(data: Buffer): VorbisComment {
   let o = 0
+  /**
+   * Claims the next `n` bytes of the block.
+   *
+   * @param n - Number of bytes.
+   * @returns The offset where those bytes start.
+   * @throws If fewer than `n` bytes are left.
+   */
   const take = (n: number): number => {
     if (o + n > data.length) throw new Error('The file’s existing tags are corrupt.')
     const start = o
@@ -107,7 +138,13 @@ export function parseVorbisComment(data: Buffer): VorbisComment {
   return { vendor, comments }
 }
 
-/** Read a FLAC file's tags (used to check what was written). */
+/**
+ * Reads a FLAC file's Vorbis comments.
+ *
+ * @param path - Path of the FLAC file.
+ * @returns The vendor and comments, or null if the file has no comment block.
+ * @throws If the file isn't a readable FLAC file.
+ */
 export async function readFlacTags(path: string): Promise<VorbisComment | null> {
   const fh = await open(path, 'r')
   try {
@@ -123,8 +160,19 @@ export async function readFlacTags(path: string): Promise<VorbisComment | null> 
 // Writing
 // ---------------------------------------------------------------------------
 
+/**
+ * Encodes a VORBIS_COMMENT block (the inverse of {@link parseVorbisComment}).
+ *
+ * @param comment - The vendor string and "KEY=value" comments to store.
+ * @returns The block's contents, without its 4-byte header.
+ */
 export function buildVorbisComment({ vendor, comments }: VorbisComment): Buffer {
   const parts: Buffer[] = []
+  /**
+   * Appends a string as a 32-bit little-endian byte length followed by its UTF-8 bytes.
+   *
+   * @param s - The string to append.
+   */
   const pushString = (s: string): void => {
     const bytes = Buffer.from(s, 'utf8')
     const len = Buffer.alloc(4)
@@ -140,12 +188,22 @@ export function buildVorbisComment({ vendor, comments }: VorbisComment): Buffer 
 }
 
 /**
- * Set `tags` on top of the existing comments: any existing entry with the
- * same key (case-insensitive, as the spec says) is replaced; others are kept.
- * An empty value removes the key without adding a new entry.
+ * Applies new tag values to an existing comment list. Entries with the same
+ * key (case-insensitive, as the spec says) are replaced; others are kept in
+ * order. An empty value removes the key without adding a new entry.
+ *
+ * @param comments - Existing "KEY=value" comments.
+ * @param tags - New values by key.
+ * @returns The updated comment list: kept entries first, then the new ones.
  */
 export function mergeTags(comments: string[], tags: Record<string, string>): string[] {
   const keys = new Set(Object.keys(tags).map((k) => k.toUpperCase()))
+  /**
+   * Gets a comment's key for comparison.
+   *
+   * @param c - A "KEY=value" comment (malformed entries without "=" count as all key).
+   * @returns The upper-cased key.
+   */
   const keyOf = (c: string): string => {
     const eq = c.indexOf('=')
     return (eq < 0 ? c : c.slice(0, eq)).toUpperCase()
@@ -157,6 +215,15 @@ export function mergeTags(comments: string[], tags: Record<string, string>): str
   return [...kept, ...added]
 }
 
+/**
+ * Encodes a FLAC header: the ID3 prefix, the `fLaC` marker and every block,
+ * with only the final block flagged as last.
+ *
+ * @param prefix - ID3v2 tag to keep in front (may be empty).
+ * @param blocks - Metadata blocks in order.
+ * @returns The header bytes, to be followed by the audio frames.
+ * @throws If a block is too large for FLAC's 24-bit length.
+ */
 function serializeHeader(prefix: Buffer, blocks: Block[]): Buffer {
   const parts: Buffer[] = [prefix, Buffer.from('fLaC', 'latin1')]
   blocks.forEach((b, i) => {
@@ -169,7 +236,17 @@ function serializeHeader(prefix: Buffer, blocks: Block[]): Buffer {
   return Buffer.concat(parts)
 }
 
-/** Write Vorbis comment tags into a FLAC file, keeping the audio and other metadata. */
+/**
+ * Writes Vorbis comment tags into a FLAC file, keeping the audio and every
+ * other metadata block (pictures, seek tables, cue sheets, an ID3 prefix).
+ * Reuses the old padding when the new tags fit, so the size barely changes;
+ * the write is checked for the right size and done via {@link replaceViaTemp}.
+ *
+ * @param path - Path of the FLAC file.
+ * @param tags - Values by key; an empty value removes that tag.
+ * @returns Resolves once the file has been replaced.
+ * @throws If the file isn't valid FLAC, its tags are corrupt, or the rewrite fails (the file is then unchanged).
+ */
 export async function writeFlacTags(path: string, tags: Record<string, string>): Promise<void> {
   const original = await stat(path)
   const fh = await open(path, 'r')
@@ -231,6 +308,13 @@ export async function writeFlacTags(path: string, tags: Record<string, string>):
 
 /** FLAC files: Vorbis comments. */
 export const flac: TagHandler = {
+  /**
+   * Reads a FLAC file's tags, grouped by key.
+   *
+   * @param path - Path of the FLAC file.
+   * @returns Its tags and the codec "FLAC".
+   * @throws If the file isn't a readable FLAC file.
+   */
   async readTags(path) {
     return { tags: groupComments((await readFlacTags(path))?.comments ?? []), codec: 'FLAC' }
   },

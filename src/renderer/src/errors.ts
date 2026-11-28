@@ -1,5 +1,10 @@
-/** Errors from ipcRenderer.invoke arrive as "Error invoking remote method '…': Error: <message>". */
+/**
+ * Turns anything thrown into a message fit to show. Errors from the main
+ * process already arrive with plain messages (see shared/ipc.ts).
+ *
+ * @param err - Anything thrown.
+ * @returns The error's message, or the value as text.
+ */
 export function cleanError(err: unknown): string {
-  const msg = err instanceof Error ? err.message : String(err)
-  return msg.replace(/^Error invoking remote method '[^']+': (Error: )?/, '')
+  return err instanceof Error ? err.message : String(err)
 }

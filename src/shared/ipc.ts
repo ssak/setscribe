@@ -1,0 +1,46 @@
+// The IPC contract between the page (via the preload bridge) and the main
+// process: every channel's arguments and result, in one place, so both sides
+// are checked against it.
+
+import type {
+  Album,
+  ArtistSearch,
+  AudioFolder,
+  AudioWriteRequest,
+  AudioWriteResult,
+  LookupResult,
+  ShowQuery,
+  ShowSummary,
+  YearRange
+} from './types'
+
+/** Request/response channels: name → (arguments) => result. */
+export interface IpcChannels {
+  'setlist:find-artists': (name: string, page?: number) => ArtistSearch
+  'setlist:year-range': (mbid: string) => YearRange | null
+  'setlist:count-year': (mbid: string, year: number) => number
+  'setlist:shows': (mbid: string, query: ShowQuery) => ShowSummary[]
+  'setlist:open': (id: string, artist: string) => LookupResult
+  'setlist:save-text': (album: Album) => string | null
+  'audio:pick-folder': () => AudioFolder | null
+  'audio:rescan': () => AudioFolder | null
+  'audio:write': (request: AudioWriteRequest) => AudioWriteResult[]
+}
+
+export type Channel = keyof IpcChannels
+export type ChannelArgs<C extends Channel> = Parameters<IpcChannels[C]>
+export type ChannelResult<C extends Channel> = ReturnType<IpcChannels[C]>
+
+/**
+ * What every handler sends back. Failures carry a message fit to show the
+ * user, instead of Electron's wrapped "Error invoking remote method…" text.
+ */
+export type IpcResult<T> = { ok: true; value: T } | { ok: false; message: string }
+
+/** Event channel the main process uses to report progress while writing tags. */
+export const WRITE_PROGRESS = 'audio:progress'
+
+export interface WriteProgress {
+  done: number
+  total: number
+}

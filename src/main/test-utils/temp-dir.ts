@@ -12,6 +12,13 @@ export interface TempDir {
   put(name: string, data: Buffer | string): Promise<string>
 }
 
+/**
+ * Gives each test in the file a fresh temp folder, removed after the test.
+ * Call it at the top level of a test file.
+ *
+ * @param prefix - Start of the folder's name.
+ * @returns The folder's path (valid inside a test) and a helper to write files into it.
+ */
 export function useTempDir(prefix = 'setlistapp-test-'): TempDir {
   let path = ''
   beforeEach(async () => {
@@ -24,6 +31,13 @@ export function useTempDir(prefix = 'setlistapp-test-'): TempDir {
     get path() {
       return path
     },
+    /**
+     * Writes a file into the current test's folder.
+     *
+     * @param name - File name.
+     * @param data - Contents.
+     * @returns The file's full path.
+     */
     async put(name, data) {
       const file = join(path, name)
       await writeFile(file, data)

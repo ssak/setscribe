@@ -2,8 +2,8 @@
 import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it } from 'vitest'
-import type { AudioFileInfo } from '../../shared/audio-match'
-import type { AudioFolder } from '../../shared/setlist-types'
+import type { AudioFileInfo } from '../../shared/types'
+import type { AudioFolder } from '../../shared/types'
 import type { EditableAlbum } from './album'
 import { AudioExport } from './AudioExport'
 import { deferred, mockApi } from './test-utils/api-mock'
@@ -15,9 +15,9 @@ const album: EditableAlbum = {
   albumArtist: 'Grateful Dead',
   date: '1977-05-08',
   tracks: [
-    { id: 1, title: 'Minglewood', track: 1, disk: 1 },
-    { id: 2, title: 'Loser', track: 2, disk: 1 },
-    { id: 3, title: 'Scarlet Begonias', track: 3, disk: 2 }
+    { id: 1, title: 'Minglewood', track: 1, disc: 1 },
+    { id: 2, title: 'Loser', track: 2, disc: 1 },
+    { id: 3, title: 'Scarlet Begonias', track: 3, disc: 2 }
   ]
 }
 
@@ -540,9 +540,7 @@ describe('AudioExport: writing', () => {
   it('shows an error when the write is refused', async () => {
     const user = await openFolder()
     mock.api.audio.write.mockRejectedValueOnce(
-      new Error(
-        "Error invoking remote method 'audio:write': Error: Choose the folder again before writing tags."
-      )
+      new Error('Choose the folder again before writing tags.')
     )
     await user.click(writeButton())
     expect(

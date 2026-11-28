@@ -1,55 +1,135 @@
+// The bridge between the page and the main process, exposed as `window.api`.
+// Every call goes through the IPC contract in shared/ipc.ts.
+
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
+import {
+  WRITE_PROGRESS,
+  type Channel,
+  type ChannelArgs,
+  type ChannelResult,
+  type IpcResult,
+  type WriteProgress
+} from '../shared/ipc'
 import type {
-  ExportRequest,
+  Album,
+  ArtistSearch,
   AudioFolder,
   AudioWriteRequest,
   AudioWriteResult,
-  ArtistSearch,
   LookupResult,
   ShowQuery,
-  ShowSummary
-} from '../shared/setlist-types'
+  ShowSummary,
+  YearRange
+} from '../shared/types'
 
+/**
+ * Calls a main-process channel and unwraps its result.
+ *
+ * @param channel - The channel.
+ * @param args - Its arguments.
+ * @returns The handler's value.
+ * @throws An Error with the handler's message if it failed.
+ */
+async function call<C extends Channel>(
+  channel: C,
+  ...args: ChannelArgs<C>
+): Promise<ChannelResult<C>> {
+  const result = (await ipcRenderer.invoke(channel, ...args)) as IpcResult<ChannelResult<C>>
+  if (!result.ok) throw new Error(result.message)
+  return result.value
+}
+
+/** What the page can ask the main process to do, exposed as `window.api`. */
 const api = {
   setlist: {
-    /** Bands matching a name: `exact` when unambiguous, else candidates to choose from. */
+    /**
+     * Finds bands matching a name on setlist.fm.
+     *
+     * @param name - What the user typed.
+     * @param page - Results page for "More bands…" (omit for a new search).
+     * @returns `exact` when one band is clearly meant, otherwise `candidates` to choose from, plus `nextPage` when there are more.
+     */
     findArtists: (name: string, page?: number): Promise<ArtistSearch> =>
-      ipcRenderer.invoke('setlist:find-artists', name, page),
-    /** First and last year the band has shows; null if none. */
-    yearRange: (mbid: string): Promise<{ first: number; last: number } | null> =>
-      ipcRenderer.invoke('setlist:year-range', mbid),
-    /** Number of shows in a year (fetched in the background, cached). */
+      call('setlist:find-artists', name, page),
+    /**
+     * Finds the first and last years a band has shows.
+     *
+     * @param mbid - The band's MusicBrainz id.
+     * @returns The first and last years, or null if the band has no shows.
+     */
+    yearRange: (mbid: string): Promise<YearRange | null> => call('setlist:year-range', mbid),
+    /**
+     * Counts a band's shows in a year (a low-priority, cached request).
+     *
+     * @param mbid - The band's MusicBrainz id.
+     * @param year - The year.
+     * @returns The number of shows.
+     */
     countYear: (mbid: string, year: number): Promise<number> =>
-      ipcRenderer.invoke('setlist:count-year', mbid, year),
-    /** Shows on a date, or in a year (and month), oldest first. */
+      call('setlist:count-year', mbid, year),
+    /**
+     * Lists a band's shows on a date, or in a year (and month).
+     *
+     * @param mbid - The band's MusicBrainz id.
+     * @param query - `{ date: 'yyyy-mm-dd' }` or `{ year, month? }`.
+     * @returns Matching shows, oldest first.
+     */
     shows: (mbid: string, query: ShowQuery): Promise<ShowSummary[]> =>
-      ipcRenderer.invoke('setlist:shows', mbid, query),
-    /** A show's details and songs. */
-    open: (id: string, artist: string): Promise<LookupResult> =>
-      ipcRenderer.invoke('setlist:open', id, artist),
-    /** Show a Save dialog and write the Mp3tag rows. Resolves to the saved path, or null if cancelled. */
-    saveText: (req: ExportRequest): Promise<string | null> =>
-      ipcRenderer.invoke('setlist:save-text', req)
+      call('setlist:shows', mbid, query),
+    /**
+     * Loads a show's details and songs.
+     *
+     * @param id - The setlist.fm setlist id.
+     * @param artist - Artist name to use if the setlist doesn't say.
+     * @returns The show, its tracks and a suggested album title (with any issues).
+     */
+    open: (id: string, artist: string): Promise<LookupResult> => call('setlist:open', id, artist),
+    /**
+     * Shows a Save dialog and writes the album as Mp3tag import rows.
+     *
+     * @param album - The (edited) album.
+     * @returns The saved file's path, or null if the user cancelled.
+     */
+    saveText: (album: Album): Promise<string | null> => call('setlist:save-text', album)
   },
   audio: {
-    /** Show a folder picker and list the audio files in it, with their tags. Null if cancelled. */
-    pickFolder: (): Promise<AudioFolder | null> => ipcRenderer.invoke('audio:pick-folder'),
-    /** Re-read the chosen folder (e.g. after writing). Null if no folder was chosen. */
-    rescan: (): Promise<AudioFolder | null> => ipcRenderer.invoke('audio:rescan'),
-    /** Write tags into the chosen folder's files, one setlist song per paired file. */
-    write: (req: AudioWriteRequest): Promise<AudioWriteResult[]> =>
-      ipcRenderer.invoke('audio:write', req),
-    /** Subscribe to write progress. Returns an unsubscribe function. */
-    onProgress: (cb: (p: { done: number; total: number }) => void): (() => void) => {
-      const handler = (_e: IpcRendererEvent, p: { done: number; total: number }): void => cb(p)
-      ipcRenderer.on('audio:progress', handler)
-      return () => ipcRenderer.removeListener('audio:progress', handler)
+    /**
+     * Shows a folder picker and reads every audio file in the chosen folder.
+     *
+     * @returns Each file's format, codec, existing tags and track number, or null if cancelled.
+     */
+    pickFolder: (): Promise<AudioFolder | null> => call('audio:pick-folder'),
+    /**
+     * Reads the chosen folder again (e.g. after writing).
+     *
+     * @returns The folder's files, or null if no folder has been chosen.
+     */
+    rescan: (): Promise<AudioFolder | null> => call('audio:rescan'),
+    /**
+     * Writes the selected fields into files in the chosen folder.
+     *
+     * @param request - The folder and, for each file, the fields and values to write (empty removes).
+     * @returns One result per file: ok, or the error that stopped it.
+     */
+    write: (request: AudioWriteRequest): Promise<AudioWriteResult[]> =>
+      call('audio:write', request),
+    /**
+     * Subscribes to progress while tags are written.
+     *
+     * @param cb - Called after each file with how many are done out of the total.
+     * @returns A function that unsubscribes.
+     */
+    onProgress: (cb: (p: WriteProgress) => void): (() => void) => {
+      /**
+       * Passes a progress message on to the subscriber.
+       *
+       * @param _e - The IPC event (unused).
+       * @param p - Files done and total.
+       */
+      const handler = (_e: IpcRendererEvent, p: WriteProgress): void => cb(p)
+      ipcRenderer.on(WRITE_PROGRESS, handler)
+      return () => ipcRenderer.removeListener(WRITE_PROGRESS, handler)
     }
-  },
-  versions: {
-    node: process.versions.node,
-    chrome: process.versions.chrome,
-    electron: process.versions.electron
   }
 }
 

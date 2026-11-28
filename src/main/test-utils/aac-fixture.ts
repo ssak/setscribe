@@ -7,6 +7,13 @@ import { randomBytes } from 'node:crypto'
 // AAC: raw ADTS stream, AAC-LC, 44.1 kHz, stereo.
 // ---------------------------------------------------------------------------
 
+/**
+ * Builds a small raw AAC stream: ADTS frames (AAC-LC, 44.1 kHz, stereo)
+ * filled with random bytes.
+ *
+ * @param frames - Number of frames.
+ * @returns The file, and its audio (the same bytes, since there are no tags).
+ */
 export function makeAdts(frames = 20): { file: Buffer; audio: Buffer } {
   const length = 200
   const parts: Buffer[] = []

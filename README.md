@@ -7,7 +7,7 @@ A desktop app that looks up a concert on [setlist.fm](https://www.setlist.fm) an
 
 It's built for live-recording collections (Grateful Dead tapes in particular). Those folders often have a tuning track, songs split across several files, odd track numbering and typo-ridden titles, and the matching logic is designed around that.
 
-Built with Electron 45, React 19, TypeScript 6 and electron-vite, with tag writing for MP3/AAC/M4A by [node-taglib-sharp](https://github.com/benrr101/node-taglib-sharp). It's a port and extension of the original Python script, [`setlist.py`](setlist.py).
+Built with Electron 45, React 19, TypeScript 6 and electron-vite, with tag writing for MP3/AAC/M4A by [node-taglib-sharp](https://github.com/benrr101/node-taglib-sharp). It's a port and extension of the original Python script, [`legacy/setlist.py`](legacy/setlist.py).
 
 ---
 
@@ -149,25 +149,29 @@ Electron runs two kinds of process, and this app keeps privileged work in the ma
 
 ```
 ┌──────────────── Renderer (React, sandboxed web page) ────────────────┐
-│ App → AlbumEditor, TitlePrompt, TextExport, AudioExport               │
+│ App → ShowFinder, AlbumEditor, TitlePrompt, TextExport, AudioExport   │
 │ Calls window.api.* only                                               │
 └──────────────────────────────┬───────────────────────────────────────┘
-                   preload: contextBridge exposes window.api
-                   (setlist.lookup/saveText, audio.pickFolder/rescan/write/onProgress)
+        preload: contextBridge exposes window.api; every call goes
+        through the typed IPC contract in shared/ipc.ts
 ┌──────────────────────────────┴───────────────────────────────────────┐
 │ Main process (Node)                                                   │
-│ exports.ts: IPC handlers, file dialogs, folder scan, write validation │
-│ setlistfm.ts: setlist.fm API (net.fetch)                              │
+│ ipc/: checks each call's arguments (zod), runs the handler, and       │
+│       returns { ok, value } or { ok: false, message }                 │
+│ setlistfm/: SetlistService (client with pacing, cache, lookups)       │
+│ audio-folder.ts: AudioFolderSession (the picked folder, writes)       │
+│ text-export.ts: the Mp3tag file                                       │
 │ audio/: format detection and tag reading/writing                      │
 └───────────────────────────────────────────────────────────────────────┘
 ```
 
-- **The page can't touch the disk directly.** It can only ask the main process to do specific things through `window.api`, with `contextIsolation` on.
+- **The page can't touch the disk directly.** It runs in Electron's sandbox with `contextIsolation` on, and can only ask the main process to do the specific things `window.api` offers.
+- **Every request is checked at the boundary.** Each IPC channel's arguments are validated against a schema ([`src/main/ipc/schemas.ts`](src/main/ipc/schemas.ts)) before any handler runs, and failures come back as plain messages rather than Electron's wrapped errors.
 - **The API key stays in the main process.**
 - **Writes are restricted to the folder you picked** in the folder dialog, and only to audio files the main process found there.
 - **Links open in your browser,** and only `http(s)` and `mailto` links are followed.
 
-### 1. Finding the show ([`src/main/setlistfm.ts`](src/main/setlistfm.ts), [`ShowFinder.tsx`](src/renderer/src/ShowFinder.tsx))
+### 1. Finding the show ([`src/main/setlistfm/`](src/main/setlistfm/), [`ShowFinder.tsx`](src/renderer/src/ShowFinder.tsx))
 
 - **Band:** _Grateful Dead_ uses a built-in MusicBrainz ID. Other bands are found with setlist.fm's artist search (`/search/artists`, sorted by relevance).
   - **Picked automatically** only when exactly one band's name matches what you typed (ignoring case, punctuation and a leading "The") _and_ setlist.fm ranks it first. "phish" goes straight to Phish.
@@ -185,7 +189,7 @@ Electron runs two kinds of process, and this app keeps privileged work in the ma
 - **Networking:** requests go through Electron's `net.fetch` (Chromium networking). That means IPv4/IPv6 fallback, system proxies and a 15-second timeout. It sends `Accept-Language: en`, because setlist.fm rejects locales such as `en-US` with _406_.
 - **Errors:** 404 means "no results". Other errors become plain-language messages (bad key, rate-limited, offline, timed out, setlist.fm down).
 
-### 2. Album title ([`src/shared/setlist-types.ts`](src/shared/setlist-types.ts))
+### 2. Album title ([`src/shared/album-title.ts`](src/shared/album-title.ts))
 
 - **Format:** `yyyy-mm-dd Venue - City, State`, e.g. `1977-05-08 Barton Hall, Cornell University - Ithaca, NY`.
 - **When you're asked instead:** if there's no state (common outside the US), no city, an "Unknown Venue", a venue name already containing " - ", or a date that isn't valid, the app asks you for the title. The suggestion it prefills falls back to the country where the state is missing.
@@ -265,9 +269,22 @@ The text export is UTF-8 with a BOM and CRLF line endings, so Mp3tag on Windows 
 ```
 src/
   main/                      Electron main process (Node)
-    index.ts                 window creation, security settings, DevTools in dev
-    exports.ts               IPC handlers: lookup, save text, pick/rescan folder, write tags
-    setlistfm.ts             setlist.fm API client and setlist → album conversion
+    index.ts                 window creation (sandboxed), services, DevTools in dev
+    ipc/
+      index.ts               wires each IPC channel to a service
+      handle.ts              runs a handler: check arguments, return { ok, value | message }
+      schemas.ts             what each channel accepts (zod)
+    setlistfm/
+      index.ts               SetlistService: the lookups the app makes
+      client.ts              SetlistClient: API key, timeout, retries, plain-language errors
+      pacing.ts              Pacer: ~2 requests/second, user requests first
+      cache.ts               SetlistCache: everything fetched, for the session
+      artists.ts             band search
+      shows.ts               year range, year counts, show lists, opening a show
+      convert.ts             setlist.fm data → tracks, show details, summaries
+      api-types.ts           setlist.fm response shapes
+    audio-folder.ts          AudioFolderSession: scan the picked folder, write tags into it
+    text-export.ts           save the Mp3tag text file
     audio/
       index.ts               public API: listAudioFiles, detectFormat, readAudioTags, writeAudioTags
       types.ts               TagHandler interface every format implements
@@ -277,33 +294,43 @@ src/
       mp4.ts                 M4A/MP4 (AAC, ALAC) and the udta/chunk-offset fix
       taglib.ts              shared node-taglib-sharp plumbing (write to copy, verify)
       safe-write.ts          temp-file-then-rename replacement
-    test-utils/              fixture builders (FLAC, MP3, AAC, MP4, ID3) and temp folders
-  preload/                   window.api bridge (contextBridge)
-  renderer/                  React UI
-    src/App.tsx              finder, title prompt, editor, export tabs
-    src/ShowFinder.tsx       band and date search, band picker, browsing
-    src/YearBrowser.tsx      years with show counts, expandable
-    src/ShowList.tsx         shows in date order with Open buttons
-    src/AlbumEditor.tsx      editable album and track list
-    src/AudioExport.tsx      folder pairing, comparison grid, field selection, writing
-    src/TextExport.tsx       Mp3tag rows: preview, copy, save
-    src/TitlePrompt.tsx      album-title dialog
-  shared/                    pure logic used by both sides
-    setlist-types.ts         shared types, dates, album title rules, Mp3tag rows
+      bytes.ts               big-endian integer helpers
+    test-utils/              fixtures (FLAC, MP3, AAC, MP4, ID3, setlist.fm) and temp folders
+  preload/                   window.api bridge: typed calls through the IPC contract
+  renderer/src/              React UI (each component's styles in its .module.css)
+    App.tsx                  finder, title prompt, editor, export tabs
+    ShowFinder.tsx           search form, band picker, browsing (state in finder-state.ts)
+    YearBrowser.tsx          years with show counts, expandable
+    ShowList.tsx             shows in date order with Open buttons
+    AlbumEditor.tsx          editable album and track list
+    AudioExport.tsx          the audio export, built from audio-export/:
+    audio-export/            usePairing, useFieldSelection, pairing.ts, FolderBar,
+                             PairingNotes, SelectionBar, WriteBar, CompareGrid, CompareCell
+    TextExport.tsx           Mp3tag rows: preview, copy, save
+    TitlePrompt.tsx          album-title dialog
+    index.css                shared styles: theme, layout, form controls, utility classes
+  shared/                    pure logic and types used by both sides
+    types.ts                 shared types
+    ipc.ts                   the IPC contract: channels, arguments, results
+    dates.ts                 the date box, setlist.fm dates
+    album-title.ts           "yyyy-mm-dd Venue - City, State" rules
+    mp3tag.ts                Mp3tag rows
     audio-match.ts           pairing files with songs (titles, numbers, file names)
     tag-fields.ts            the fields written, comparison helpers
-setlist.py                   the original Python script this app grew from
+    text.ts                  plural helpers
+    defaults.ts              the default band
+legacy/setlist.py            the original Python script this app grew from
 ```
 
 ---
 
 ## Testing
 
-There are about 500 Vitest unit tests, with every function covered. Coverage is reported by `npm run coverage`.
+There are about 650 Vitest unit tests, with every function covered. Coverage is reported by `npm run coverage`.
 
 - **Shared logic and the main process** run in Node. The audio tests build small but valid FLAC, MP3, ADTS-AAC and M4A files (AAC and ALAC, with the movie header first or last, 64-bit offsets, and existing tags). They write to them, read the tags back, and check that the audio bytes and chunk offsets are intact and that failures leave files unchanged.
-- **Electron** (dialogs, IPC, `net.fetch`) is mocked, so tests need no network or API key.
-- **React components** run in jsdom with Testing Library, against a mocked `window.api`.
+- **Electron** (dialogs, IPC, `net.fetch`) is mocked, and the setlist.fm client takes its fetch function as an option, so tests need no network or API key.
+- **React components** run in jsdom with Testing Library, against a mocked `window.api`. CSS Modules are applied with unscoped class names, so tests can check state classes such as `changed` or `unpaired`.
 
 Tests sit next to the code they cover (`*.test.ts` / `*.test.tsx`). Shared helpers live in `src/main/test-utils/` and `src/renderer/src/test-utils/`.
 

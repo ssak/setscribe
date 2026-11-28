@@ -6,38 +6,14 @@
 // Nothing is ever paired out of order, and doubtful files are left for the
 // user to choose.
 
-import type { Track } from './setlist-types'
-import type { ExistingTags } from './tag-fields'
+import type { AudioFileInfo, Assignment, Track } from './types'
 
-export type NumberSource = 'tag' | 'filename'
-
-/** How tags are stored: Vorbis comments (FLAC), ID3v2 (MP3, AAC) or MP4 atoms (AAC/ALAC in M4A). */
-export type AudioFormat = 'flac' | 'mp3' | 'aac' | 'mp4'
-
-export interface AudioFileInfo {
-  name: string
-  /** Detected from the content, or the extension when the content doesn't say. */
-  format?: AudioFormat
-  /** e.g. "FLAC", "MP3", "AAC", "ALAC (M4A)". */
-  codec?: string
-  /** e.g. when the extension doesn't match the content. */
-  note?: string
-  /** Existing TITLE tag, shown for reference only. */
-  title?: string
-  /** Track number from the TRACKNUMBER tag, or failing that the file name. */
-  trackNumber?: number
-  discNumber?: number
-  numberSource?: NumberSource
-  /** Every existing tag, by Vorbis-style key (TITLE, ARTIST…), for display and comparison. */
-  tags?: ExistingTags
-  /** Set when the file couldn't be read. */
-  error?: string
-}
-
-/** file name → a song (by track number, or by id in the UI), or null for "don't tag this file". */
-export type Assignment = Record<string, number | null>
-
-/** "3", "03", "3/12" → 3. */
+/**
+ * Reads a number from a TRACKNUMBER or DISCNUMBER value.
+ *
+ * @param value - e.g. "3", "03" or "3/12".
+ * @returns The leading number (3), or undefined if there isn't one or it's 0.
+ */
 export function parseNumberTag(value: string | undefined): number | undefined {
   const m = value ? /^\s*0*(\d+)/.exec(value) : null
   const n = m ? Number(m[1]) : NaN
@@ -45,9 +21,13 @@ export function parseNumberTag(value: string | undefined): number | undefined {
 }
 
 /**
- * Track and disc from TRACKNUMBER/DISCNUMBER tags. Many tapers (and Roon)
- * put both in one number, disc × 100 + track ("101" = disc 1, track 1;
- * "302" = disc 3, track 2); that's decoded when there's no DISCNUMBER tag.
+ * Reads track and disc numbers from tags. Many tapers (and Roon) put both in
+ * one number, disc × 100 + track ("101" = disc 1, track 1; "302" = disc 3,
+ * track 2); that's decoded when there's no DISCNUMBER.
+ *
+ * @param trackValue - The TRACKNUMBER value.
+ * @param discValue - The DISCNUMBER value.
+ * @returns The track and disc numbers (either may be undefined).
  */
 export function parseTrackTags(
   trackValue: string | undefined,
@@ -62,10 +42,11 @@ export function parseTrackTags(
 }
 
 /**
- * Track (and disc) number from common file-naming styles:
- *   "gd77-05-08d1t03.flac", "d2 t01 Scarlet.mp3"  → disc + track
- *   "1-03 Loser.flac"                             → disc 1, track 3
- *   "03 Loser.flac", "03. Loser.flac", "t03.flac" → track 3
+ * Reads track (and disc) numbers from a file name, in common taper styles:
+ * "gd77-05-08d1t03", "d2 t01 Song", "1-03 Song", "03 Song", "t03".
+ *
+ * @param name - File name, with or without an audio extension.
+ * @returns The track and disc numbers found; empty if the name has none.
  */
 export function parseNumbersFromName(name: string): { track?: number; disc?: number } {
   const stem = name.replace(/\.(flac|mp3|aac|m4a|mp4|alac)$/i, '')
@@ -88,11 +69,15 @@ interface Numbered {
 }
 
 /**
- * Pair files with songs by number. Setlist numbers run continuously across
- * sets (1…N). If the files instead restart at 1 on each disc (d1t01…,
- * d2t01…), numbers are made continuous by offsetting each disc by the
- * highest track number on the discs before it. Files whose number is
- * missing, ambiguous or past the end of the setlist are left unassigned.
+ * Pairs files with songs by number. Setlist numbers run 1…N across sets; if
+ * the files restart at 1 on each disc, each disc is offset by the highest
+ * track number on the discs before it. Files with no number, a number past
+ * the setlist, a read error, or ambiguous numbers (repeats with no disc) are
+ * left unpaired.
+ *
+ * @param files - Each file's name, track and disc numbers, and read error if any.
+ * @param tracks - The setlist's songs.
+ * @returns For each file name, the song's track number or null.
  */
 function matchNumbers(files: Numbered[], tracks: Track[]): Assignment {
   const assignment: Assignment = Object.fromEntries(files.map((f) => [f.name, null]))
@@ -124,6 +109,12 @@ function matchNumbers(files: Numbered[], tracks: Track[]): Assignment {
   return assignment
 }
 
+/**
+ * Counts paired files.
+ *
+ * @param a - A pairing.
+ * @returns How many files have a song.
+ */
 const countAssigned = (a: Assignment): number => Object.values(a).filter((n) => n !== null).length
 
 // ---------------------------------------------------------------------------
@@ -136,7 +127,12 @@ const FILLER_WORDS = new Set(['the', 'a', 'an', 'and', 'of', 'to'])
 const NOT_A_SONG =
   /^\s*(tuning|crowd|crowd noise|intro|introduction|banter|applause|encore break|set ?break|stage announcements?|announcements?|dead air|filler|tape flip|noise)\b/i
 
-/** Words that identify a title: lower-case, no accents, punctuation or filler words. */
+/**
+ * Splits a title into the words that identify it.
+ *
+ * @param title - A song title.
+ * @returns Lower-case words without accents, apostrophes, punctuation, filler words (the, a, an, and, of, to) or repeats.
+ */
 export function titleWords(title: string | undefined): string[] {
   if (!title) return []
   const words = title
@@ -149,7 +145,14 @@ export function titleWords(title: string | undefined): string[] {
   return [...new Set(words)]
 }
 
-/** True when two words are the same, allowing one typo in words of 5+ letters. */
+/**
+ * Compares two words, allowing one typo (an insertion, deletion or
+ * substitution) in words of five or more letters.
+ *
+ * @param a - A word.
+ * @param b - Another word.
+ * @returns True if they're the same word.
+ */
 function sameWord(a: string, b: string): boolean {
   if (a === b) return true
   if (Math.min(a.length, b.length) < 5 || Math.abs(a.length - b.length) > 1) return false
@@ -175,9 +178,13 @@ function sameWord(a: string, b: string): boolean {
 }
 
 /**
- * How much two titles look like the same song, 0–1: the share of the shorter
- * title's words found in the other ("You Ain't Woman Enough" matches "You
- * Ain't Woman Enough (to Take My Man)" fully).
+ * Measures how much two titles look like the same song: the share of the
+ * shorter title's words found in the other ("You Ain't Woman Enough" fully
+ * matches "You Ain't Woman Enough (to Take My Man)").
+ *
+ * @param a - A title.
+ * @param b - Another title.
+ * @returns 0 (nothing in common, or a title missing) to 1 (all of the shorter title's words match).
  */
 export function titleSimilarity(a: string | undefined, b: string | undefined): number {
   const A = titleWords(a)
@@ -192,12 +199,16 @@ export function titleSimilarity(a: string | undefined, b: string | undefined): n
 export const TITLE_MATCH_THRESHOLD = 0.6
 
 /**
- * Pair files with songs using the files' existing titles, keeping both in
- * order: an alignment that maximises total title similarity, like a diff.
- * Extra files (tuning, a song split into parts) and missing songs are simply
- * skipped. Between two confident matches, if the leftover files and songs
- * are equal in number they're paired in order (skipping tuning, crowd and
- * similar files).
+ * Pairs files with songs using the files' existing titles, keeping both in
+ * order: an alignment, like a diff, that maximises total title similarity
+ * (matches below {@link TITLE_MATCH_THRESHOLD} don't count). Extra files and
+ * missing songs are skipped. Between confident matches, leftover files and
+ * songs are paired in order if their counts are equal (never tuning, crowd
+ * and similar files).
+ *
+ * @param files - The folder's files, in order.
+ * @param tracks - The setlist's songs, in order.
+ * @returns The pairing, and how many pairs came from confident title matches (gap-filled pairs not counted).
  */
 function matchTitles(
   files: AudioFileInfo[],
@@ -261,10 +272,14 @@ export interface AutoMatch {
 }
 
 /**
- * Default pairing. When the files' existing titles place at least half the
- * setlist, they're used (in order), which copes with tuning tracks and songs
- * split across files. Otherwise files are paired by track number: each
- * file's tag number (or its name), or the file names alone if those pair more.
+ * Makes the default pairing. If the files' existing titles confidently place
+ * at least half the songs, the in-order title pairing is used. Otherwise files
+ * are paired by track number (from tags, else names), or by file-name numbers
+ * alone when those pair more files.
+ *
+ * @param files - The folder's files, in order.
+ * @param tracks - The setlist's songs.
+ * @returns The pairing (file name → track number or null) and which method produced it.
  */
 export function autoMatchWithSource(files: AudioFileInfo[], tracks: Track[]): AutoMatch {
   // Only confident title matches count as evidence, not gap-filled ones.
@@ -285,12 +300,23 @@ export function autoMatchWithSource(files: AudioFileInfo[], tracks: Track[]): Au
     : { assignment: primary, source: 'files' }
 }
 
-/** Default pairing; see autoMatchWithSource. */
+/**
+ * Makes the default pairing (see {@link autoMatchWithSource}).
+ *
+ * @param files - The folder's files, in order.
+ * @param tracks - The setlist's songs.
+ * @returns For each file name, the paired song's track number or null.
+ */
 export function autoMatch(files: AudioFileInfo[], tracks: Track[]): Assignment {
   return autoMatchWithSource(files, tracks).assignment
 }
 
-/** Setlist track numbers assigned to more than one file. */
+/**
+ * Finds songs paired with more than one file (writing is blocked until fixed).
+ *
+ * @param assignment - File name → song (track number or id), or null.
+ * @returns The songs that appear more than once.
+ */
 export function duplicateAssignments(assignment: Assignment): Set<number> {
   const seen = new Set<number>()
   const dupes = new Set<number>()

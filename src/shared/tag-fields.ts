@@ -1,7 +1,7 @@
 // The tag fields this app writes, and helpers for comparing a file's
 // existing tags with the values from the (possibly edited) setlist.
 
-import type { ExportRequest, Track } from './setlist-types'
+import type { Album, ExistingTags, Track } from './types'
 
 export const TAG_FIELDS = [
   { key: 'TITLE', label: 'Title' },
@@ -19,10 +19,13 @@ export type TagKey = (typeof TAG_FIELDS)[number]['key']
 
 export const TAG_KEYS: ReadonlySet<string> = new Set(TAG_FIELDS.map((f) => f.key))
 
-/** A file's existing Vorbis comments: upper-cased key → values (a key may repeat). */
-export type ExistingTags = Record<string, string[]>
-
-/** Group "KEY=value" comments by upper-cased key. Entries without "=" are ignored. */
+/**
+ * Groups "KEY=value" comments by key. Keys are upper-cased; repeated keys
+ * keep every value in order; entries without a key are ignored.
+ *
+ * @param comments - Vorbis comments as stored.
+ * @returns Values by upper-cased key.
+ */
 export function groupComments(comments: string[]): ExistingTags {
   const tags: ExistingTags = {}
   for (const c of comments) {
@@ -34,13 +37,25 @@ export function groupComments(comments: string[]): ExistingTags {
   return tags
 }
 
-/** A field's current value for display/comparison; repeated values are joined with "; ". */
+/**
+ * Gets a field's current value for display and comparison.
+ *
+ * @param tags - A file's existing tags (may be undefined).
+ * @param key - Field key, any case.
+ * @returns The value, repeated values joined with "; ", or undefined if not set.
+ */
 export function existingValue(tags: ExistingTags | undefined, key: string): string | undefined {
   const values = tags?.[key.toUpperCase()]
   return values && values.length > 0 ? values.join('; ') : undefined
 }
 
-/** Existing tags this app doesn't manage (kept as-is when writing), sorted by key. */
+/**
+ * Lists the existing tags this app doesn't manage (genre, comments…), which
+ * are kept as they are when writing.
+ *
+ * @param tags - A file's existing tags (may be undefined).
+ * @returns [key, value] pairs sorted by key.
+ */
 export function otherTags(tags: ExistingTags | undefined): [string, string][] {
   return Object.keys(tags ?? {})
     .filter((k) => !TAG_KEYS.has(k))
@@ -48,14 +63,20 @@ export function otherTags(tags: ExistingTags | undefined): [string, string][] {
     .map((k) => [k, existingValue(tags, k)!])
 }
 
-/** The values to write for one song. An empty value means "remove this tag". */
-export function tagsForTrack(album: ExportRequest, track: Track): Record<TagKey, string> {
-  const discTotal = Math.max(0, ...album.tracks.map((t) => t.disk))
+/**
+ * Builds the values to write for one song.
+ *
+ * @param album - The (edited) album: title, artist, album artist, date and all tracks.
+ * @param track - The song this file is paired with.
+ * @returns All nine fields, trimmed; track and disc totals are computed from the album. An empty value means "remove this tag".
+ */
+export function tagsForTrack(album: Album, track: Track): Record<TagKey, string> {
+  const discTotal = Math.max(0, ...album.tracks.map((t) => t.disc))
   return {
     TITLE: track.title.trim(),
     TRACKNUMBER: String(track.track),
     TRACKTOTAL: String(album.tracks.length),
-    DISCNUMBER: String(track.disk),
+    DISCNUMBER: String(track.disc),
     DISCTOTAL: String(discTotal),
     ALBUM: album.albumTitle.trim(),
     ARTIST: album.artist.trim(),
@@ -64,7 +85,12 @@ export function tagsForTrack(album: ExportRequest, track: Track): Record<TagKey,
   }
 }
 
-/** Number tracks 1…N in list order. */
+/**
+ * Numbers tracks 1…N in list order.
+ *
+ * @param tracks - Tracks in their new order (any extra fields, like ids, are kept).
+ * @returns A new array; tracks whose number didn't change are the same objects.
+ */
 export function renumber<T extends Track>(tracks: T[]): T[] {
   return tracks.map((t, i) => (t.track === i + 1 ? t : { ...t, track: i + 1 }))
 }

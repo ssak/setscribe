@@ -12,9 +12,9 @@ const start: EditableAlbum = {
   albumArtist: 'Grateful Dead',
   date: '1977-05-08',
   tracks: [
-    { id: 1, title: 'Minglewood', track: 1, disk: 1 },
-    { id: 2, title: 'Loser', track: 2, disk: 1 },
-    { id: 3, title: 'Scarlet Begonias', track: 3, disk: 2 }
+    { id: 1, title: 'Minglewood', track: 1, disc: 1 },
+    { id: 2, title: 'Loser', track: 2, disc: 1 },
+    { id: 3, title: 'Scarlet Begonias', track: 3, disc: 2 }
   ]
 }
 
@@ -94,13 +94,13 @@ describe('AlbumEditor: tracks', () => {
   it('edits a disc number, never going below 1', () => {
     const { latest } = setup()
     fireEvent.change(screen.getByLabelText('Disc of track 1'), { target: { value: '3' } })
-    expect(latest().tracks[0].disk).toBe(3)
+    expect(latest().tracks[0].disc).toBe(3)
     fireEvent.change(screen.getByLabelText('Disc of track 1'), { target: { value: '0' } })
-    expect(latest().tracks[0].disk).toBe(1)
+    expect(latest().tracks[0].disc).toBe(1)
     fireEvent.change(screen.getByLabelText('Disc of track 1'), { target: { value: '' } })
-    expect(latest().tracks[0].disk).toBe(1)
+    expect(latest().tracks[0].disc).toBe(1)
     fireEvent.change(screen.getByLabelText('Disc of track 1'), { target: { value: '2.7' } })
-    expect(latest().tracks[0].disk).toBe(2)
+    expect(latest().tracks[0].disc).toBe(2)
   })
 
   it('moves tracks up and down, renumbering them and keeping ids', async () => {
@@ -137,7 +137,7 @@ describe('AlbumEditor: tracks', () => {
     const user = userEvent.setup()
     const { latest } = setup()
     await user.click(screen.getByRole('button', { name: 'Add track' }))
-    expect(latest().tracks.at(-1)).toEqual({ id: 4, title: '', track: 4, disk: 2 })
+    expect(latest().tracks.at(-1)).toEqual({ id: 4, title: '', track: 4, disc: 2 })
     expect(screen.getByLabelText('Title of track 4')).toHaveValue('')
   })
 
@@ -145,6 +145,6 @@ describe('AlbumEditor: tracks', () => {
     const user = userEvent.setup()
     const { latest } = setup({ ...start, tracks: [] })
     await user.click(screen.getByRole('button', { name: 'Add track' }))
-    expect(latest().tracks).toEqual([{ id: 1, title: '', track: 1, disk: 1 }])
+    expect(latest().tracks).toEqual([{ id: 1, title: '', track: 1, disc: 1 }])
   })
 })

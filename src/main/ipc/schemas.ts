@@ -1,0 +1,93 @@
+// What each IPC channel accepts. Everything arriving from the page is checked
+// here, before any handler runs, with messages fit to show the user.
+
+import { z } from 'zod'
+import { parseDateQuery } from '../../shared/dates'
+import type { Channel } from '../../shared/ipc'
+import { TAG_KEYS } from '../../shared/tag-fields'
+
+const mbid = z
+  .string()
+  .regex(/^[0-9a-f-]{36}$/i, { error: 'That isn’t a valid setlist.fm artist id.' })
+
+const year = z
+  .number({ error: 'That isn’t a valid year.' })
+  .int({ error: 'That isn’t a valid year.' })
+  .min(1000, { error: 'That isn’t a valid year.' })
+  .max(9999, { error: 'That isn’t a valid year.' })
+
+const month = z
+  .number({ error: 'That isn’t a valid month.' })
+  .int({ error: 'That isn’t a valid month.' })
+  .min(1, { error: 'That isn’t a valid month.' })
+  .max(12, { error: 'That isn’t a valid month.' })
+
+const isoDate = z
+  .string()
+  .refine((s) => parseDateQuery(s)?.kind === 'day' && /^\d{4}-\d{2}-\d{2}$/.test(s), {
+    error: 'Use a real date in yyyy-mm-dd form.'
+  })
+
+const byDate = z.object({ date: isoDate }).strict()
+const byYear = z.object({ year, month: month.optional() }).strict()
+
+/** `{ date }` or `{ year, month? }`; picks the shape first so errors are specific. */
+const showQuery = z.unknown().transform((value, ctx) => {
+  const schema = value && typeof value === 'object' && 'date' in value ? byDate : byYear
+  const parsed = schema.safeParse(value)
+  if (parsed.success) return parsed.data
+  for (const issue of parsed.error.issues) {
+    ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path })
+  }
+  return z.NEVER
+})
+
+const setlistId = z
+  .string()
+  .regex(/^[0-9a-z]+$/i, { error: 'That isn’t a valid setlist.fm setlist id.' })
+
+const track = z.object({
+  title: z.string(),
+  track: z.number().int().min(1),
+  disc: z.number().int().min(1)
+})
+
+const album = z.object({
+  albumTitle: z.string().refine((s) => s.trim() !== '', { error: 'An album title is required.' }),
+  artist: z.string(),
+  albumArtist: z.string(),
+  date: z.string(),
+  tracks: z.array(track).min(1, { error: 'There are no songs to export.' })
+})
+
+const fileTags = z
+  .object({
+    file: z.string().min(1),
+    tags: z.record(z.string(), z.string())
+  })
+  .superRefine((f, ctx) => {
+    const keys = Object.keys(f.tags)
+    if (keys.length === 0) {
+      ctx.addIssue({ code: 'custom', message: `No fields are selected for "${f.file}".` })
+    }
+    const bad = keys.find((k) => !TAG_KEYS.has(k))
+    if (bad) ctx.addIssue({ code: 'custom', message: `"${bad}" isn’t a field this app writes.` })
+  })
+
+const writeRequest = z.object({
+  folder: z.string().min(1),
+  files: z.array(fileTags).min(1, { error: 'Nothing is selected to write.' })
+})
+
+/** Each channel's arguments, as a tuple. */
+export const CHANNEL_ARGS: { [C in Channel]: z.ZodType } = {
+  'setlist:find-artists': z.tuple([z.string().max(200), z.number().int().min(1).optional()]),
+  'setlist:year-range': z.tuple([mbid]),
+  'setlist:count-year': z.tuple([mbid, year]),
+  'setlist:shows': z.tuple([mbid, showQuery]),
+  'setlist:open': z.tuple([setlistId, z.string().max(200)]),
+  'setlist:save-text': z.tuple([album]),
+  'audio:pick-folder': z.tuple([]),
+  'audio:rescan': z.tuple([]),
+  'audio:write': z.tuple([writeRequest])
+}

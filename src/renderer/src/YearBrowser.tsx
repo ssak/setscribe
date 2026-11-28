@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
-import type { ArtistMatch, ShowSummary } from '../../shared/setlist-types'
+import type { ArtistMatch, ShowSummary } from '../../shared/types'
 import { cleanError } from './errors'
 import { ShowList } from './ShowList'
+import { plural } from '../../shared/text'
+import styles from './YearBrowser.module.css'
 
 interface Props {
   artist: ArtistMatch
@@ -14,9 +16,17 @@ type YearShows =
   { kind: 'loading' } | { kind: 'done'; shows: ShowSummary[] } | { kind: 'error'; message: string }
 
 /**
- * Every year the band played, oldest first; expand a year to list its shows
- * in date order. Years are counted in the background (setlist.fm allows
- * about two requests a second) and years with no shows are dropped.
+ * Lists every year a band played, oldest first; expanding a year lists its
+ * shows in date order. Years are counted in the background (one request
+ * each) and years with no shows are hidden unless open; a failed count leaves
+ * the year listed without a number. Counting stops when the browser closes.
+ *
+ * @param props - The component's props.
+ * @param props.artist - The band.
+ * @param props.openedId - The show currently open, marked in the lists.
+ * @param props.openingId - The show being loaded right now.
+ * @param props.onOpen - Called with the show the user chose.
+ * @returns The year browser.
  */
 export function YearBrowser({ artist, openedId, openingId, onOpen }: Props): React.JSX.Element {
   const [years, setYears] = useState<number[] | null>(null)
@@ -50,6 +60,13 @@ export function YearBrowser({ artist, openedId, openingId, onOpen }: Props): Rea
     }
   }, [artist.mbid])
 
+  /**
+   * Expands a year (loading its shows) or collapses it. A result that arrives
+   * after the year was collapsed is ignored.
+   *
+   * @param year - The year clicked.
+   * @returns Resolves when the year's shows are shown (or an error is).
+   */
   async function toggle(year: number): Promise<void> {
     if (open[year]) {
       setOpen((o) => {
@@ -83,9 +100,9 @@ export function YearBrowser({ artist, openedId, openingId, onOpen }: Props): Rea
         {artist.name} on setlist.fm, {years[0]}–{years[years.length - 1]}.{' '}
         {counted < years.length
           ? `Counting shows… (${counted} of ${years.length} years)`
-          : `${visible.length} year${visible.length === 1 ? '' : 's'} with shows.`}
+          : `${plural(visible.length, 'year')} with shows.`}
       </p>
-      <ul className="years">
+      <ul className={styles.years}>
         {visible.map((year) => {
           const state = open[year]
           const n = counts[year]
@@ -93,25 +110,27 @@ export function YearBrowser({ artist, openedId, openingId, onOpen }: Props): Rea
             <li key={year}>
               <button
                 type="button"
-                className="year-toggle"
+                className={styles.yearToggle}
                 aria-expanded={!!state}
                 onClick={() => void toggle(year)}
               >
                 <span aria-hidden="true">{state ? '▾' : '▸'}</span> {year}
                 <span className="muted small">
-                  {n === undefined || n === null ? '' : ` · ${n} show${n === 1 ? '' : 's'}`}
+                  {n === undefined || n === null ? '' : ` · ${plural(n, 'show')}`}
                 </span>
               </button>
               {state?.kind === 'loading' && <p className="hint">Loading {year}…</p>}
               {state?.kind === 'error' && <p className="error">{state.message}</p>}
               {state?.kind === 'done' &&
                 (state.shows.length > 0 ? (
-                  <ShowList
-                    shows={state.shows}
-                    openedId={openedId}
-                    openingId={openingId}
-                    onOpen={onOpen}
-                  />
+                  <div className={styles.yearShows}>
+                    <ShowList
+                      shows={state.shows}
+                      openedId={openedId}
+                      openingId={openingId}
+                      onOpen={onOpen}
+                    />
+                  </div>
                 ) : (
                   <p className="hint">No shows listed for {year}.</p>
                 ))}

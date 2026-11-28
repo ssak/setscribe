@@ -1,0 +1,29 @@
+/* The search form, band picker and show-list heading. */
+
+form.lookup {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: flex-end;
+  margin-top: 1.5rem;
+}
+
+.artist-picker ul {
+  list-style: none;
+  margin: 0.5rem 0;
+  padding: 0;
+}
+
+.artist-picker li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.5rem;
+  padding: 0.25rem 0;
+}
+
+.artist-picker h2,
+.list-heading {
+  font-size: 1.05rem;
+  margin: 1.25rem 0 0.5rem;
+}

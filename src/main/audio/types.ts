@@ -1,6 +1,6 @@
 // The interface every audio format module implements.
 
-import type { ExistingTags } from '../../shared/tag-fields'
+import type { ExistingTags } from '../../shared/types'
 
 export interface AudioTags {
   /** Existing tags by Vorbis-style key (TITLE, ARTIST, DATE…). */
@@ -10,7 +10,19 @@ export interface AudioTags {
 }
 
 export interface TagHandler {
+  /**
+   * Reads a file's existing tags.
+   *
+   * @param path - Path of the audio file.
+   * @returns Tags by Vorbis-style key, and a readable codec name.
+   */
   readTags(path: string): Promise<AudioTags>
-  /** Write tags (Vorbis-style keys). An empty value removes that tag. */
+  /**
+   * Writes tags (Vorbis-style keys) safely. An empty value removes that tag.
+   *
+   * @param path - Path of the audio file.
+   * @param tags - Values to write by key.
+   * @returns Resolves once the file has been replaced.
+   */
   writeTags(path: string, tags: Record<string, string>): Promise<void>
 }

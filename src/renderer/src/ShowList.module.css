@@ -1,0 +1,42 @@
+/* A list of shows in date order. */
+
+ul.show-list {
+  list-style: none;
+  margin: 0.5rem 0;
+  padding: 0;
+}
+
+ul.show-list li {
+  display: grid;
+  grid-template-columns: 6.5rem minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  padding: 0.3rem 0.25rem;
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
+}
+
+ul.show-list li.opened {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
+.show-date {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.show-where {
+  overflow-wrap: anywhere;
+}
+
+ul.show-list button {
+  padding: 0.25rem 0.7rem;
+}
+
+@media (max-width: 560px) {
+  ul.show-list li {
+    grid-template-columns: 6.5rem minmax(0, 1fr) auto;
+  }
+  .show-songs {
+    display: none;
+  }
+}

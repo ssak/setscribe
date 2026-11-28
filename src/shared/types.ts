@@ -1,0 +1,136 @@
+// Types shared by the main process and the renderer.
+
+/** A band as setlist.fm knows it. */
+export interface ArtistMatch {
+  mbid: string
+  name: string
+  /** setlist.fm's note telling same-named bands apart, e.g. "UK punk band". */
+  disambiguation?: string
+}
+
+export interface ArtistSearch {
+  /** Set when exactly one band's name matches what was typed. */
+  exact?: ArtistMatch
+  /** Other bands that might be meant: exact name matches, then setlist.fm's best matches. */
+  candidates: ArtistMatch[]
+  /** Set when setlist.fm has more matches; pass it back to get them. */
+  nextPage?: number
+}
+
+/** What the date box can hold: nothing, a year, a year and month, or a full date. */
+export type DateQuery =
+  | { kind: 'any' }
+  | { kind: 'year'; year: number }
+  | { kind: 'month'; year: number; month: number }
+  | { kind: 'day'; date: string }
+
+/** Which shows to list for a band. */
+export type ShowQuery = { year: number; month?: number } | { date: string }
+
+/** The first and last years a band has shows. */
+export interface YearRange {
+  first: number
+  last: number
+}
+
+export interface Track {
+  title: string
+  track: number
+  disc: number
+}
+
+/** The show details the album title is built from. */
+export interface ShowInfo {
+  artist: string
+  /** yyyy-mm-dd; just yyyy if only the year could be read; setlist.fm's raw value as a last resort. */
+  date: string
+  venue: string
+  city: string
+  state?: string
+  country?: string
+}
+
+/** One show in a list, enough to choose it: its details plus id, tour and song count. */
+export interface ShowSummary extends ShowInfo {
+  /** setlist.fm's setlist id. */
+  id: string
+  tour?: string
+  songCount: number
+}
+
+export interface LookupResult {
+  show: ShowInfo
+  tracks: Track[]
+  /** Best-effort "yyyy-mm-dd Venue - City, State". */
+  suggestedTitle: string
+  /** Why the suggested title doesn't fit the format. Empty means it fits and can be used as-is. */
+  titleIssues: string[]
+}
+
+/**
+ * The album as the user has confirmed/edited it. Both export paths use this,
+ * not the raw lookup, so edits to the title, artist, date or tracks apply.
+ */
+export interface Album {
+  albumTitle: string
+  artist: string
+  /** Usually the same as `artist`. */
+  albumArtist: string
+  /** yyyy-mm-dd, or as much of it as is known (e.g. yyyy). */
+  date: string
+  /** In order; `track` is the 1-based position. */
+  tracks: Track[]
+}
+
+export interface AudioFolder {
+  folder: string
+  /** .flac files in the folder, in natural sort order ("2.flac" before "10.flac"). */
+  files: AudioFileInfo[]
+}
+
+/** Exactly which tags to write into which files. An empty value removes that tag. */
+export interface AudioWriteRequest {
+  folder: string
+  files: { file: string; tags: Record<string, string> }[]
+}
+
+export interface AudioWriteResult {
+  file: string
+  ok: boolean
+  error?: string
+}
+
+// ---------------------------------------------------------------------------
+// Audio files
+// ---------------------------------------------------------------------------
+
+export type NumberSource = 'tag' | 'filename'
+
+/** How tags are stored: Vorbis comments (FLAC), ID3v2 (MP3, AAC) or MP4 atoms (AAC/ALAC in M4A). */
+export type AudioFormat = 'flac' | 'mp3' | 'aac' | 'mp4'
+
+export interface AudioFileInfo {
+  name: string
+  /** Detected from the content, or the extension when the content doesn't say. */
+  format?: AudioFormat
+  /** e.g. "FLAC", "MP3", "AAC", "ALAC (M4A)". */
+  codec?: string
+  /** e.g. when the extension doesn't match the content. */
+  note?: string
+  /** Existing TITLE tag, shown for reference only. */
+  title?: string
+  /** Track number from the TRACKNUMBER tag, or failing that the file name. */
+  trackNumber?: number
+  discNumber?: number
+  numberSource?: NumberSource
+  /** Every existing tag, by Vorbis-style key (TITLE, ARTIST…), for display and comparison. */
+  tags?: ExistingTags
+  /** Set when the file couldn't be read. */
+  error?: string
+}
+
+/** file name → a song (by track number, or by id in the UI), or null for "don't tag this file". */
+export type Assignment = Record<string, number | null>
+
+/** A file's existing Vorbis comments: upper-cased key → values (a key may repeat). */
+export type ExistingTags = Record<string, string[]>

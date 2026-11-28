@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import type { LookupResult } from '../../shared/setlist-types'
+import type { LookupResult } from '../../shared/types'
 import { albumFromLookup, albumProblems, nextTrackId, type EditableAlbum } from './album'
 
 const result: LookupResult = {
   show: { artist: 'Grateful Dead', date: '1977-05-08', venue: 'V', city: 'C', state: 'NY' },
   tracks: [
-    { title: 'A', track: 1, disk: 1 },
-    { title: 'B', track: 2, disk: 2 }
+    { title: 'A', track: 1, disc: 1 },
+    { title: 'B', track: 2, disc: 2 }
   ],
   suggestedTitle: 'S',
   titleIssues: []
@@ -25,8 +25,8 @@ describe('albumFromLookup', () => {
       albumArtist: 'Grateful Dead',
       date: '1977-05-08',
       tracks: [
-        { id: 1, title: 'A', track: 1, disk: 1 },
-        { id: 2, title: 'B', track: 2, disk: 2 }
+        { id: 1, title: 'A', track: 1, disc: 1 },
+        { id: 2, title: 'B', track: 2, disc: 2 }
       ]
     })
   })
@@ -48,13 +48,13 @@ describe('albumProblems', () => {
   })
 
   it('names untitled tracks', () => {
-    const one = album({ tracks: [{ id: 1, title: ' ', track: 1, disk: 1 }] })
+    const one = album({ tracks: [{ id: 1, title: ' ', track: 1, disc: 1 }] })
     expect(albumProblems(one)).toEqual(['Track 1 has no title.'])
     const two = album({
       tracks: [
-        { id: 1, title: '', track: 1, disk: 1 },
-        { id: 2, title: 'ok', track: 2, disk: 1 },
-        { id: 3, title: '', track: 3, disk: 1 }
+        { id: 1, title: '', track: 1, disc: 1 },
+        { id: 2, title: 'ok', track: 2, disc: 1 },
+        { id: 3, title: '', track: 3, disc: 1 }
       ]
     })
     expect(albumProblems(two)).toEqual(['Tracks 1, 3 have no title.'])
@@ -65,8 +65,8 @@ describe('nextTrackId', () => {
   it('is one more than the highest id', () => {
     expect(
       nextTrackId([
-        { id: 4, title: '', track: 1, disk: 1 },
-        { id: 2, title: '', track: 2, disk: 1 }
+        { id: 4, title: '', track: 1, disc: 1 },
+        { id: 2, title: '', track: 2, disc: 1 }
       ])
     ).toBe(5)
   })

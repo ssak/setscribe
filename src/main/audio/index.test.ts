@@ -2,7 +2,7 @@
 
 import { chmod, readdir, readFile, stat } from 'node:fs/promises'
 import { describe, expect, it } from 'vitest'
-import type { AudioFormat } from '../../shared/audio-match'
+import type { AudioFormat } from '../../shared/types'
 import { makeAdts } from '../test-utils/aac-fixture'
 import { makeFlac } from '../test-utils/flac-fixture'
 import { makeMp3 } from '../test-utils/mp3-fixture'

@@ -7,6 +7,13 @@ import { randomBytes } from 'node:crypto'
 // MP3: MPEG-1 Layer III, 128 kbps, 44.1 kHz, stereo frames.
 // ---------------------------------------------------------------------------
 
+/**
+ * Builds a small MP3: MPEG-1 Layer III frames (128 kbps, 44.1 kHz, stereo)
+ * filled with random bytes.
+ *
+ * @param frames - Number of frames.
+ * @returns The file, and its audio (the same bytes, since there are no tags).
+ */
 export function makeMp3(frames = 20): { file: Buffer; audio: Buffer } {
   const frameLength = 417 // 144 * 128000 / 44100
   const parts: Buffer[] = []

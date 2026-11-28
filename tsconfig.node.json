@@ -4,13 +4,8 @@
     "target": "ES2022",
     "module": "ESNext",
     "moduleResolution": "bundler",
-    "lib": [
-      "ES2023"
-    ],
-    "types": [
-      "node",
-      "electron-vite/node"
-    ],
+    "lib": ["ES2023"],
+    "types": ["node", "electron-vite/node"],
     "strict": true,
     "esModuleInterop": true,
     "skipLibCheck": true,

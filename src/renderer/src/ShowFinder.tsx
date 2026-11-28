@@ -1,28 +1,13 @@
-import { useState, type FormEvent } from 'react'
-import {
-  parseDateQuery,
-  type ArtistMatch,
-  type DateQuery,
-  type LookupResult,
-  type ShowSummary
-} from '../../shared/setlist-types'
+import { useReducer, useRef, useState, type FormEvent } from 'react'
+import { parseDateQuery } from '../../shared/dates'
+import type { ArtistMatch, DateQuery, LookupResult, ShowSummary } from '../../shared/types'
+import { finderReducer, initialFinderState } from './finder-state'
 import { cleanError } from './errors'
 import { ShowList } from './ShowList'
 import { YearBrowser } from './YearBrowser'
-
-type Stage =
-  | { kind: 'idle' }
-  | { kind: 'searching' }
-  | { kind: 'error'; message: string }
-  | {
-      kind: 'pick-artist'
-      name: string
-      candidates: ArtistMatch[]
-      nextPage?: number
-      query: DateQuery
-    }
-  | { kind: 'years'; artist: ArtistMatch }
-  | { kind: 'list'; artist: ArtistMatch; heading: string; shows: ShowSummary[] }
+import { DEFAULT_BAND } from '../../shared/defaults'
+import { plural } from '../../shared/text'
+import styles from './ShowFinder.module.css'
 
 const MONTHS = [
   'January',
@@ -39,6 +24,12 @@ const MONTHS = [
   'December'
 ]
 
+/**
+ * Describes a date search for headings and messages.
+ *
+ * @param query - A year, year and month, or full date.
+ * @returns e.g. "in 1977", "in May 1977" or "on 1977-05-08".
+ */
 function describe(query: Exclude<DateQuery, { kind: 'any' }>): string {
   switch (query.kind) {
     case 'day':
@@ -58,49 +49,68 @@ interface Props {
 }
 
 /**
- * Find a show: type a band (chosen from a list when the name is ambiguous)
- * and optionally a year, year-month or full date (yyyy-mm-dd). With no date,
- * browse the band's years; otherwise pick from the matching shows. Nothing
- * is opened until the user clicks Open, and each search closes the open show.
+ * Finds a show: a band (chosen from a list when ambiguous) and an optional
+ * date in yyyy-mm-dd form. No date browses the band's years; a year, month or
+ * full date lists matching shows. Nothing opens until the user clicks Open,
+ * and each new search closes the open show.
+ *
+ * @param props - The component's props.
+ * @param props.onOpen - Called with the show the user opened.
+ * @param props.onSearch - Called when a new search starts.
+ * @returns The finder.
  */
 export function ShowFinder({ onOpen, onSearch }: Props): React.JSX.Element {
-  const [band, setBand] = useState('Grateful Dead')
+  const [band, setBand] = useState<string>(DEFAULT_BAND.name)
   const [dateText, setDateText] = useState('')
-  const [stage, setStage] = useState<Stage>({ kind: 'idle' })
-  const [openedId, setOpenedId] = useState<string>()
-  const [openingId, setOpeningId] = useState<string>()
-  const [openError, setOpenError] = useState<string | null>(null)
-  /** Hide the list once a show is open; "Choose another show" brings it back. */
-  const [collapsed, setCollapsed] = useState(false)
+  const [state, dispatch] = useReducer(finderReducer, initialFinderState)
+  const { stage, openedId, openingId, openError, collapsed } = state
+  /** The latest search's id; async work for an older search is dropped. */
+  const latestSearch = useRef(0)
 
   const query = parseDateQuery(dateText)
   const busy = stage.kind === 'searching'
 
+  /**
+   * Loads the show the user clicked, then hides the list behind "Choose another
+   * show". An error is shown and the list kept if it can't be loaded. If a new
+   * search starts meanwhile, the show isn't opened.
+   *
+   * @param show - The show's id and artist.
+   * @param artist - The band, whose name is used if the show doesn't name one.
+   * @returns Resolves when the show is open or has failed to load.
+   */
   async function open(
     show: Pick<ShowSummary, 'id' | 'artist'>,
     artist: ArtistMatch
   ): Promise<void> {
-    setOpeningId(show.id)
-    setOpenError(null)
+    const searchId = latestSearch.current
+    dispatch({ type: 'opening', searchId, id: show.id })
     try {
       const result = await window.api.setlist.open(show.id, show.artist || artist.name)
-      setOpenedId(show.id)
-      setCollapsed(true)
+      if (latestSearch.current !== searchId) return
+      dispatch({ type: 'opened', searchId, id: show.id })
       onOpen(result)
     } catch (err) {
-      setOpenError(cleanError(err))
-    } finally {
-      setOpeningId(undefined)
+      dispatch({ type: 'open-failed', searchId, message: cleanError(err) })
     }
   }
 
-  /** Once the band is known, show what the date asks for. */
-  async function browse(artist: ArtistMatch, q: DateQuery): Promise<void> {
+  /**
+   * Shows what the date asks for, once the band is known: the year browser for
+   * no date, otherwise the list of matching shows (or a message if none).
+   *
+   * @param searchId - The search this belongs to.
+   * @param artist - The band.
+   * @param q - The date search.
+   * @returns Resolves when the list is shown.
+   * @throws If listing the shows fails.
+   */
+  async function browse(searchId: number, artist: ArtistMatch, q: DateQuery): Promise<void> {
     if (q.kind === 'any') {
-      setStage({ kind: 'years', artist })
+      dispatch({ type: 'years', searchId, artist })
       return
     }
-    setStage({ kind: 'searching' })
+    dispatch({ type: 'searching', searchId })
     const shows = await window.api.setlist.shows(
       artist.mbid,
       q.kind === 'day'
@@ -108,63 +118,88 @@ export function ShowFinder({ onOpen, onSearch }: Props): React.JSX.Element {
         : { year: q.year, ...(q.kind === 'month' ? { month: q.month } : {}) }
     )
     if (shows.length === 0) {
-      setStage({ kind: 'error', message: `No shows found for ${artist.name} ${describe(q)}.` })
+      dispatch({
+        type: 'failed',
+        searchId,
+        message: `No shows found for ${artist.name} ${describe(q)}.`
+      })
       return
     }
-    setStage({
-      kind: 'list',
+    dispatch({
+      type: 'listed',
+      searchId,
       artist,
-      heading: `${shows.length} show${shows.length === 1 ? '' : 's'} by ${artist.name} ${describe(q)}`,
+      heading: `${plural(shows.length, 'show')} by ${artist.name} ${describe(q)}`,
       shows
     })
   }
 
+  /**
+   * Starts a new search: closes the open show, finds the band, and either
+   * browses its shows or asks which band was meant.
+   *
+   * @param e - The form's submit event.
+   * @returns Resolves when results (or an error) are shown.
+   */
   async function search(e: FormEvent): Promise<void> {
     e.preventDefault()
     if (!query) return
+    const searchId = ++latestSearch.current
     // A new search never carries over or opens a show: the user picks one.
     onSearch()
-    setStage({ kind: 'searching' })
-    setOpenedId(undefined)
-    setOpenError(null)
-    setCollapsed(false)
+    dispatch({ type: 'search', searchId })
+    const name = band.trim() || DEFAULT_BAND.name
     try {
-      const found = await window.api.setlist.findArtists(band.trim() || 'Grateful Dead')
-      if (found.exact) await browse(found.exact, query)
+      const found = await window.api.setlist.findArtists(name)
+      if (found.exact) await browse(searchId, found.exact, query)
       else
-        setStage({
-          kind: 'pick-artist',
-          name: band.trim() || 'Grateful Dead',
+        dispatch({
+          type: 'pick-artist',
+          searchId,
+          name,
           candidates: found.candidates,
           nextPage: found.nextPage,
           query
         })
     } catch (err) {
-      setStage({ kind: 'error', message: cleanError(err) })
+      dispatch({ type: 'failed', searchId, message: cleanError(err) })
     }
   }
 
+  /**
+   * Loads the next page of bands into the band list, skipping any already shown.
+   *
+   * @returns Resolves when the list has grown (or an error is shown).
+   */
   async function moreArtists(): Promise<void> {
     if (stage.kind !== 'pick-artist' || !stage.nextPage) return
-    const current = stage
+    const searchId = latestSearch.current
     try {
-      const more = await window.api.setlist.findArtists(current.name, current.nextPage)
-      const seen = new Set(current.candidates.map((a) => a.mbid))
-      setStage({
-        ...current,
-        candidates: [...current.candidates, ...more.candidates.filter((a) => !seen.has(a.mbid))],
+      const more = await window.api.setlist.findArtists(stage.name, stage.nextPage)
+      dispatch({
+        type: 'more-artists',
+        searchId,
+        candidates: more.candidates,
         nextPage: more.nextPage
       })
     } catch (err) {
-      setStage({ kind: 'error', message: cleanError(err) })
+      dispatch({ type: 'failed', searchId, message: cleanError(err) })
     }
   }
 
+  /**
+   * Continues the search with the band the user chose.
+   *
+   * @param artist - The chosen band.
+   * @param q - The date search.
+   * @returns Resolves when results (or an error) are shown.
+   */
   async function pickArtist(artist: ArtistMatch, q: DateQuery): Promise<void> {
+    const searchId = latestSearch.current
     try {
-      await browse(artist, q)
+      await browse(searchId, artist, q)
     } catch (err) {
-      setStage({ kind: 'error', message: cleanError(err) })
+      dispatch({ type: 'failed', searchId, message: cleanError(err) })
     }
   }
 
@@ -172,13 +207,13 @@ export function ShowFinder({ onOpen, onSearch }: Props): React.JSX.Element {
 
   return (
     <div className="show-finder">
-      <form onSubmit={search} className="lookup">
+      <form onSubmit={search} className={styles.lookup}>
         <label>
           Band
           <input
             value={band}
             onChange={(e) => setBand(e.target.value)}
-            placeholder="Grateful Dead"
+            placeholder={DEFAULT_BAND.name}
           />
         </label>
         <label>
@@ -209,7 +244,7 @@ export function ShowFinder({ onOpen, onSearch }: Props): React.JSX.Element {
       )}
 
       {stage.kind === 'pick-artist' && (
-        <div className="artist-picker">
+        <div className={styles.artistPicker}>
           <h2>Which band did you mean?</h2>
           <ul>
             {stage.candidates.map((a) => (
@@ -231,7 +266,7 @@ export function ShowFinder({ onOpen, onSearch }: Props): React.JSX.Element {
 
       {(stage.kind === 'years' || stage.kind === 'list') && collapsed && (
         <div className="actions">
-          <button type="button" onClick={() => setCollapsed(false)}>
+          <button type="button" onClick={() => dispatch({ type: 'show-list' })}>
             Choose another show
           </button>
         </div>
@@ -254,7 +289,7 @@ export function ShowFinder({ onOpen, onSearch }: Props): React.JSX.Element {
         )}
         {stage.kind === 'list' && (
           <>
-            <h2 className="list-heading">{stage.heading}</h2>
+            <h2 className={styles.listHeading}>{stage.heading}</h2>
             <ShowList
               shows={stage.shows}
               {...listProps}

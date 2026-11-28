@@ -15,6 +15,10 @@ export default defineConfig({
         '@renderer': resolve('src/renderer/src')
       }
     },
+    css: {
+      // Component styles are CSS Modules; use them as styles.camelCaseName.
+      modules: { localsConvention: 'camelCaseOnly' }
+    },
     plugins: [react()]
   }
 })

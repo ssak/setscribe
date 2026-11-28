@@ -5,7 +5,7 @@
 
 import { open, readdir } from 'node:fs/promises'
 import { extname } from 'node:path'
-import type { AudioFormat } from '../../shared/audio-match'
+import type { AudioFormat } from '../../shared/types'
 
 /** File extensions listed in a folder, and the format each one implies. */
 export const AUDIO_EXTENSIONS: Readonly<Record<string, AudioFormat>> = {
@@ -26,7 +26,14 @@ export const FORMAT_LABELS: Readonly<Record<AudioFormat, string>> = {
 
 const naturalOrder = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' })
 
-/** Audio files directly inside `folder`, sorted so "2.mp3" comes before "10.mp3". */
+/**
+ * Lists the audio files directly inside a folder: files with a supported
+ * extension (see {@link AUDIO_EXTENSIONS}), skipping hidden files and subfolders.
+ *
+ * @param folder - Absolute path of the folder to list.
+ * @returns File names (not paths) in natural order, so "2.mp3" comes before "10.mp3".
+ * @throws If the folder can't be read (e.g. it doesn't exist).
+ */
 export async function listAudioFiles(folder: string): Promise<string[]> {
   const entries = await readdir(folder, { withFileTypes: true })
   return entries
@@ -38,7 +45,15 @@ export async function listAudioFiles(folder: string): Promise<string[]> {
     .sort(naturalOrder.compare)
 }
 
-/** The format the file's first bytes say it is, or null if they don't say. */
+/**
+ * Identifies a file's audio format from its first bytes: an MP4 `ftyp` box,
+ * a `fLaC` marker, or an MPEG/ADTS sync word, looking past an ID3v2 tag if
+ * there is one. The extension is ignored.
+ *
+ * @param path - Path of the file to inspect.
+ * @returns The format the content shows, or null if the bytes aren't recognised.
+ * @throws If the file can't be opened.
+ */
 export async function sniffFormat(path: string): Promise<AudioFormat | null> {
   const fh = await open(path, 'r')
   try {
@@ -78,7 +93,14 @@ export interface DetectedFormat {
   note?: string
 }
 
-/** Decide the format from the content, falling back to the file extension. */
+/**
+ * Decides a file's format: by its content when recognisable, otherwise by its
+ * extension. When the two disagree the content wins and a note explains why.
+ *
+ * @param path - Path of the file.
+ * @returns The format, plus a `note` when the extension doesn't match the content.
+ * @throws If neither the content nor the extension is a supported audio format.
+ */
 export async function detectFormat(path: string): Promise<DetectedFormat> {
   const ext = extname(path).toLowerCase()
   const byName = AUDIO_EXTENSIONS[ext]

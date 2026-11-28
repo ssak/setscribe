@@ -1,14 +1,21 @@
 import { useState } from 'react'
-import type { LookupResult } from '../../shared/setlist-types'
+import type { LookupResult } from '../../shared/types'
 import { albumFromLookup, albumProblems, type EditableAlbum } from './album'
 import { AlbumEditor } from './AlbumEditor'
 import { AudioExport } from './AudioExport'
 import { ShowFinder } from './ShowFinder'
 import { TextExport } from './TextExport'
 import { TitlePrompt } from './TitlePrompt'
+import styles from './App.module.css'
 
 type ExportMode = 'text' | 'audio'
 
+/**
+ * The whole page: the show finder, then, once a show is open, its title,
+ * the album editor, any title prompt, and the two exports.
+ *
+ * @returns The page.
+ */
 export default function App(): React.JSX.Element {
   /** The show as setlist.fm described it. */
   const [result, setResult] = useState<LookupResult | null>(null)
@@ -20,13 +27,23 @@ export default function App(): React.JSX.Element {
   /** Changes for each opened show so the audio panel starts fresh. */
   const [lookupId, setLookupId] = useState(0)
 
-  /** A new search closes the open show; the user then chooses what to open. */
+  /**
+   * Closes the open show (and any title prompt) when a new search starts; the
+   * user then chooses what to open.
+   */
   function closeShow(): void {
     setResult(null)
     setAlbum(null)
     setPromptOpen(false)
   }
 
+  /**
+   * Opens a show the user chose: builds the editable album, using the suggested
+   * title if it fits the format and otherwise asking for one, and starts the
+   * audio panel fresh.
+   *
+   * @param next - The show's details and songs from setlist.fm.
+   */
   function openShow(next: LookupResult): void {
     const fits = next.titleIssues.length === 0
     setResult(next)
@@ -49,7 +66,7 @@ export default function App(): React.JSX.Element {
 
       {result && album && (
         <section>
-          <div className="album">
+          <div className={styles.album}>
             {album.albumTitle.trim() ? (
               <h2>{album.albumTitle}</h2>
             ) : (
@@ -70,8 +87,8 @@ export default function App(): React.JSX.Element {
             </div>
           )}
 
-          <div className="tabs" role="radiogroup" aria-label="Export as">
-            <label className={mode === 'text' ? 'selected' : ''}>
+          <div className={styles.tabs} role="radiogroup" aria-label="Export as">
+            <label className={mode === 'text' ? styles.selected : ''}>
               <input
                 type="radio"
                 name="mode"
@@ -80,7 +97,7 @@ export default function App(): React.JSX.Element {
               />
               Text file for Mp3tag
             </label>
-            <label className={mode === 'audio' ? 'selected' : ''}>
+            <label className={mode === 'audio' ? styles.selected : ''}>
               <input
                 type="radio"
                 name="mode"

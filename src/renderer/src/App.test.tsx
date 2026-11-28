@@ -2,7 +2,7 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it } from 'vitest'
-import type { LookupResult } from '../../shared/setlist-types'
+import type { LookupResult } from '../../shared/types'
 import App from './App'
 import { mockApi } from './test-utils/api-mock'
 
@@ -15,8 +15,8 @@ const fits: LookupResult = {
     state: 'NY'
   },
   tracks: [
-    { title: 'Minglewood', track: 1, disk: 1 },
-    { title: 'Scarlet Begonias', track: 2, disk: 2 }
+    { title: 'Minglewood', track: 1, disc: 1 },
+    { title: 'Scarlet Begonias', track: 2, disc: 2 }
   ],
   suggestedTitle: '1977-05-08 Barton Hall - Ithaca, NY',
   titleIssues: []
@@ -193,11 +193,11 @@ describe('App: export choice', () => {
     expect(screen.getByRole('radio', { name: 'Text file for Mp3tag' })).toBeChecked()
     expect(screen.getByRole('button', { name: 'Save as .txt…' })).toBeInTheDocument()
 
-    await user.click(screen.getByRole('radio', { name: 'Write to audio files' }))
+    await user.click(screen.getByText('Write to audio files'))
     expect(screen.getByRole('button', { name: 'Choose folder…' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Save as .txt…' })).not.toBeInTheDocument()
 
-    await user.click(screen.getByRole('radio', { name: 'Text file for Mp3tag' }))
+    await user.click(screen.getByText('Text file for Mp3tag'))
     expect(screen.getByRole('button', { name: 'Save as .txt…' })).toBeInTheDocument()
   })
 
@@ -213,13 +213,13 @@ describe('App: export choice', () => {
       artist: 'Grateful Dead',
       albumArtist: 'Grateful Dead',
       date: '1977-05-08',
-      tracks: [{ id: 2, title: 'Scarlet', track: 1, disk: 2 }]
+      tracks: [{ id: 2, title: 'Scarlet', track: 1, disc: 2 }]
     })
   })
 
   it('disables exports while a track has no title, without losing the chosen folder', async () => {
     const user = await lookUp(fits)
-    await user.click(screen.getByRole('radio', { name: 'Write to audio files' }))
+    await user.click(screen.getByText('Write to audio files'))
     mock.api.audio.pickFolder.mockResolvedValueOnce({
       folder: '/music/show',
       files: [{ name: '01.flac', trackNumber: 1 }]
@@ -238,7 +238,7 @@ describe('App: export choice', () => {
 
   it('starts the audio panel fresh for each show opened', async () => {
     const user = await lookUp(fits)
-    await user.click(screen.getByRole('radio', { name: 'Write to audio files' }))
+    await user.click(screen.getByText('Write to audio files'))
     mock.api.audio.pickFolder.mockResolvedValueOnce({ folder: '/music/show', files: [] })
     await user.click(screen.getByRole('button', { name: 'Choose folder…' }))
     await screen.findByText('/music/show')

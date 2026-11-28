@@ -2,6 +2,7 @@
 // bytes: the tag writer never decodes audio, it only has to copy it intact.
 
 import { randomBytes } from 'node:crypto'
+import { u32 } from '../audio/bytes'
 import { buildVorbisComment } from '../audio/flac'
 
 export const STREAMINFO = 0
@@ -9,6 +10,14 @@ export const PADDING = 1
 export const VORBIS_COMMENT = 4
 export const PICTURE = 6
 
+/**
+ * Builds a FLAC metadata block: 1-bit last flag, 7-bit type, 24-bit length, then the data.
+ *
+ * @param type - Block type (0 STREAMINFO, 1 PADDING, 4 VORBIS_COMMENT, 6 PICTURE…).
+ * @param data - Block contents.
+ * @param last - Whether this is the last metadata block.
+ * @returns The block's bytes.
+ */
 export function block(type: number, data: Buffer, last = false): Buffer {
   const header = Buffer.alloc(4)
   header[0] = (last ? 0x80 : 0) | type
@@ -16,7 +25,11 @@ export function block(type: number, data: Buffer, last = false): Buffer {
   return Buffer.concat([header, data])
 }
 
-/** 44.1 kHz, stereo, 16-bit, 10 seconds. */
+/**
+ * Builds STREAMINFO contents for 44.1 kHz, stereo, 16-bit, 10 seconds.
+ *
+ * @returns 34 bytes.
+ */
 export function streamInfo(): Buffer {
   const b = Buffer.alloc(34)
   b.writeUInt16BE(4096, 0)
@@ -29,15 +42,16 @@ export function streamInfo(): Buffer {
   return b
 }
 
+/**
+ * Builds PICTURE contents for a tiny front-cover PNG, to check cover art is kept.
+ *
+ * @returns The block's contents.
+ */
 export function pictureBlockData(): Buffer {
   const mime = Buffer.from('image/png')
   const desc = Buffer.alloc(0)
   const image = Buffer.from('PNG-BYTES')
-  const u32 = (n: number): Buffer => {
-    const b = Buffer.alloc(4)
-    b.writeUInt32BE(n)
-    return b
-  }
+
   return Buffer.concat([
     u32(3),
     u32(mime.length),
@@ -59,6 +73,13 @@ export interface FixtureOptions {
   audio?: Buffer
 }
 
+/**
+ * Builds a small FLAC file: STREAMINFO, optional tags, picture and padding,
+ * optionally behind an ID3v2 tag, then random "audio" bytes.
+ *
+ * @param opts - What to include (see {@link FixtureOptions}).
+ * @returns The whole file, and the audio bytes so tests can find them again.
+ */
 export function makeFlac(opts: FixtureOptions = {}): { file: Buffer; audio: Buffer } {
   const audio = opts.audio ?? randomBytes(4096)
   const blocks: [number, Buffer][] = [[STREAMINFO, streamInfo()]]
@@ -85,7 +106,13 @@ export function makeFlac(opts: FixtureOptions = {}): { file: Buffer; audio: Buff
   return { file: Buffer.concat(parts), audio }
 }
 
-/** Walk the metadata blocks of a FLAC buffer (after an optional ID3 prefix). */
+/**
+ * Walks a FLAC file's metadata blocks.
+ *
+ * @param file - The whole file.
+ * @param start - Where the `fLaC` marker is (after any ID3 tag).
+ * @returns Each block's type, length and last flag, in order.
+ */
 export function listBlocks(
   file: Buffer,
   start = 0

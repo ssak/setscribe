@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
+import styles from './TitlePrompt.module.css'
 
 interface Props {
   /** Prefilled value: the best-effort title. */
@@ -9,7 +10,17 @@ interface Props {
   onCancel: () => void
 }
 
-/** Modal that asks for the album title. Render it only while it should be open. */
+/**
+ * A modal dialog that asks for the album title, explaining why the suggested
+ * one didn't fit the format. Render it only while it should be open.
+ *
+ * @param props - The component's props.
+ * @param props.initial - The suggested title, prefilled.
+ * @param props.issues - Why the suggestion doesn't fit (may be empty).
+ * @param props.onConfirm - Called with the trimmed title.
+ * @param props.onCancel - Called on Cancel or Escape.
+ * @returns The dialog.
+ */
 export function TitlePrompt({ initial, issues, onConfirm, onCancel }: Props): React.JSX.Element {
   const ref = useRef<HTMLDialogElement>(null)
   const [value, setValue] = useState(initial)
@@ -19,6 +30,11 @@ export function TitlePrompt({ initial, issues, onConfirm, onCancel }: Props): Re
     if (dialog && !dialog.open) dialog.showModal()
   }, [])
 
+  /**
+   * Confirms the title, unless it's blank.
+   *
+   * @param e - The form's submit event.
+   */
   function submit(e: FormEvent): void {
     e.preventDefault()
     if (value.trim()) onConfirm(value.trim())
@@ -27,7 +43,7 @@ export function TitlePrompt({ initial, issues, onConfirm, onCancel }: Props): Re
   return (
     <dialog
       ref={ref}
-      className="title-prompt"
+      className={styles.titlePrompt}
       onCancel={(e) => {
         e.preventDefault()
         onCancel()

@@ -2,7 +2,7 @@
 import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { ArtistSearch, LookupResult, ShowSummary } from '../../shared/setlist-types'
+import type { ArtistSearch, LookupResult, ShowSummary } from '../../shared/types'
 import { ShowFinder } from './ShowFinder'
 import { deferred, mockApi } from './test-utils/api-mock'
 
@@ -35,7 +35,7 @@ const result: LookupResult = {
     city: 'Ithaca',
     state: 'NY'
   },
-  tracks: [{ title: 'Minglewood', track: 1, disk: 1 }],
+  tracks: [{ title: 'Minglewood', track: 1, disc: 1 }],
   suggestedTitle: '1977-05-08 Barton Hall - Ithaca, NY',
   titleIssues: []
 }
@@ -151,9 +151,7 @@ describe('ShowFinder: choosing the band', () => {
   it('shows an error when no band matches', async () => {
     const { user } = setup()
     mock.api.setlist.findArtists.mockRejectedValueOnce(
-      new Error(
-        'Error invoking remote method \'setlist:find-artists\': Error: No band found on setlist.fm matching "zz".'
-      )
+      new Error('No band found on setlist.fm matching "zz".')
     )
     await find(user, { band: 'zz' })
     expect(screen.getByRole('alert')).toHaveTextContent(
@@ -296,9 +294,7 @@ describe('ShowFinder: opening a show', () => {
   it('shows an error when a show can’t be opened, keeping the list', async () => {
     const { user, onOpen } = await listed()
     mock.api.setlist.open.mockRejectedValueOnce(
-      new Error(
-        "Error invoking remote method 'setlist:open': Error: setlist.fm has this show but no songs listed for it yet."
-      )
+      new Error('setlist.fm has this show but no songs listed for it yet.')
     )
     await user.click(screen.getByRole('button', { name: 'Open 1977-05-09 Venue b' }))
     expect(screen.getByRole('alert')).toHaveTextContent('no songs listed')
@@ -349,6 +345,44 @@ describe('ShowFinder: opening a show', () => {
     ).toBeInTheDocument()
     expect(mock.api.setlist.open).toHaveBeenCalledTimes(1)
     expect(onOpen).toHaveBeenCalledTimes(1)
+    expect(screen.getByRole('button', { name: 'Open 1977-06-09 Venue b' })).toHaveTextContent(
+      'Open'
+    )
+  })
+
+  it('ignores an older search’s results that arrive after a newer search', async () => {
+    // "More bands…" is still loading when the user starts a new search.
+    const { user } = setup()
+    mock.api.setlist.findArtists.mockResolvedValueOnce({ candidates: [GENESIS], nextPage: 2 })
+    await find(user, { band: 'genesis' })
+    const slow = deferred<ArtistSearch>()
+    mock.api.setlist.findArtists.mockReturnValueOnce(slow.promise)
+    await user.click(screen.getByRole('button', { name: 'More bands…' }))
+    mock.api.setlist.findArtists.mockResolvedValueOnce(exact())
+    mock.api.setlist.shows.mockResolvedValueOnce([show('b', '1978-01-01')])
+    await find(user, { band: 'Grateful Dead', date: '1978' })
+    expect(
+      await screen.findByRole('heading', { name: '1 show by Grateful Dead in 1978' })
+    ).toBeInTheDocument()
+    await act(async () => slow.resolve({ candidates: [GENESIS_US] }))
+    expect(
+      screen.getByRole('heading', { name: '1 show by Grateful Dead in 1978' })
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Genesis' })).not.toBeInTheDocument()
+  })
+
+  it('doesn’t open a show that finishes loading after a new search started', async () => {
+    const { user, onOpen } = setup()
+    mock.api.setlist.findArtists.mockResolvedValue(exact())
+    mock.api.setlist.shows.mockResolvedValueOnce([show('a', '1977-05-08')])
+    await find(user, { date: '1977-05' })
+    const slow = deferred<LookupResult>()
+    mock.api.setlist.open.mockReturnValueOnce(slow.promise)
+    await user.click(screen.getByRole('button', { name: 'Open 1977-05-08 Venue a' }))
+    mock.api.setlist.shows.mockResolvedValueOnce([show('b', '1977-06-09')])
+    await find(user, { date: '1977-06' })
+    await act(async () => slow.resolve(result))
+    expect(onOpen).not.toHaveBeenCalled()
     expect(screen.getByRole('button', { name: 'Open 1977-06-09 Venue b' })).toHaveTextContent(
       'Open'
     )

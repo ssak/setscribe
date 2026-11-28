@@ -2,7 +2,7 @@
 import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { ShowSummary } from '../../shared/setlist-types'
+import type { ShowSummary } from '../../shared/types'
 import { deferred, mockApi } from './test-utils/api-mock'
 import { YearBrowser } from './YearBrowser'
 
@@ -103,9 +103,7 @@ describe('YearBrowser', () => {
     mock.api.setlist.shows.mockReturnValueOnce(pending.promise)
     await userEvent.setup().click(yearButton(1993))
     expect(screen.getByText('Loading 1993…')).toBeInTheDocument()
-    await act(async () =>
-      pending.reject(new Error("Error invoking remote method 'x': Error: offline"))
-    )
+    await act(async () => pending.reject(new Error('offline')))
     expect(screen.getByText('offline')).toBeInTheDocument()
   })
 

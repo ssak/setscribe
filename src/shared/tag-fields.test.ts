@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { ExportRequest } from './setlist-types'
+import type { Album } from './types'
 import {
   TAG_FIELDS,
   TAG_KEYS,
@@ -10,15 +10,15 @@ import {
   tagsForTrack
 } from './tag-fields'
 
-const album: ExportRequest = {
+const album: Album = {
   albumTitle: ' 1977-05-08 Barton Hall - Ithaca, NY ',
   artist: 'Grateful Dead',
   albumArtist: 'Grateful Dead',
   date: '1977-05-08',
   tracks: [
-    { title: 'Minglewood', track: 1, disk: 1 },
-    { title: ' Loser ', track: 2, disk: 1 },
-    { title: 'Scarlet Begonias', track: 3, disk: 3 }
+    { title: 'Minglewood', track: 1, disc: 1 },
+    { title: ' Loser ', track: 2, disc: 1 },
+    { title: 'Scarlet Begonias', track: 3, disc: 3 }
   ]
 }
 
@@ -109,7 +109,7 @@ describe('tagsForTrack', () => {
   })
 
   it('uses a disc total of 0 for an empty album', () => {
-    const t = { title: 'x', track: 1, disk: 1 }
+    const t = { title: 'x', track: 1, disc: 1 }
     expect(tagsForTrack({ ...album, tracks: [] }, t).DISCTOTAL).toBe('0')
   })
 })
@@ -117,17 +117,17 @@ describe('tagsForTrack', () => {
 describe('renumber', () => {
   it('numbers tracks 1…N in list order and keeps other fields', () => {
     const tracks = [
-      { id: 9, title: 'b', track: 5, disk: 2 },
-      { id: 3, title: 'a', track: 1, disk: 1 }
+      { id: 9, title: 'b', track: 5, disc: 2 },
+      { id: 3, title: 'a', track: 1, disc: 1 }
     ]
     expect(renumber(tracks)).toEqual([
-      { id: 9, title: 'b', track: 1, disk: 2 },
-      { id: 3, title: 'a', track: 2, disk: 1 }
+      { id: 9, title: 'b', track: 1, disc: 2 },
+      { id: 3, title: 'a', track: 2, disc: 1 }
     ])
   })
 
   it('returns the same objects when numbers are already right', () => {
-    const tracks = [{ title: 'a', track: 1, disk: 1 }]
+    const tracks = [{ title: 'a', track: 1, disc: 1 }]
     expect(renumber(tracks)[0]).toBe(tracks[0])
   })
 })

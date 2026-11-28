@@ -8,18 +8,18 @@ import {
   parseTrackTags,
   duplicateAssignments,
   parseNumberTag,
-  parseNumbersFromName,
-  type AudioFileInfo
+  parseNumbersFromName
 } from './audio-match'
-import type { Track } from './setlist-types'
+import type { AudioFileInfo } from './types'
+import type { Track } from './types'
 
 const tracks: Track[] = [
-  { title: 'Minglewood', track: 1, disk: 1 },
-  { title: 'Loser', track: 2, disk: 1 },
-  { title: 'El Paso', track: 3, disk: 1 },
-  { title: 'Scarlet Begonias', track: 4, disk: 2 },
-  { title: 'Fire on the Mountain', track: 5, disk: 2 },
-  { title: 'One More Saturday Night', track: 6, disk: 2 }
+  { title: 'Minglewood', track: 1, disc: 1 },
+  { title: 'Loser', track: 2, disc: 1 },
+  { title: 'El Paso', track: 3, disc: 1 },
+  { title: 'Scarlet Begonias', track: 4, disc: 2 },
+  { title: 'Fire on the Mountain', track: 5, disc: 2 },
+  { title: 'One More Saturday Night', track: 6, disc: 2 }
 ]
 
 const file = (name: string, extra: Partial<AudioFileInfo> = {}): AudioFileInfo => ({
@@ -194,7 +194,7 @@ describe('autoMatch with real-world tag numbering', () => {
   const setlist: Track[] = Array.from({ length: 22 }, (_, i) => ({
     title: `Song ${i + 1}`,
     track: i + 1,
-    disk: i < 12 ? 1 : 2
+    disc: i < 12 ? 1 : 2
   }))
   const discs: [number, number][] = [
     [1, 12],
@@ -312,7 +312,7 @@ describe('titleSimilarity', () => {
 })
 
 describe('autoMatch using existing titles', () => {
-  const song = (title: string, track: number): Track => ({ title, track, disk: 1 })
+  const song = (title: string, track: number): Track => ({ title, track, disc: 1 })
   const file = (name: string, title?: string, trackNumber?: number): AudioFileInfo => ({
     name,
     title,

@@ -1,0 +1,21 @@
+/* The album-title dialog. */
+
+dialog.title-prompt {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 1.25rem 1.5rem;
+  width: min(560px, calc(100vw - 2rem));
+}
+
+dialog.title-prompt::backdrop {
+  background: rgb(0 0 0 / 0.4);
+}
+
+dialog.title-prompt h2 {
+  margin: 0 0 0.75rem;
+}
+
+dialog.title-prompt input {
+  width: 100%;
+  box-sizing: border-box;
+}

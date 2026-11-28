@@ -1,12 +1,25 @@
 import { useState } from 'react'
-import { formatMp3tagLines, type ExportRequest } from '../../shared/setlist-types'
+import { formatMp3tagLines } from '../../shared/mp3tag'
+import type { Album } from '../../shared/types'
 import { cleanError } from './errors'
+import styles from './TextExport.module.css'
 
-/** Copy or save the Mp3tag import rows, with a preview of what will be written. */
-export function TextExport({ request }: { request: ExportRequest }): React.JSX.Element {
+/**
+ * Exports the album as Mp3tag import rows: a preview, Copy and Save.
+ *
+ * @param props - The component's props.
+ * @param props.request - The (edited) album.
+ * @returns The text export panel.
+ */
+export function TextExport({ request }: { request: Album }): React.JSX.Element {
   const [notice, setNotice] = useState<string | null>(null)
   const lines = formatMp3tagLines(request)
 
+  /**
+   * Copies the rows to the clipboard and says whether it worked.
+   *
+   * @returns Resolves when done.
+   */
   async function copy(): Promise<void> {
     try {
       await navigator.clipboard.writeText(lines.join('\n'))
@@ -16,6 +29,11 @@ export function TextExport({ request }: { request: ExportRequest }): React.JSX.E
     }
   }
 
+  /**
+   * Saves the rows to a file chosen in a Save dialog and says where (nothing if cancelled).
+   *
+   * @returns Resolves when done.
+   */
   async function save(): Promise<void> {
     try {
       const path = await window.api.setlist.saveText(request)
@@ -28,7 +46,7 @@ export function TextExport({ request }: { request: ExportRequest }): React.JSX.E
   return (
     <>
       <p className="hint">
-        Rows are <code>date|album|title|track|disk</code>, for Mp3tag’s Text file → Tag import.
+        Rows are <code>date|album|title|track|disc</code>, for Mp3tag’s Text file → Tag import.
       </p>
       <div className="actions">
         <button onClick={copy}>Copy rows</button>
@@ -37,7 +55,7 @@ export function TextExport({ request }: { request: ExportRequest }): React.JSX.E
         </button>
         {notice && <span className="notice">{notice}</span>}
       </div>
-      <pre className="preview" aria-label="Preview">
+      <pre className={styles.preview} aria-label="Preview">
         {lines.join('\n')}
       </pre>
     </>

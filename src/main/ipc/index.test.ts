@@ -2,16 +2,21 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { ExportRequest, AudioWriteRequest, Track } from '../shared/setlist-types'
-import { readAudioTags } from './audio'
-import { readFlacTags } from './audio/flac'
-import { makeAdts } from './test-utils/aac-fixture'
-import { makeMp3 } from './test-utils/mp3-fixture'
-import { makeMp4 } from './test-utils/mp4-fixture'
-import { makeFlac } from './test-utils/flac-fixture'
+import type { Album, AudioWriteRequest, Track } from '../../shared/types'
+import { readAudioTags } from '../audio'
+import { readFlacTags } from '../audio/flac'
+import { makeAdts } from '../test-utils/aac-fixture'
+import { makeMp3 } from '../test-utils/mp3-fixture'
+import { makeMp4 } from '../test-utils/mp4-fixture'
+import { makeFlac } from '../test-utils/flac-fixture'
+import { AudioFolderSession } from '../audio-folder'
+import type { SetlistService } from '../setlistfm'
+import { DEFAULT_BAND } from '../../shared/defaults'
+import type { IpcResult } from '../../shared/ipc'
+import { registerIpcHandlers } from '.'
 
 // ---------------------------------------------------------------------------
-// Electron + setlist.fm mocks
+// Electron mock and a fake setlist.fm service
 // ---------------------------------------------------------------------------
 
 type Handler = (event: unknown, ...args: unknown[]) => unknown
@@ -22,11 +27,13 @@ const m = vi.hoisted(() => ({
   window: { id: 1 } as object | null,
   showSaveDialog: vi.fn(),
   showOpenDialog: vi.fn(),
-  findArtists: vi.fn(),
-  getYearRange: vi.fn(),
-  countYearShows: vi.fn(),
-  listShows: vi.fn(),
-  openShow: vi.fn()
+  setlist: {
+    findArtists: vi.fn(),
+    yearRange: vi.fn(),
+    countYear: vi.fn(),
+    shows: vi.fn(),
+    open: vi.fn()
+  }
 }))
 
 vi.mock('electron', () => ({
@@ -35,30 +42,33 @@ vi.mock('electron', () => ({
   dialog: { showSaveDialog: m.showSaveDialog, showOpenDialog: m.showOpenDialog },
   ipcMain: { handle: (channel: string, fn: Handler) => m.handlers.set(channel, fn) }
 }))
-vi.mock('./setlistfm', () => ({
-  findArtists: m.findArtists,
-  getYearRange: m.getYearRange,
-  countYearShows: m.countYearShows,
-  listShows: m.listShows,
-  openShow: m.openShow
-}))
 
 const event = { sender: { send: vi.fn() } }
-const invoke = (channel: string, ...args: unknown[]): Promise<unknown> => {
+/**
+ * Calls a channel the way the preload bridge does: unwraps the result, and
+ * turns a failure into a thrown Error with its message.
+ *
+ * @param channel - The channel.
+ * @param args - Its arguments.
+ * @returns The handler's value.
+ */
+const invoke = async (channel: string, ...args: unknown[]): Promise<unknown> => {
   const handler = m.handlers.get(channel)
   if (!handler) throw new Error(`No handler for ${channel}`)
-  return Promise.resolve(handler(event, ...args))
+  const result = (await handler(event, ...args)) as IpcResult<unknown>
+  if (!result.ok) throw new Error(result.message)
+  return result.value
 }
 
 // ---------------------------------------------------------------------------
 
 const tracks: Track[] = [
-  { title: 'Minglewood', track: 1, disk: 1 },
-  { title: 'Loser', track: 2, disk: 1 },
-  { title: 'Scarlet Begonias', track: 3, disk: 2 }
+  { title: 'Minglewood', track: 1, disc: 1 },
+  { title: 'Loser', track: 2, disc: 1 },
+  { title: 'Scarlet Begonias', track: 3, disc: 2 }
 ]
 const ALBUM = '1977-05-08 Barton Hall - Ithaca, NY'
-const request: ExportRequest = {
+const request: Album = {
   albumTitle: ALBUM,
   artist: 'Grateful Dead',
   albumArtist: 'Grateful Dead',
@@ -74,14 +84,13 @@ beforeEach(async () => {
   m.window = { id: 1 }
   m.showSaveDialog.mockReset()
   m.showOpenDialog.mockReset()
-  for (const f of [m.findArtists, m.getYearRange, m.countYearShows, m.listShows, m.openShow]) {
-    f.mockReset()
-  }
+  for (const f of Object.values(m.setlist)) f.mockReset()
   event.sender.send.mockReset()
-  // Fresh module per test so the remembered folder doesn't leak between tests.
-  vi.resetModules()
-  const { registerSetlistHandlers } = await import('./exports')
-  registerSetlistHandlers()
+  // A fresh folder session per test, so the chosen folder doesn't leak between tests.
+  registerIpcHandlers({
+    setlist: m.setlist as unknown as SetlistService,
+    folders: new AudioFolderSession()
+  })
 })
 
 afterEach(async () => {
@@ -95,7 +104,7 @@ async function pickFolder(): Promise<{ folder: string; files: unknown[] }> {
 
 // ---------------------------------------------------------------------------
 
-describe('registerSetlistHandlers', () => {
+describe('registerIpcHandlers', () => {
   it('registers every IPC channel', () => {
     expect([...m.handlers.keys()].sort()).toEqual([
       'audio:pick-folder',
@@ -111,24 +120,51 @@ describe('registerSetlistHandlers', () => {
   })
 })
 
+const GD = DEFAULT_BAND.mbid
+
 describe('setlist lookups', () => {
   it.each([
     ['setlist:find-artists', ['Phish'], 'findArtists', ['Phish', undefined]],
     ['setlist:find-artists', ['the band', 3], 'findArtists', ['the band', 3]],
-    ['setlist:year-range', ['mbid'], 'getYearRange', ['mbid']],
-    ['setlist:count-year', ['mbid', 1977], 'countYearShows', ['mbid', 1977]],
-    [
-      'setlist:shows',
-      ['mbid', { year: 1977, month: 5 }],
-      'listShows',
-      ['mbid', { year: 1977, month: 5 }]
-    ],
-    ['setlist:open', ['bd60516', 'Grateful Dead'], 'openShow', ['bd60516', 'Grateful Dead']]
-  ] as const)('%s passes its arguments through', async (channel, args, fn, expected) => {
-    const mock = m[fn] as ReturnType<typeof vi.fn>
-    mock.mockResolvedValueOnce('result')
+    ['setlist:year-range', [GD], 'yearRange', [GD]],
+    ['setlist:count-year', [GD, 1977], 'countYear', [GD, 1977]],
+    ['setlist:shows', [GD, { year: 1977, month: 5 }], 'shows', [GD, { year: 1977, month: 5 }]],
+    ['setlist:shows', [GD, { date: '1977-05-08' }], 'shows', [GD, { date: '1977-05-08' }]],
+    ['setlist:open', ['bd60516', 'Grateful Dead'], 'open', ['bd60516', 'Grateful Dead']]
+  ] as const)('%s passes its arguments to the service', async (channel, args, fn, expected) => {
+    m.setlist[fn].mockResolvedValueOnce('result')
     expect(await invoke(channel, ...args)).toBe('result')
-    expect(mock).toHaveBeenCalledWith(...expected)
+    expect(m.setlist[fn]).toHaveBeenCalledWith(...expected)
+  })
+
+  it('sends back the service’s error message, unwrapped', async () => {
+    m.setlist.findArtists.mockRejectedValueOnce(
+      new Error('No band found on setlist.fm matching "zz".')
+    )
+    await expect(invoke('setlist:find-artists', 'zz')).rejects.toThrow(
+      /^No band found on setlist.fm matching "zz".$/
+    )
+  })
+
+  it.each([
+    ['setlist:find-artists', [42], /expected string/],
+    ['setlist:find-artists', ['x', 0], /Too small/],
+    ['setlist:find-artists', ['x'.repeat(201)], /Too big/],
+    ['setlist:year-range', ['../../etc'], 'That isn’t a valid setlist.fm artist id.'],
+    ['setlist:count-year', [GD, 1977.5], 'That isn’t a valid year.'],
+    ['setlist:count-year', [GD, 99], 'That isn’t a valid year.'],
+    ['setlist:count-year', [GD, '1977'], 'That isn’t a valid year.'],
+    ['setlist:shows', [GD, { year: 1977, month: 13 }], 'That isn’t a valid month.'],
+    ['setlist:shows', [GD, { year: 1977, month: 1.5 }], 'That isn’t a valid month.'],
+    ['setlist:shows', [GD, { date: '1977-02-30' }], 'Use a real date in yyyy-mm-dd form.'],
+    ['setlist:shows', [GD, { date: '1977-5-8' }], 'Use a real date in yyyy-mm-dd form.'],
+    ['setlist:shows', [GD, {}], 'That isn’t a valid year.'],
+    ['setlist:shows', [GD, { year: 1977, extra: 1 }], /Unrecognized key/],
+    ['setlist:open', ['../x', 'GD'], 'That isn’t a valid setlist.fm setlist id.'],
+    ['setlist:open', ['', 'GD'], 'That isn’t a valid setlist.fm setlist id.']
+  ])('%s rejects %j before calling the service', async (channel, args, message) => {
+    await expect(invoke(channel, ...args)).rejects.toThrow(message)
+    for (const f of Object.values(m.setlist)) expect(f).not.toHaveBeenCalled()
   })
 })
 
@@ -180,7 +216,7 @@ describe('setlist:save-text', () => {
   })
 
   it.each([
-    ['a missing request', undefined, /album title is required/],
+    ['a missing request', undefined, /expected object/],
     ['a blank album title', { ...request, albumTitle: '  ' }, /album title is required/],
     ['no songs', { ...request, tracks: [] }, /no songs/]
   ])('rejects %s', async (_label, req, message) => {
@@ -446,7 +482,7 @@ describe('audio:write', () => {
 
   it('refuses a missing request', async () => {
     await pickFolder()
-    await expect(invoke('audio:write')).rejects.toThrow(/Choose the folder again/)
+    await expect(invoke('audio:write')).rejects.toThrow(/Too small/)
   })
 
   it.each([
@@ -461,16 +497,12 @@ describe('audio:write', () => {
       [{ file: 'z.flac', tags: { TITLE: 'x' } }],
       /isn’t an audio file in the chosen folder/
     ],
-    [
-      'a file name that is not text',
-      [{ file: 1, tags: { TITLE: 'x' } }],
-      /isn’t an audio file in the chosen folder/
-    ],
+    ['a file name that is not text', [{ file: 1, tags: { TITLE: 'x' } }], /expected string/],
     ['a file with no fields', [{ file: 'a.flac', tags: {} }], /No fields are selected/],
-    ['a file with no tags object', [{ file: 'a.flac' }], /No fields are selected/],
+    ['a file with no tags object', [{ file: 'a.flac' }], /expected record/],
     ['a field the app does not manage', [{ file: 'a.flac', tags: { COMMENT: 'x' } }], /"COMMENT"/],
     ['a lower-case field name', [{ file: 'a.flac', tags: { title: 'x' } }], /"title"/],
-    ['a value that is not text', [{ file: 'a.flac', tags: { TITLE: 3 } }], /"TITLE"/],
+    ['a value that is not text', [{ file: 'a.flac', tags: { TITLE: 3 } }], /expected string/],
     [
       'the same file twice',
       [

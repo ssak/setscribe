@@ -44,7 +44,7 @@ vi.mock('electron', () => ({
   BrowserWindow: m.FakeWindow,
   shell: { openExternal: m.openExternal }
 }))
-vi.mock('./exports', () => ({ registerSetlistHandlers: m.register }))
+vi.mock('./ipc', () => ({ registerIpcHandlers: m.register }))
 vi.mock('electron-devtools-installer', () => ({
   installExtension: m.installExtension,
   REACT_DEVELOPER_TOOLS: 'react-devtools'
@@ -97,6 +97,10 @@ describe('app startup', () => {
   it('registers the IPC handlers and loads React DevTools before opening the window', async () => {
     await start()
     expect(m.register).toHaveBeenCalledOnce()
+    const services = m.register.mock.calls[0][0]
+    // Modules are reloaded per test, so compare class names rather than identities.
+    expect(services.setlist.constructor.name).toBe('SetlistService')
+    expect(services.folders.constructor.name).toBe('AudioFolderSession')
     expect(m.installExtension).toHaveBeenCalledWith('react-devtools', {
       loadExtensionOptions: { allowFileAccess: true }
     })
@@ -116,6 +120,7 @@ describe('app startup', () => {
     })
     const prefs = win.options.webPreferences as Record<string, unknown>
     expect(prefs.contextIsolation).toBe(true)
+    expect(prefs.sandbox).toBe(true)
     expect(String(prefs.preload)).toMatch(/preload[\\/]index\.js$/)
     expect(win.show).not.toHaveBeenCalled()
     win.events.get('ready-to-show')!()
