@@ -472,6 +472,7 @@ describe('App: choosing the folder first', () => {
     const pending = deferred<unknown>()
     mock.api.audio.write.mockReturnValueOnce(pending.promise)
     await user.click(screen.getByRole('button', { name: /^Write \d+ fields to 1 file$/ }))
+    await user.click(screen.getByRole('button', { name: 'Write anyway' }))
     expect(screen.getByRole('button', { name: 'Choose a different folder…' })).toBeDisabled()
     await act(async () => pending.resolve([{ file: '01.flac', ok: true }]))
     expect(screen.getByRole('button', { name: 'Choose a different folder…' })).toBeEnabled()

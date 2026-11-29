@@ -4,6 +4,7 @@ import type { AudioFolder, AudioWriteResult } from '../../shared/types'
 import { type EditableAlbum, type EditableTrack } from './album'
 import { AlbumEditor } from './AlbumEditor'
 import { CompareGrid } from './audio-export/CompareGrid'
+import { CountMismatchPrompt } from './audio-export/CountMismatchPrompt'
 import type { FilePlayback } from './audio-export/FileCells'
 import { suggestLineUp } from './audio-export/lineup'
 import { LineUpBar } from './audio-export/LineUpBar'
@@ -71,6 +72,8 @@ export function AudioExport({
   onWritingChange
 }: Props): React.JSX.Element {
   const [state, setState] = useState<WriteState>({ kind: 'idle' })
+  /** Open while asking whether to write despite a track-count mismatch. */
+  const [confirming, setConfirming] = useState(false)
   const files = folder?.files ?? NO_FILES
   const rows = useMemo(() => buildRows(files, album), [files, album])
   const paired = rows.filter((r): r is PairedRow => r.newTags !== undefined)
@@ -144,6 +147,15 @@ export function AudioExport({
   }
 
   /**
+   * Starts a write, first asking for confirmation if the setlist and the
+   * folder have different numbers of tracks.
+   */
+  function requestWrite(): void {
+    if (files.length !== album.tracks.length) setConfirming(true)
+    else void write()
+  }
+
+  /**
    * Finds a file's result from the last write.
    *
    * @param file - File name.
@@ -200,7 +212,7 @@ export function AudioExport({
               fileCount={summary.files.length}
               changedCount={summary.changedCount}
               canWrite={summary.files.length > 0 && !writing}
-              onWrite={() => void write()}
+              onWrite={requestWrite}
             />
             <CompareGrid
               rows={rows}
@@ -211,6 +223,18 @@ export function AudioExport({
             />
           </fieldset>
         </>
+      )}
+
+      {confirming && (
+        <CountMismatchPrompt
+          trackCount={album.tracks.length}
+          fileCount={files.length}
+          onConfirm={() => {
+            setConfirming(false)
+            void write()
+          }}
+          onCancel={() => setConfirming(false)}
+        />
       )}
     </>
   )

@@ -583,6 +583,7 @@ describe('AudioExport: playing a track', () => {
     await user.click(screen.getByRole('button', { name: 'Play 01.flac' }))
     mock.api.audio.write.mockResolvedValueOnce([{ file: '01.flac', ok: true }])
     await user.click(writeButton())
+    await user.click(screen.getByRole('button', { name: 'Write anyway' }))
     const audio = document.querySelector('audio')!
     expect(audio.hasAttribute('src')).toBe(false)
     await screen.findByText(/Tagged/)
@@ -603,6 +604,7 @@ describe('AudioExport: writing', () => {
     })
 
     await user.click(writeButton())
+    await user.click(screen.getByRole('button', { name: 'Write anyway' }))
     const sent = mock.api.audio.write.mock.calls[0][0]
     expect(sent.folder).toBe('/music/gd77-05-08')
     expect(sent.files.map((f: { file: string }) => f.file)).toEqual(['01.flac', 'gd77d1t02.flac'])
@@ -643,6 +645,7 @@ describe('AudioExport: writing', () => {
       { file: 'gd77d1t02.flac', ok: true }
     ])
     await user.click(writeButton())
+    await user.click(screen.getByRole('button', { name: 'Write anyway' }))
     expect(await screen.findByText('Tagged 2 files.')).toBeInTheDocument()
   })
 
@@ -658,6 +661,7 @@ describe('AudioExport: writing', () => {
       new Error('Choose the folder again before writing tags.')
     )
     await user.click(writeButton())
+    await user.click(screen.getByRole('button', { name: 'Write anyway' }))
     expect(
       await screen.findByText('Choose the folder again before writing tags.')
     ).toBeInTheDocument()
@@ -668,6 +672,43 @@ describe('AudioExport: writing', () => {
     expect(mock.progressListeners()).toBe(1)
     unmount()
     expect(mock.progressListeners()).toBe(0)
+  })
+})
+
+describe('AudioExport: writing with a track-count mismatch', () => {
+  it('asks first, and writes nothing on Go back', async () => {
+    // 4 files, 3 tracks.
+    const user = await openFolder()
+    await user.click(writeButton())
+    const dialog = screen.getByRole('dialog', { name: 'Track count doesn’t match' })
+    expect(dialog).toHaveTextContent('The setlist has 3 tracks but the folder has 4 audio files.')
+    expect(dialog).toHaveTextContent('The last 1 file will be left untagged')
+    await user.click(within(dialog).getByRole('button', { name: 'Go back' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(mock.api.audio.write).not.toHaveBeenCalled()
+  })
+
+  it('writes on Write anyway', async () => {
+    const user = await openFolder()
+    mock.api.audio.write.mockResolvedValueOnce([{ file: '01.flac', ok: true }])
+    await user.click(writeButton())
+    await user.click(screen.getByRole('button', { name: 'Write anyway' }))
+    expect(mock.api.audio.write).toHaveBeenCalledOnce()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('says which tracks are left out when the folder has fewer files', async () => {
+    const user = await openFolder({ folder: '/f', files: files.slice(0, 2) })
+    await user.click(writeButton())
+    expect(screen.getByRole('dialog')).toHaveTextContent('The last 1 track won’t be written')
+  })
+
+  it('writes straight away when the counts match', async () => {
+    const user = await openFolder({ folder: '/f', files: files.slice(0, 3) })
+    mock.api.audio.write.mockResolvedValueOnce([{ file: '01.flac', ok: true }])
+    await user.click(writeButton())
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(mock.api.audio.write).toHaveBeenCalledOnce()
   })
 })
 
