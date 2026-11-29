@@ -1,7 +1,7 @@
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { app, BrowserWindow, protocol, shell } from 'electron'
 import { AudioFolderSession } from './audio-folder'
-import { RecentFolders } from './recent-folders'
+import { copyLegacyFile, RecentFolders } from './recent-folders'
 import { registerIpcHandlers } from './ipc'
 import { SetlistService } from './setlistfm'
 import { registerTrackProtocol, TRACK_SCHEME_PRIVILEGES } from './track-protocol'
@@ -80,9 +80,11 @@ async function installDevTools(): Promise<void> {
 protocol.registerSchemesAsPrivileged([TRACK_SCHEME_PRIVILEGES])
 
 app.whenReady().then(async () => {
-  const folders = new AudioFolderSession(
-    new RecentFolders(join(app.getPath('userData'), 'recent-folders.json'))
-  )
+  const userData = app.getPath('userData')
+  const recentFile = join(userData, 'recent-folders.json')
+  // Keep the recent-folder list from when the app was called "setlistapp".
+  await copyLegacyFile(recentFile, join(dirname(userData), 'setlistapp', 'recent-folders.json'))
+  const folders = new AudioFolderSession(new RecentFolders(recentFile))
   registerIpcHandlers({ setlist: new SetlistService(), folders })
   registerTrackProtocol(folders)
 

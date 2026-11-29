@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 #
-# Setlist tagger in Docker. Stages:
+# Setwise in Docker. Stages:
 #   test     - installs dependencies, then typechecks, lints and runs the tests
 #   build    - builds the app and packages it for Linux (unpacked folder + AppImage)
 #   dist     - just the AppImage, for exporting with `docker build --output`
@@ -41,17 +41,17 @@ RUN apt-get update \
       libxrandr2 libatk-bridge2.0-0 libcups2 libpango-1.0-0 libcairo2 \
  && rm -rf /var/lib/apt/lists/*
 
-COPY --from=build /app/dist/linux-unpacked /opt/setlist
-COPY docker/entrypoint.sh /usr/local/bin/setlist
+COPY --from=build /app/dist/linux-unpacked /opt/setwise
+COPY docker/entrypoint.sh /usr/local/bin/setwise
 
 # Settings, the recent-folder list and the setlist.fm cache live in /config
 # (mount a volume there to keep them). It's world-writable so the container
 # can run as the host user's uid, which keeps tagged files owned by that user.
 RUN mkdir -p /config /music && chmod 1777 /config \
- && chmod 755 /usr/local/bin/setlist
+ && chmod 755 /usr/local/bin/setwise
 ENV HOME=/config \
     XDG_CONFIG_HOME=/config \
     ELECTRON_DISABLE_SECURITY_WARNINGS=1
 WORKDIR /music
 USER 1000:1000
-ENTRYPOINT ["/usr/local/bin/setlist"]
+ENTRYPOINT ["/usr/local/bin/setwise"]

@@ -2,7 +2,7 @@
 // remembered between runs (the system folder dialog's own "Recent" list
 // doesn't include folders on every platform, e.g. Linux/WSL).
 
-import { mkdir, readFile, rename, stat, writeFile } from 'node:fs/promises'
+import { constants, copyFile, mkdir, readFile, rename, stat, writeFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
 
 /** How many folders are remembered. */
@@ -19,6 +19,23 @@ async function isFolder(path: string): Promise<boolean> {
     return (await stat(path)).isDirectory()
   } catch {
     return false
+  }
+}
+
+/**
+ * Copies a file kept by an earlier version of the app (the app was called
+ * "setlistapp", so its user-data folder had that name) to where it's kept now.
+ * Does nothing if the new file already exists or the old one doesn't.
+ *
+ * @param file - Where the file is kept now.
+ * @param legacyFile - Where the earlier version kept it.
+ */
+export async function copyLegacyFile(file: string, legacyFile: string): Promise<void> {
+  try {
+    await mkdir(dirname(file), { recursive: true })
+    await copyFile(legacyFile, file, constants.COPYFILE_EXCL)
+  } catch {
+    // Already copied, nothing to copy, or not possible: start from what's there.
   }
 }
 

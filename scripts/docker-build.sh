@@ -1,16 +1,16 @@
 #!/bin/sh
-# Builds the Setlist tagger's Docker images.
+# Builds Setwise's Docker images.
 #
-#   scripts/docker-build.sh          build the app image (setlistapp:latest)
-#   scripts/docker-build.sh --test   only typecheck, lint and test (setlistapp:test)
+#   scripts/docker-build.sh          build the app image (setwise:latest)
+#   scripts/docker-build.sh --test   only typecheck, lint and test (setwise:test)
 #   scripts/docker-build.sh --dist   build the Linux AppImage into dist/docker/
 #
-# SETLIST_IMAGE overrides the app image's name. Needs Docker with BuildKit
+# SETWISE_IMAGE overrides the app image's name. Needs Docker with BuildKit
 # (the default since Docker 23).
 set -eu
 cd "$(dirname "$0")/.."
 
-IMAGE=${SETLIST_IMAGE:-setlistapp:latest}
+IMAGE=${SETWISE_IMAGE:-setwise:latest}
 
 case "${1:-}" in
   "" | --app)
@@ -18,7 +18,7 @@ case "${1:-}" in
     echo "Built $IMAGE. Run it with: scripts/docker-run.sh /path/to/music"
     ;;
   --test)
-    docker build --target test -t setlistapp:test .
+    docker build --target test -t setwise:test .
     ;;
   --dist)
     docker build --target dist --output type=local,dest=dist/docker .

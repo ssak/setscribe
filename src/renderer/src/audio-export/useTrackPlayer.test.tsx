@@ -52,7 +52,7 @@ describe('useTrackPlayer', () => {
   it('plays a file from the picked folder through the private scheme', () => {
     const { player, audio } = setup()
     act(() => player().toggle('01 Loser.flac'))
-    expect(audio().getAttribute('src')).toBe('setlist-audio://folder/01%20Loser.flac?v=0')
+    expect(audio().getAttribute('src')).toBe('setwise-audio://folder/01%20Loser.flac?v=0')
     expect(player()).toMatchObject({ file: '01 Loser.flac', playing: true })
     expect(screen.getByLabelText('Player')).toHaveTextContent('Playing: 01 Loser.flac')
   })
@@ -95,7 +95,7 @@ describe('useTrackPlayer', () => {
     const { player, audio } = setup()
     act(() => player().refresh())
     act(() => player().toggle('a.flac'))
-    expect(audio().getAttribute('src')).toBe('setlist-audio://folder/a.flac?v=1')
+    expect(audio().getAttribute('src')).toBe('setwise-audio://folder/a.flac?v=1')
   })
 
   it('explains a file that can’t be played', () => {
@@ -148,7 +148,7 @@ describe('useTrackPlayer: moving through the folder', () => {
     act(() => player().toggle('a.flac'))
     fireEvent.ended(audio())
     expect(player().file).toBe('b.flac')
-    expect(audio().getAttribute('src')).toBe('setlist-audio://folder/b.flac?v=0')
+    expect(audio().getAttribute('src')).toBe('setwise-audio://folder/b.flac?v=0')
     act(() => player().toggle('c.flac'))
     expect(player().hasNext).toBe(false)
     fireEvent.ended(audio())

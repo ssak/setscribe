@@ -38,7 +38,8 @@ const m = vi.hoisted(() => {
     register: vi.fn(),
     registerSchemes: vi.fn(),
     handleProtocol: vi.fn(),
-    installExtension: vi.fn()
+    installExtension: vi.fn(),
+    copyLegacyFile: vi.fn(() => Promise.resolve())
   }
 })
 
@@ -49,6 +50,10 @@ vi.mock('electron', () => ({
   protocol: { registerSchemesAsPrivileged: m.registerSchemes, handle: m.handleProtocol }
 }))
 vi.mock('./ipc', () => ({ registerIpcHandlers: m.register }))
+vi.mock('./recent-folders', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./recent-folders')>()),
+  copyLegacyFile: m.copyLegacyFile
+}))
 vi.mock('electron-devtools-installer', () => ({
   installExtension: m.installExtension,
   REACT_DEVELOPER_TOOLS: 'react-devtools'
@@ -107,6 +112,11 @@ describe('app startup', () => {
     expect(services.folders.constructor.name).toBe('AudioFolderSession')
     // Recent folders are remembered in the app's user-data folder.
     expect(services.folders.recent.file).toBe('/fake/userData/recent-folders.json')
+    // …after copying over the list saved under the app's old name.
+    expect(m.copyLegacyFile).toHaveBeenCalledWith(
+      '/fake/userData/recent-folders.json',
+      '/fake/setlistapp/recent-folders.json'
+    )
     expect(m.installExtension).toHaveBeenCalledWith('react-devtools', {
       loadExtensionOptions: { allowFileAccess: true }
     })
@@ -122,12 +132,12 @@ describe('app startup', () => {
     await import('./index')
     expect(m.registerSchemes).toHaveBeenCalledWith([
       expect.objectContaining({
-        scheme: 'setlist-audio',
+        scheme: 'setwise-audio',
         privileges: expect.objectContaining({ stream: true, secure: true })
       })
     ])
     await vi.waitFor(() =>
-      expect(m.handleProtocol).toHaveBeenCalledWith('setlist-audio', expect.any(Function))
+      expect(m.handleProtocol).toHaveBeenCalledWith('setwise-audio', expect.any(Function))
     )
   })
 

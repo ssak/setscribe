@@ -1,5 +1,5 @@
 // Serving audio files from the picked folder to the page's player, through
-// the private setlist-audio:// scheme. Only audio files in the folder the
+// the private setwise-audio:// scheme. Only audio files in the folder the
 // user picked are served, and byte ranges are supported so seeking works.
 
 import { createReadStream } from 'node:fs'
@@ -57,7 +57,7 @@ export function parseRange(
 /**
  * Answers one request from the page's player.
  *
- * @param request - The request for a setlist-audio:// URL.
+ * @param request - The request for a setwise-audio:// URL.
  * @param folders - The session that knows which folder was picked.
  * @returns The file (whole or the requested range), 404 if it isn't an audio file in the picked folder, or 416 for a range outside the file.
  */
@@ -87,7 +87,7 @@ export async function serveTrack(request: Request, folders: AudioFolderSession):
 }
 
 /**
- * Starts serving setlist-audio:// URLs. Call once the app is ready.
+ * Starts serving setwise-audio:// URLs. Call once the app is ready.
  *
  * @param folders - The session that knows which folder was picked.
  */

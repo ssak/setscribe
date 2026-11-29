@@ -1,5 +1,5 @@
 #!/bin/sh
-# Starts the Setlist tagger inside the container.
+# Starts Setwise inside the container.
 #
 # Chromium's own sandbox needs kernel features Docker doesn't grant by default,
 # so it's turned off here; the container is the isolation boundary instead.
@@ -15,4 +15,4 @@ if [ -z "${DISPLAY:-}" ] && [ -z "${WAYLAND_DISPLAY:-}" ]; then
   exit 1
 fi
 
-exec /opt/setlist/setlistapp --no-sandbox "$@"
+exec /opt/setwise/setwise --no-sandbox "$@"

@@ -1,5 +1,5 @@
-appId: com.setlistapp.app
-productName: Setlist
+appId: com.setwise.app
+productName: Setwise
 directories:
   buildResources: build
   output: dist

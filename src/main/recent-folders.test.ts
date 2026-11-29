@@ -1,7 +1,7 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
-import { MAX_RECENT, RecentFolders } from './recent-folders'
+import { copyLegacyFile, MAX_RECENT, RecentFolders } from './recent-folders'
 import { useTempDir } from './test-utils/temp-dir'
 
 const dir = useTempDir()
@@ -86,5 +86,27 @@ describe('RecentFolders', () => {
     await recent.add(a)
     expect(await recent.list()).toEqual([a])
     expect(warn).toHaveBeenCalled()
+  })
+})
+
+describe('copyLegacyFile', () => {
+  it('copies the old file when there is no new one', async () => {
+    const old = await dir.put('old.json', '["/a"]')
+    const file = join(dir.path, 'new', 'recent.json')
+    await copyLegacyFile(file, old)
+    expect(await readFile(file, 'utf8')).toBe('["/a"]')
+  })
+
+  it('leaves an existing new file alone', async () => {
+    const old = await dir.put('old.json', '["/a"]')
+    const file = await dir.put('recent.json', '["/b"]')
+    await copyLegacyFile(file, old)
+    expect(await readFile(file, 'utf8')).toBe('["/b"]')
+  })
+
+  it('does nothing when there is no old file', async () => {
+    const file = join(dir.path, 'recent.json')
+    await copyLegacyFile(file, join(dir.path, 'missing.json'))
+    await expect(readFile(file, 'utf8')).rejects.toThrow()
   })
 })

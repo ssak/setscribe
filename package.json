@@ -1,7 +1,7 @@
 {
-  "name": "setlistapp",
+  "name": "setwise",
   "version": "0.1.0",
-  "description": "Setlist app",
+  "description": "Setwise",
   "main": "./out/main/index.js",
   "private": true,
   "scripts": {

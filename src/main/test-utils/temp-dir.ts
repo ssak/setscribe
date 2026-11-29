@@ -19,7 +19,7 @@ export interface TempDir {
  * @param prefix - Start of the folder's name.
  * @returns The folder's path (valid inside a test) and a helper to write files into it.
  */
-export function useTempDir(prefix = 'setlistapp-test-'): TempDir {
+export function useTempDir(prefix = 'setwise-test-'): TempDir {
   let path = ''
   beforeEach(async () => {
     path = await mkdtemp(join(tmpdir(), prefix))
