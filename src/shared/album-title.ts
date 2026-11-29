@@ -32,7 +32,18 @@ export function buildAlbumTitle(show: ShowInfo): { title: string; issues: string
   }
 
   // Best-effort suggestion: fall back to the country when there's no state.
-  const place = [city, state || show.country].filter(Boolean).join(', ')
+  const place = describePlace(show)
   const title = `${show.date} ${venue || 'Unknown Venue'}${place ? ` - ${place}` : ''}`
   return { title, issues }
+}
+
+/**
+ * Describes where a show was: its city and state, or its country when there's
+ * no state.
+ *
+ * @param show - The show's city, and state or country.
+ * @returns e.g. "Ithaca, NY" or "London, England"; empty if nothing is known.
+ */
+export function describePlace(show: Pick<ShowInfo, 'city' | 'state' | 'country'>): string {
+  return [show.city.trim(), show.state?.trim() || show.country?.trim()].filter(Boolean).join(', ')
 }

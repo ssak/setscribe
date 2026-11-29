@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildAlbumTitle } from './album-title'
+import { buildAlbumTitle, describePlace } from './album-title'
 import type { ShowInfo } from './types'
 
 const ithaca: ShowInfo = {
@@ -87,5 +87,25 @@ describe('buildAlbumTitle', () => {
     })
     expect(title).toBe('bad Unknown Venue')
     expect(issues).toHaveLength(4)
+  })
+})
+
+describe('describePlace', () => {
+  it('gives the city and state', () => {
+    expect(describePlace({ city: 'Ithaca', state: 'NY', country: 'United States' })).toBe(
+      'Ithaca, NY'
+    )
+  })
+
+  it('falls back to the country when there is no state', () => {
+    expect(describePlace({ city: 'London', country: 'England' })).toBe('London, England')
+    expect(describePlace({ city: 'London', state: ' ', country: 'England' })).toBe(
+      'London, England'
+    )
+  })
+
+  it('leaves out what is missing', () => {
+    expect(describePlace({ city: ' ' })).toBe('')
+    expect(describePlace({ city: 'Oakland' })).toBe('Oakland')
   })
 })

@@ -2,6 +2,22 @@
 
 import type { DateQuery } from './types'
 
+/** The months' names, January first. */
+export const MONTH_NAMES = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December'
+] as const
+
 /**
  * Reads the date box. Single-digit months and days are accepted ("1977-5-8").
  *

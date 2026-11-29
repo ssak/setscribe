@@ -1,5 +1,5 @@
 import { useEffect, useReducer, useRef, useState, type FormEvent } from 'react'
-import { parseDateQuery } from '../../shared/dates'
+import { MONTH_NAMES, parseDateQuery } from '../../shared/dates'
 import type { ArtistMatch, DateQuery, LookupResult, ShowSummary } from '../../shared/types'
 import { finderReducer, initialFinderState } from './finder-state'
 import { cleanError } from './errors'
@@ -8,21 +8,6 @@ import { YearBrowser } from './YearBrowser'
 import { DEFAULT_BAND } from '../../shared/defaults'
 import { plural } from '../../shared/text'
 import styles from './ShowFinder.module.css'
-
-const MONTHS = [
-  'January',
-  'February',
-  'March',
-  'April',
-  'May',
-  'June',
-  'July',
-  'August',
-  'September',
-  'October',
-  'November',
-  'December'
-]
 
 /**
  * Describes a date search for headings and messages.
@@ -35,7 +20,7 @@ function describe(query: Exclude<DateQuery, { kind: 'any' }>): string {
     case 'day':
       return `on ${query.date}`
     case 'month':
-      return `in ${MONTHS[query.month - 1]} ${query.year}`
+      return `in ${MONTH_NAMES[query.month - 1]} ${query.year}`
     case 'year':
       return `in ${query.year}`
   }

@@ -1,7 +1,7 @@
+import { describePlace } from '../../shared/album-title'
+import { MONTH_NAMES } from '../../shared/dates'
 import type { ShowInfo } from '../../shared/types'
 import styles from './ShowHero.module.css'
-
-const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC']
 
 /**
  * Splits a date for the ticket stub.
@@ -12,18 +12,9 @@ const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', '
 export function stubDate(date: string): { month?: string; day?: string; year: string } {
   const m = /^(\d{4})(?:-(\d{2})(?:-(\d{2}))?)?$/.exec(date.trim())
   if (!m) return { year: date.trim() }
-  const month = m[2] ? MONTHS[Number(m[2]) - 1] : undefined
+  const month = m[2] ? MONTH_NAMES[Number(m[2]) - 1]?.slice(0, 3).toUpperCase() : undefined
   return { year: m[1], month, day: m[3] }
 }
-
-/**
- * Describes where a show was.
- *
- * @param show - The show.
- * @returns "City, State" (or the country when there's no state).
- */
-const place = (show: ShowInfo): string =>
-  [show.city, show.state ?? show.country].filter(Boolean).join(', ')
 
 interface Props {
   /** The show as setlist.fm described it (venue and place). */
@@ -73,7 +64,9 @@ export function ShowHero({
           <div className={styles.text}>
             <span className={styles.artist}>{artist}</span>
             {title.trim() ? <h2>{title}</h2> : <h2 className="muted">No album title yet</h2>}
-            <span className="muted">{[show.venue, place(show)].filter(Boolean).join(' · ')}</span>
+            <span className="muted">
+              {[show.venue, describePlace(show)].filter(Boolean).join(' · ')}
+            </span>
             <span className={styles.count}>{trackCount}</span>
           </div>
           <button type="button" className={styles.change} onClick={onChangeShow}>

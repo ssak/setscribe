@@ -1,6 +1,6 @@
 import type { AudioFileInfo } from '../../../shared/types'
+import { PlayIcon } from '../icons'
 import { FileDetails } from './FileDetails'
-import { PlayIcon } from './PlayIcon'
 import styles from './FileSummary.module.css'
 
 /** The file loaded in the player, whether it's playing, and how to play another. */

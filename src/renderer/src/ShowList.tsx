@@ -1,3 +1,4 @@
+import { describePlace } from '../../shared/album-title'
 import type { ShowSummary } from '../../shared/types'
 import { plural } from '../../shared/text'
 import styles from './ShowList.module.css'
@@ -10,14 +11,6 @@ interface Props {
   openingId?: string
   onOpen: (show: ShowSummary) => void
 }
-
-/**
- * Describes where a show was.
- *
- * @param s - The show.
- * @returns "City, State" (or the country when there's no state).
- */
-const place = (s: ShowSummary): string => [s.city, s.state ?? s.country].filter(Boolean).join(', ')
 
 /**
  * Lists shows in date order, each with a button to open it. Shows with no
@@ -35,12 +28,13 @@ export function ShowList({ shows, openedId, openingId, onOpen }: Props): React.J
     <ul className={styles.showList}>
       {shows.map((s) => {
         const empty = s.songCount === 0
+        const where = describePlace(s)
         return (
           <li key={s.id} className={s.id === openedId ? styles.opened : ''}>
             <span className={styles.showDate}>{s.date}</span>
             <span className={styles.showWhere}>
               {s.venue || 'Unknown venue'}
-              {place(s) && <span className="muted"> · {place(s)}</span>}
+              {where && <span className="muted"> · {where}</span>}
               {s.tour && <span className="muted small"> · {s.tour}</span>}
             </span>
             <span className={`muted small ${styles.showSongs}`}>

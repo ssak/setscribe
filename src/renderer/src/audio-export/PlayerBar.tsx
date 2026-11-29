@@ -1,7 +1,6 @@
 import { useRef, useState } from 'react'
-import { NextIcon, StopIcon } from '../icons'
+import { NextIcon, PlayIcon, StopIcon } from '../icons'
 import styles from './AudioExport.module.css'
-import { PlayIcon } from './PlayIcon'
 import type { TrackPlayer } from './useTrackPlayer'
 
 interface Props {
