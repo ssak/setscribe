@@ -5,9 +5,9 @@ import { AudioExport } from './AudioExport'
 import type { FilePlayback } from './audio-export/FileSummary'
 import type { TrackPlayer } from './audio-export/useTrackPlayer'
 import { ProblemsNote } from './ProblemsNote'
+import { SegmentedControl } from './SegmentedControl'
 import { ShowHero } from './ShowHero'
 import { TextExport } from './TextExport'
-import styles from './App.module.css'
 
 /** How the album is exported: written into the audio files, or as an Mp3tag text file. */
 export type ExportMode = 'text' | 'audio'
@@ -76,26 +76,16 @@ export function AlbumPanel({
         onChangeShow={onChangeShow}
       />
 
-      <div className={styles.tabs} role="radiogroup" aria-label="Export as">
-        <label className={mode === 'audio' ? styles.selected : ''}>
-          <input
-            type="radio"
-            name="mode"
-            checked={mode === 'audio'}
-            onChange={() => onMode('audio')}
-          />
-          Write to audio files
-        </label>
-        <label className={mode === 'text' ? styles.selected : ''}>
-          <input
-            type="radio"
-            name="mode"
-            checked={mode === 'text'}
-            onChange={() => onMode('text')}
-          />
-          Text file for Mp3tag
-        </label>
-      </div>
+      <SegmentedControl
+        label="Export as"
+        name="mode"
+        value={mode}
+        onChange={onMode}
+        options={[
+          { value: 'audio', content: 'Write to audio files' },
+          { value: 'text', content: 'Text file for Mp3tag' }
+        ]}
+      />
       {mode === 'text' ? (
         <>
           <AlbumEditor album={album} onChange={onChange} />
