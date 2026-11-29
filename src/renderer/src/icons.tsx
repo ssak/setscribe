@@ -61,3 +61,141 @@ export function DuplicateIcon(): React.JSX.Element {
     </svg>
   )
 }
+
+/** Props shared by the line icons below. */
+interface LineIconProps {
+  /** Width and height in pixels (default 16). */
+  size?: number
+}
+
+/**
+ * Draws a 24×24 line icon (Feather-style strokes) at the given size.
+ *
+ * @param props - The component's props.
+ * @param props.size - Width and height in pixels.
+ * @param props.children - The icon's paths.
+ * @returns The icon, hidden from screen readers.
+ */
+function LineIcon({
+  size = 16,
+  children
+}: LineIconProps & { children: React.ReactNode }): React.JSX.Element {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      aria-hidden="true"
+      focusable="false"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      {children}
+    </svg>
+  )
+}
+
+/**
+ * A folder.
+ *
+ * @param props - See {@link LineIconProps}.
+ * @returns The icon.
+ */
+export function FolderIcon(props: LineIconProps): React.JSX.Element {
+  return (
+    <LineIcon {...props}>
+      <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+    </LineIcon>
+  )
+}
+
+/**
+ * A magnifying glass.
+ *
+ * @param props - See {@link LineIconProps}.
+ * @returns The icon.
+ */
+export function SearchIcon(props: LineIconProps): React.JSX.Element {
+  return (
+    <LineIcon {...props}>
+      <circle cx="11" cy="11" r="7" />
+      <path d="M20 20l-3.5-3.5" />
+    </LineIcon>
+  )
+}
+
+/**
+ * A price tag.
+ *
+ * @param props - See {@link LineIconProps}.
+ * @returns The icon.
+ */
+export function TagIcon(props: LineIconProps): React.JSX.Element {
+  return (
+    <LineIcon {...props}>
+      <path d="M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z" />
+      <circle cx="7.5" cy="7.5" r="1.2" fill="currentColor" />
+    </LineIcon>
+  )
+}
+
+/**
+ * A tick.
+ *
+ * @param props - See {@link LineIconProps}.
+ * @returns The icon.
+ */
+export function CheckIcon(props: LineIconProps): React.JSX.Element {
+  return (
+    <LineIcon {...props}>
+      <path d="M5 12.5l4.5 4.5L19 7.5" />
+    </LineIcon>
+  )
+}
+
+/**
+ * Skip to next: a triangle and a bar.
+ *
+ * @param props - See {@link LineIconProps}.
+ * @returns The icon.
+ */
+export function NextIcon(props: LineIconProps): React.JSX.Element {
+  return (
+    <LineIcon {...props}>
+      <path d="M6 5l10 7-10 7z" fill="currentColor" />
+      <path d="M19 5v14" />
+    </LineIcon>
+  )
+}
+
+/**
+ * Stop: a square.
+ *
+ * @param props - See {@link LineIconProps}.
+ * @returns The icon.
+ */
+export function StopIcon(props: LineIconProps): React.JSX.Element {
+  return (
+    <LineIcon {...props}>
+      <rect x="6" y="6" width="12" height="12" rx="1.5" fill="currentColor" />
+    </LineIcon>
+  )
+}
+
+/**
+ * Jump ahead: a clockwise arrow.
+ *
+ * @param props - See {@link LineIconProps}.
+ * @returns The icon.
+ */
+export function ForwardIcon(props: LineIconProps): React.JSX.Element {
+  return (
+    <LineIcon {...props}>
+      <path d="M20 12a8 8 0 1 1-2.3-5.7" />
+      <path d="M20 4v5h-5" />
+    </LineIcon>
+  )
+}

@@ -5,7 +5,9 @@ dialog.title-prompt {
   background: var(--surface);
   border: 1px solid var(--border-strong);
   border-radius: var(--radius);
-  box-shadow: 0 24px 60px rgb(0 0 0 / 55%), var(--glow);
+  box-shadow:
+    0 24px 60px rgb(0 0 0 / 55%),
+    var(--glow);
   padding: 1.25rem 1.5rem;
   width: min(560px, calc(100vw - 2rem));
 }

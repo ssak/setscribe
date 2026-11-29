@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { describeHints, showHints, type ShowHints } from '../../shared/folder-hints'
+import { plural } from '../../shared/text'
 import type { AudioFolder, LookupResult } from '../../shared/types'
 import { albumFromLookup, albumProblems, describeTrackCount, type EditableAlbum } from './album'
 import { AlbumEditor } from './AlbumEditor'
@@ -12,7 +13,9 @@ import { useAudioFolder } from './audio-export/useAudioFolder'
 import { useTrackPlayer } from './audio-export/useTrackPlayer'
 import { cleanError } from './errors'
 import { ProblemsNote } from './ProblemsNote'
+import { FolderIcon, SearchIcon, TagIcon } from './icons'
 import { ShowFinder } from './ShowFinder'
+import { StepHeader } from './StepHeader'
 import { TextExport } from './TextExport'
 import { TitlePrompt } from './TitlePrompt'
 import styles from './App.module.css'
@@ -128,16 +131,36 @@ export default function App(): React.JSX.Element {
   const problems = album ? albumProblems(album) : []
   const playback = { file: player.file, playing: player.playing, onToggle: player.toggle }
 
+  const folderName = folders.folder ? splitPath(folders.folder.folder).name : ''
+
   return (
     <main>
-      <h1>Setsage</h1>
-      <p className="hint">
-        Choose the folder with a show’s audio files, find the show on setlist.fm (the search is
-        filled in from the folder where it can be), line the setlist up with your files, then write
-        the tags (FLAC, MP3, AAC or ALAC), or save an Mp3tag import file instead.
-      </p>
+      <StepHeader
+        folder={{
+          label: 'Folder',
+          detail: folderName || 'Choose the show’s files',
+          done: files.length > 0
+        }}
+        show={{
+          label: 'Show',
+          detail: album ? `${album.artist} · ${album.date}` : 'Find it on setlist.fm',
+          done: Boolean(album)
+        }}
+        tag={{
+          label: 'Tags',
+          detail: !album
+            ? 'Line up and write'
+            : problems.length > 0
+              ? plural(problems.length, 'thing') + ' to fix'
+              : 'Ready to write',
+          done: Boolean(album) && problems.length === 0
+        }}
+      />
 
-      <section aria-label="Audio folder">
+      <section aria-label="Audio folder" className="panel">
+        <h2 className="panel-title">
+          <FolderIcon /> Folder
+        </h2>
         <FolderBar
           folder={folders.folder}
           recent={folders.recent}
@@ -164,20 +187,35 @@ export default function App(): React.JSX.Element {
         />
       </section>
 
-      <ShowFinder
-        key={finder.key}
-        initial={finder.initial}
-        autoSearch={finder.autoSearch}
-        note={finder.note}
-        onOpen={openShow}
-        onSearch={closeShow}
-      />
+      <section aria-label="Find the show" className="panel">
+        <h2 className="panel-title">
+          <SearchIcon /> Show
+        </h2>
+        <ShowFinder
+          key={finder.key}
+          initial={finder.initial}
+          autoSearch={finder.autoSearch}
+          note={finder.note}
+          onOpen={openShow}
+          onSearch={closeShow}
+        />
+      </section>
 
       {/* Before a show is open, the folder's files are listed below the search. */}
-      {!album && files.length > 0 && <FolderFiles files={files} playback={playback} />}
+      {!album && files.length > 0 && (
+        <section aria-label="Files" className="panel">
+          <h2 className="panel-title">
+            <FolderIcon /> Files
+          </h2>
+          <FolderFiles files={files} playback={playback} />
+        </section>
+      )}
 
       {result && album && (
-        <section>
+        <section className="panel">
+          <h2 className="panel-title">
+            <TagIcon /> Album
+          </h2>
           <div className={styles.album}>
             {album.albumTitle.trim() ? (
               <h2>{album.albumTitle}</h2>

@@ -1,40 +1,77 @@
-/* A list of shows in date order. */
+/* A list of shows in date order, each a ticket stub: the date on the stub,
+   the venue on the ticket, and a perforation between them. */
 
 ul.show-list {
   list-style: none;
   margin: 0.5rem 0;
   padding: 0;
+  display: grid;
+  gap: 0.5rem;
 }
 
 ul.show-list li {
+  position: relative;
   display: grid;
-  grid-template-columns: 6.5rem minmax(0, 1fr) auto auto;
+  grid-template-columns: 7rem minmax(0, 1fr) auto auto;
   align-items: center;
-  gap: 0.5rem 0.75rem;
-  padding: 0.3rem 0.25rem;
-  border-bottom: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
+  gap: 0.5rem 1rem;
+  padding: 0.6rem 0.9rem 0.6rem 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  transition:
+    border-color var(--ease),
+    box-shadow var(--ease),
+    transform var(--ease);
+}
+
+ul.show-list li:hover {
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+  transform: translateY(-1px);
 }
 
 ul.show-list li.opened {
-  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  border-color: var(--accent);
+  box-shadow: var(--glow);
 }
 
+/* The stub. */
 .show-date {
+  align-self: stretch;
+  display: grid;
+  place-items: center;
+  margin: -0.6rem 0;
+  padding: 0.6rem 0.5rem;
+  border-right: 2px dashed var(--border-strong);
+  font-family: var(--font-display);
   font-variant-numeric: tabular-nums;
-  font-weight: 600;
+  font-weight: 700;
+  font-size: 0.95rem;
+  letter-spacing: 0.02em;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 7%, transparent);
+  border-radius: var(--radius-sm) 0 0 var(--radius-sm);
+}
+
+ul.show-list li.opened .show-date {
+  background: var(--accent);
+  color: var(--accent-ink);
+  border-right-color: color-mix(in srgb, var(--accent-ink) 40%, transparent);
 }
 
 .show-where {
   overflow-wrap: anywhere;
+  font-weight: 500;
 }
 
 ul.show-list button {
-  padding: 0.25rem 0.7rem;
+  padding: 0.3rem 0.9rem;
+  border-radius: 999px;
 }
 
 @media (max-width: 560px) {
   ul.show-list li {
-    grid-template-columns: 6.5rem minmax(0, 1fr) auto;
+    grid-template-columns: 6rem minmax(0, 1fr) auto;
   }
   .show-songs {
     display: none;

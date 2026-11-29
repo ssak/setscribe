@@ -33,9 +33,11 @@
   --radius: 10px;
   --radius-sm: 6px;
   --shadow: 0 1px 0 rgb(255 255 255 / 4%) inset, 0 8px 24px rgb(0 0 0 / 35%);
-  --glow: 0 0 0 1px color-mix(in srgb, var(--accent) 50%, transparent),
+  --glow:
+    0 0 0 1px color-mix(in srgb, var(--accent) 50%, transparent),
     0 0 18px color-mix(in srgb, var(--accent) 35%, transparent);
-  --glow-hot: 0 0 0 1px color-mix(in srgb, var(--hot) 55%, transparent),
+  --glow-hot:
+    0 0 0 1px color-mix(in srgb, var(--hot) 55%, transparent),
     0 0 22px color-mix(in srgb, var(--hot) 35%, transparent);
   --ease: 150ms ease;
 
