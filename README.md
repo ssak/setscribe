@@ -40,7 +40,7 @@ npm run dev
    - **A year (`1977`) or year and month (`1977-05`):** all matching shows, in date order.
    - **A full date (`1977-05-08`):** that day's show (or early and late shows).
 
-   Nothing opens until you click **Open** on a show, and each new search closes the show that was open. Choosing another folder always fills the search in from that folder. If a show is open, the search isn't run, so the show stays open until you click **Find shows**.
+   If a search finds exactly one show, it opens straight away (**Choose another show** brings the list back); otherwise click **Open** on the one you want. Each new search closes the show that was open. Choosing another folder starts over: any open show is closed and the search is filled in from that folder and run.
 
    If the band name is ambiguous ("grateful", "genesis"), you choose from a list of bands with setlist.fm's description of each.
 

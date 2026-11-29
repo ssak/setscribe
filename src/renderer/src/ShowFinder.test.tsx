@@ -194,29 +194,42 @@ describe('ShowFinder: dates', () => {
   it('with a year and month, lists that month’s shows', async () => {
     const { user } = setup()
     mock.api.setlist.findArtists.mockResolvedValueOnce(exact())
-    mock.api.setlist.shows.mockResolvedValueOnce([show('a', '1977-05-08')])
+    mock.api.setlist.shows.mockResolvedValueOnce([show('a', '1977-05-08'), show('b', '1977-05-09')])
     await find(user, { date: '1977-5' })
     expect(mock.api.setlist.shows).toHaveBeenCalledWith(GD.mbid, { year: 1977, month: 5 })
     expect(
-      screen.getByRole('heading', { name: '1 show by Grateful Dead in May 1977' })
+      screen.getByRole('heading', { name: '2 shows by Grateful Dead in May 1977' })
     ).toBeInTheDocument()
   })
 
-  it('with a date that has one show, lists it without opening it', async () => {
+  it('opens the only show found straight away, keeping the list behind "Choose another show"', async () => {
     const { user, onOpen } = setup()
     mock.api.setlist.findArtists.mockResolvedValueOnce(exact())
     mock.api.setlist.shows.mockResolvedValueOnce([show('a', '1977-05-08')])
+    mock.api.setlist.open.mockResolvedValueOnce(result)
     await find(user, { date: '1977-05-08' })
     expect(mock.api.setlist.shows).toHaveBeenCalledWith(GD.mbid, { date: '1977-05-08' })
+    expect(mock.api.setlist.open).toHaveBeenCalledWith('a', 'Grateful Dead')
+    expect(onOpen).toHaveBeenCalledWith(result)
+
+    await user.click(screen.getByRole('button', { name: 'Choose another show' }))
     expect(
       screen.getByRole('heading', { name: '1 show by Grateful Dead on 1977-05-08' })
     ).toBeInTheDocument()
-    expect(mock.api.setlist.open).not.toHaveBeenCalled()
-    expect(onOpen).not.toHaveBeenCalled()
+    expect(screen.getByRole('button', { name: 'Open 1977-05-08 Venue a' })).toHaveTextContent(
+      'Opened'
+    )
+  })
 
-    mock.api.setlist.open.mockResolvedValueOnce(result)
-    await user.click(screen.getByRole('button', { name: 'Open 1977-05-08 Venue a' }))
-    expect(onOpen).toHaveBeenCalledWith(result)
+  it('shows the list with an error when the only show found can’t be opened', async () => {
+    const { user, onOpen } = setup()
+    mock.api.setlist.findArtists.mockResolvedValueOnce(exact())
+    mock.api.setlist.shows.mockResolvedValueOnce([show('a', '1977-05-08')])
+    mock.api.setlist.open.mockRejectedValueOnce(new Error('offline'))
+    await find(user, { date: '1977-05-08' })
+    expect(screen.getByRole('alert')).toHaveTextContent('offline')
+    expect(onOpen).not.toHaveBeenCalled()
+    expect(screen.getByRole('button', { name: 'Open 1977-05-08 Venue a' })).toBeVisible()
   })
 
   it('with a date that has two shows, lets the user choose', async () => {
@@ -328,20 +341,17 @@ describe('ShowFinder: opening a show', () => {
     expect(onSearch).toHaveBeenCalledTimes(2)
   })
 
-  it('never opens a show on a new search, even after one was opened', async () => {
-    const { user, onOpen } = setup()
-    mock.api.setlist.findArtists.mockResolvedValueOnce(exact())
-    mock.api.setlist.shows.mockResolvedValueOnce([show('a', '1977-05-08')])
-    await find(user, { date: '1977-05' })
+  it('doesn’t carry the opened show over to a new search with several matches', async () => {
+    const { user, onOpen } = await listed()
     mock.api.setlist.open.mockResolvedValueOnce(result)
     await user.click(screen.getByRole('button', { name: 'Open 1977-05-08 Venue a' }))
     expect(onOpen).toHaveBeenCalledTimes(1)
 
     mock.api.setlist.findArtists.mockResolvedValueOnce(exact())
-    mock.api.setlist.shows.mockResolvedValueOnce([show('b', '1977-06-09')])
+    mock.api.setlist.shows.mockResolvedValueOnce([show('b', '1977-06-09'), show('c', '1977-06-10')])
     await find(user, { date: '1977-06' })
     expect(
-      screen.getByRole('heading', { name: '1 show by Grateful Dead in June 1977' })
+      screen.getByRole('heading', { name: '2 shows by Grateful Dead in June 1977' })
     ).toBeInTheDocument()
     expect(mock.api.setlist.open).toHaveBeenCalledTimes(1)
     expect(onOpen).toHaveBeenCalledTimes(1)
@@ -359,14 +369,14 @@ describe('ShowFinder: opening a show', () => {
     mock.api.setlist.findArtists.mockReturnValueOnce(slow.promise)
     await user.click(screen.getByRole('button', { name: 'More bands…' }))
     mock.api.setlist.findArtists.mockResolvedValueOnce(exact())
-    mock.api.setlist.shows.mockResolvedValueOnce([show('b', '1978-01-01')])
+    mock.api.setlist.shows.mockResolvedValueOnce([show('b', '1978-01-01'), show('c', '1978-01-02')])
     await find(user, { band: 'Grateful Dead', date: '1978' })
     expect(
-      await screen.findByRole('heading', { name: '1 show by Grateful Dead in 1978' })
+      await screen.findByRole('heading', { name: '2 shows by Grateful Dead in 1978' })
     ).toBeInTheDocument()
     await act(async () => slow.resolve({ candidates: [GENESIS_US] }))
     expect(
-      screen.getByRole('heading', { name: '1 show by Grateful Dead in 1978' })
+      screen.getByRole('heading', { name: '2 shows by Grateful Dead in 1978' })
     ).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Genesis' })).not.toBeInTheDocument()
   })
@@ -374,12 +384,12 @@ describe('ShowFinder: opening a show', () => {
   it('doesn’t open a show that finishes loading after a new search started', async () => {
     const { user, onOpen } = setup()
     mock.api.setlist.findArtists.mockResolvedValue(exact())
-    mock.api.setlist.shows.mockResolvedValueOnce([show('a', '1977-05-08')])
+    mock.api.setlist.shows.mockResolvedValueOnce([show('a', '1977-05-08'), show('x', '1977-05-09')])
     await find(user, { date: '1977-05' })
     const slow = deferred<LookupResult>()
     mock.api.setlist.open.mockReturnValueOnce(slow.promise)
     await user.click(screen.getByRole('button', { name: 'Open 1977-05-08 Venue a' }))
-    mock.api.setlist.shows.mockResolvedValueOnce([show('b', '1977-06-09')])
+    mock.api.setlist.shows.mockResolvedValueOnce([show('b', '1977-06-09'), show('y', '1977-06-10')])
     await find(user, { date: '1977-06' })
     await act(async () => slow.resolve(result))
     expect(onOpen).not.toHaveBeenCalled()
@@ -393,11 +403,11 @@ describe('ShowFinder: opening a show', () => {
     mock.api.setlist.open.mockResolvedValueOnce(result)
     await user.click(screen.getByRole('button', { name: 'Open 1977-05-08 Venue a' }))
     mock.api.setlist.findArtists.mockResolvedValueOnce(exact())
-    mock.api.setlist.shows.mockResolvedValueOnce([show('c', '1978-01-01')])
+    mock.api.setlist.shows.mockResolvedValueOnce([show('c', '1978-01-01'), show('d', '1978-01-02')])
     await find(user, { date: '1978' })
     expect(screen.queryByRole('button', { name: 'Choose another show' })).not.toBeInTheDocument()
     expect(
-      screen.getByRole('heading', { name: '1 show by Grateful Dead in 1978' }).closest('[hidden]')
+      screen.getByRole('heading', { name: '2 shows by Grateful Dead in 1978' }).closest('[hidden]')
     ).toBeNull()
   })
 })
@@ -425,9 +435,9 @@ describe('ShowFinder: starting values', () => {
     expect(screen.getByLabelText('Band')).toHaveValue('Grateful Dead')
   })
 
-  it('searches once straight away when asked, without opening anything', async () => {
+  it('searches once straight away when asked, opening nothing while several shows match', async () => {
     mock.api.setlist.findArtists.mockResolvedValueOnce({ exact: GD, candidates: [] })
-    mock.api.setlist.shows.mockResolvedValueOnce([show('a', '1985-09-03')])
+    mock.api.setlist.shows.mockResolvedValueOnce([show('a', '1985-09-03'), show('b', '1985-09-03')])
     const onSearch = vi.fn()
     const onOpen = vi.fn()
     render(
@@ -438,7 +448,7 @@ describe('ShowFinder: starting values', () => {
         autoSearch
       />
     )
-    expect(await screen.findByRole('button', { name: /^Open / })).toBeInTheDocument()
+    expect(await screen.findAllByRole('button', { name: /^Open / })).toHaveLength(2)
     expect(mock.api.setlist.findArtists).toHaveBeenCalledOnce()
     expect(mock.api.setlist.shows).toHaveBeenCalledWith(GD.mbid, { date: '1985-09-03' })
     expect(onSearch).toHaveBeenCalledOnce()

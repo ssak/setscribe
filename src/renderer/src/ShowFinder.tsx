@@ -48,7 +48,7 @@ interface Props {
   onSearch: () => void
   /** Values to start with (e.g. suggested by the chosen folder) instead of the defaults. */
   initial?: { band?: string; date?: string }
-  /** Search straight away with the starting values (the user still chooses which show to open). */
+  /** Search straight away with the starting values (a single match opens by itself). */
   autoSearch?: boolean
   /** Says where the starting values came from, e.g. "Filled in from the folder…". */
   note?: string
@@ -57,8 +57,9 @@ interface Props {
 /**
  * Finds a show: a band (chosen from a list when ambiguous) and an optional
  * date in yyyy-mm-dd form. No date browses the band's years; a year, month or
- * full date lists matching shows. Nothing opens until the user clicks Open,
- * and each new search closes the open show.
+ * full date lists matching shows. A search that finds exactly one show opens
+ * it; otherwise nothing opens until the user clicks Open. Each new search
+ * closes the open show.
  *
  * @param props - The component's props.
  * @param props.onOpen - Called with the show the user opened.
@@ -147,6 +148,8 @@ export function ShowFinder({
       heading: `${plural(shows.length, 'show')} by ${artist.name} ${describe(q)}`,
       shows
     })
+    // Only one show matches, so there's nothing to choose: open it.
+    if (shows.length === 1) await open(shows[0], artist)
   }
 
   /**
@@ -158,7 +161,7 @@ export function ShowFinder({
   async function search(): Promise<void> {
     if (!query) return
     const searchId = ++latestSearch.current
-    // A new search never carries over or opens a show: the user picks one.
+    // A new search never carries over the open show.
     onSearch()
     dispatch({ type: 'search', searchId })
     const name = band.trim() || DEFAULT_BAND.name

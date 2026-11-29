@@ -85,33 +85,28 @@ export default function App(): React.JSX.Element {
   }
 
   /**
-   * Restarts the show finder with a folder's suggestion, so the search always
-   * matches the chosen folder. A folder that suggests nothing clears an earlier
-   * folder's suggestion but leaves a search the user typed alone.
-   * The search runs straight away unless a show is open, which stays open
-   * until the user searches (nothing opens by itself).
+   * Starts the page over for a newly chosen folder: closes any open show and
+   * restarts the show finder with only what the folder suggests (an earlier
+   * search, typed or suggested, is cleared). If the folder suggests the band
+   * or date, the search runs straight away (a single match opens by itself).
    *
    * @param hints - What the folder suggests.
    */
-  function fillFinder(hints: ShowHints): void {
+  function resetForFolder(hints: ShowHints): void {
     const known = Boolean(hints.band || hints.date)
-    const run = known && !album
-    const note = describeHints(hints)
-    setFinder((f) => {
-      // A search the user typed is kept; only a folder's old suggestion is cleared.
-      if (!known && !f.initial) return f
-      return {
-        key: f.key + 1,
-        initial: known ? { band: hints.band?.value, date: hints.date?.value } : undefined,
-        autoSearch: run,
-        note: note && !run ? `${note} Press Find shows to look it up.` : (note ?? undefined)
-      }
-    })
+    closeShow()
+    setFinder((f) => ({
+      key: f.key + 1,
+      initial: known ? { band: hints.band?.value, date: hints.date?.value } : undefined,
+      autoSearch: known,
+      note: describeHints(hints) ?? undefined
+    }))
   }
 
   /**
-   * Opens a folder (from the picker or the recent menu). Its files are shown
-   * and the search is filled in from it (and run, unless a show is open). Nothing happens if the picker is
+   * Opens a folder (from the picker or the recent menu). The page starts over
+   * with just this folder: any open show is closed, its files are shown, and
+   * the search is filled in from it and run. Nothing happens if the picker is
    * cancelled; errors are shown.
    *
    * @param get - Fetches the folder, or null if the user cancelled.
@@ -124,7 +119,7 @@ export default function App(): React.JSX.Element {
       player.stop()
       setFolderError(null)
       setFolderId((n) => n + 1)
-      fillFinder(showHints(splitPath(opened.folder).name, opened.files))
+      resetForFolder(showHints(splitPath(opened.folder).name, opened.files))
     } catch (err) {
       setFolderError(cleanError(err))
     }
