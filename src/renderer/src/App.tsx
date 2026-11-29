@@ -23,7 +23,7 @@ export default function App(): React.JSX.Element {
   const [album, setAlbum] = useState<EditableAlbum | null>(null)
   /** Open when the suggested title doesn't fit the format. */
   const [promptOpen, setPromptOpen] = useState(false)
-  const [mode, setMode] = useState<ExportMode>('text')
+  const [mode, setMode] = useState<ExportMode>('audio')
   /** Changes for each opened show so the audio panel starts fresh. */
   const [lookupId, setLookupId] = useState(0)
 

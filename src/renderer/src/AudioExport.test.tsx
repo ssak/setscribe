@@ -476,6 +476,50 @@ describe('AudioExport: choosing fields to write', () => {
   })
 })
 
+describe('AudioExport: playing a track', () => {
+  it('plays a file from its row, and pauses it again', async () => {
+    const user = await openFolder()
+    await user.click(screen.getByRole('button', { name: 'Play 01.flac' }))
+    const audio = document.querySelector('audio')!
+    expect(audio.getAttribute('src')).toBe('setlist-audio://folder/01.flac?v=0')
+    expect(screen.getByLabelText('Player')).toHaveTextContent('Playing: 01.flac')
+    await user.click(screen.getByRole('button', { name: 'Pause 01.flac' }))
+    expect(audio.paused).toBe(true)
+    expect(screen.getByRole('button', { name: 'Play 01.flac' })).toBeInTheDocument()
+  })
+
+  it('can’t play a file that couldn’t be read', async () => {
+    await openFolder()
+    expect(screen.getByRole('button', { name: 'Play bad.flac' })).toBeDisabled()
+  })
+
+  it('stops playback before writing, and fetches files afresh afterwards', async () => {
+    const user = await openFolder()
+    await user.click(screen.getByRole('button', { name: 'Play 01.flac' }))
+    mock.api.audio.write.mockResolvedValueOnce([{ file: '01.flac', ok: true }])
+    await user.click(writeButton())
+    const audio = document.querySelector('audio')!
+    expect(audio.hasAttribute('src')).toBe(false)
+    await screen.findByText(/Tagged/)
+    await user.click(screen.getByRole('button', { name: 'Play 01.flac' }))
+    expect(audio.getAttribute('src')).toBe('setlist-audio://folder/01.flac?v=1')
+  })
+
+  it('stops playback when another folder is chosen', async () => {
+    const user = await openFolder()
+    await user.click(screen.getByRole('button', { name: 'Play 01.flac' }))
+    mock.api.audio.pickFolder.mockResolvedValueOnce({
+      folder: '/other',
+      files: [{ name: 'x.flac', trackNumber: 1, tags: {} }]
+    })
+    await user.click(screen.getByRole('button', { name: 'Choose a different folder…' }))
+    await screen.findByText('/other')
+    const audio = document.querySelector('audio')!
+    expect(audio.hasAttribute('src')).toBe(false)
+    expect(screen.getByLabelText('Player')).not.toBeVisible()
+  })
+})
+
 describe('AudioExport: writing', () => {
   it('sends only the selected fields, shows progress, results and refreshed values', async () => {
     const user = await openFolder()

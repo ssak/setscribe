@@ -35,6 +35,8 @@ const m = vi.hoisted(() => {
     },
     openExternal: vi.fn(),
     register: vi.fn(),
+    registerSchemes: vi.fn(),
+    handleProtocol: vi.fn(),
     installExtension: vi.fn()
   }
 })
@@ -42,7 +44,8 @@ const m = vi.hoisted(() => {
 vi.mock('electron', () => ({
   app: m.app,
   BrowserWindow: m.FakeWindow,
-  shell: { openExternal: m.openExternal }
+  shell: { openExternal: m.openExternal },
+  protocol: { registerSchemesAsPrivileged: m.registerSchemes, handle: m.handleProtocol }
 }))
 vi.mock('./ipc', () => ({ registerIpcHandlers: m.register }))
 vi.mock('electron-devtools-installer', () => ({
@@ -106,6 +109,22 @@ describe('app startup', () => {
     })
     expect(m.register.mock.invocationCallOrder[0]).toBeLessThan(
       m.installExtension.mock.invocationCallOrder[0]
+    )
+  })
+
+  it('registers the player’s URL scheme before the app is ready, and serves it once ready', async () => {
+    vi.resetModules()
+    m.registerSchemes.mockClear()
+    m.handleProtocol.mockClear()
+    await import('./index')
+    expect(m.registerSchemes).toHaveBeenCalledWith([
+      expect.objectContaining({
+        scheme: 'setlist-audio',
+        privileges: expect.objectContaining({ stream: true, secure: true })
+      })
+    ])
+    await vi.waitFor(() =>
+      expect(m.handleProtocol).toHaveBeenCalledWith('setlist-audio', expect.any(Function))
     )
   })
 

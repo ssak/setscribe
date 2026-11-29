@@ -99,6 +99,20 @@ export class AudioFolderSession {
   }
 
   /**
+   * Finds a file the page wants to play. Only audio files directly in the
+   * chosen folder are allowed.
+   *
+   * @param name - The file's name (no path).
+   * @returns Its full path, or null if no folder is chosen or it isn't an audio file there.
+   */
+  async trackPath(name: string): Promise<string | null> {
+    const folder = this.folder
+    if (!folder) return null
+    const files = await listAudioFiles(folder).catch((): string[] => [])
+    return files.includes(name) ? join(folder, name) : null
+  }
+
+  /**
    * Writes tags into files in the chosen folder. The request must name the
    * chosen folder, and every file must be an audio file in it, listed once.
    * Files are then written one by one, each in its own format (detected

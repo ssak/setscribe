@@ -127,3 +127,36 @@ table.compare details dd {
 .warn-text {
   color: var(--error);
 }
+
+.player {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  padding: 0.5rem 0.75rem;
+  margin-bottom: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.player[hidden] {
+  display: none;
+}
+.player audio {
+  flex: 1 1 18rem;
+  min-width: 0;
+  height: 2rem;
+}
+.player p {
+  flex-basis: 100%;
+  margin: 0;
+}
+.now-playing {
+  font-size: 0.9rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.play {
+  padding: 0.1rem 0.5rem;
+  margin-right: 0.4rem;
+  font-size: 0.85rem;
+}

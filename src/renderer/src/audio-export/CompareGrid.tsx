@@ -3,6 +3,7 @@ import { plural } from '../../../shared/text'
 import type { AudioFileInfo, AudioWriteResult } from '../../../shared/types'
 import type { EditableTrack } from '../album'
 import { CompareCell } from './CompareCell'
+import { PlayIcon } from './PlayIcon'
 import type { PairedRow, Row } from './pairing'
 import { TriStateCheckbox } from './TriStateCheckbox'
 import type { Cell, FieldSelection } from './useFieldSelection'
@@ -17,6 +18,9 @@ interface Props {
   writing: boolean
   resultFor: (file: string) => AudioWriteResult | undefined
   onChooseSong: (file: string, trackId: number | null) => void
+  /** The file loaded in the player, and whether it's playing. */
+  nowPlaying: { file: string | null; playing: boolean }
+  onTogglePlay: (file: string) => void
 }
 
 /**
@@ -43,6 +47,8 @@ function describeNumber(f: AudioFileInfo): string {
  * @param props.writing - Whether a write is in progress (everything is locked).
  * @param props.resultFor - The last write's result for a file.
  * @param props.onChooseSong - Called when a file's song picker changes.
+ * @param props.nowPlaying - The file loaded in the player, and whether it's playing.
+ * @param props.onTogglePlay - Called when a file's play button is clicked.
  * @returns The grid.
  */
 export function CompareGrid({
@@ -53,7 +59,9 @@ export function CompareGrid({
   selection,
   writing,
   resultFor,
-  onChooseSong
+  onChooseSong,
+  nowPlaying,
+  onTogglePlay
 }: Props): React.JSX.Element {
   /**
    * Lists one field's cells across every paired file.
@@ -97,7 +105,24 @@ export function CompareGrid({
             return (
               <tr key={file.name} className={r.newTags ? '' : styles.unpaired}>
                 <td className={styles.fileCol}>
-                  <div className="path">{file.name}</div>
+                  <div className="path">
+                    {(() => {
+                      const isPlaying = nowPlaying.file === file.name && nowPlaying.playing
+                      return (
+                        <button
+                          type="button"
+                          className={styles.play}
+                          disabled={!!file.error}
+                          aria-label={`${isPlaying ? 'Pause' : 'Play'} ${file.name}`}
+                          aria-pressed={isPlaying}
+                          onClick={() => onTogglePlay(file.name)}
+                        >
+                          <PlayIcon playing={isPlaying} />
+                        </button>
+                      )
+                    })()}
+                    {file.name}
+                  </div>
                   {file.error && <div className="error small">Can’t read: {file.error}</div>}
                   <div className="muted small">
                     {file.codec && <span className={styles.codec}>{file.codec}</span>}

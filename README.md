@@ -45,8 +45,8 @@ npm run dev
 2. Check the album title. If the show doesn't fit `yyyy-mm-dd Venue - City, State`, you're asked for one.
 3. Edit anything in the editor if needed: album title, artist, album artist, date, and the track list (titles, disc numbers, adding, deleting and reordering tracks).
 4. Choose an export:
+   - **Write to audio files** (the default): pick the show's folder, check the file-to-song pairing and the comparison grid, tick the fields to write, then click **Write**. Click a file's ▶ button to listen to it, to check what it really is before pairing.
    - **Text file for Mp3tag**: copy the rows or save them as a `.txt` file.
-   - **Write to audio files**: pick the show's folder, check the file-to-song pairing and the comparison grid, tick the fields to write, then click **Write**.
 
 ---
 
@@ -246,6 +246,14 @@ The comparison grid shows, for each file and field, the new value and the file's
 | `id3.ts`  | `.mp3`, raw ADTS `.aac`      | ID3v2.3 (v2.4 kept if already used) | Written with node-taglib-sharp. Dates use `TYER` + `TDAT` in the spec's **DDMM** order (the library would write MMDD); v2.4 files get `TDRC`. Artist, album artist and composer are read and written whole, so **AC/DC** isn't split on ID3v2.3's "/" separator. No ID3v1 tag is added if the file didn't have one. |
 | `mp4.ts`  | `.m4a`, `.mp4` (AAC or ALAC) | iTunes-style atoms                  | Written with node-taglib-sharp; the date goes in `©day`. If a file has no `udta` box (the library crashes on those), an empty `udta/meta/ilst` is added first and every `stco`/`co64` chunk offset is moved so the audio is still found.                                                                            |
 
+### Playing a track
+
+Each file in the comparison grid has a play button, and a player bar above the grid gives play/pause, seeking, volume, time, and Stop. One file plays at a time.
+
+- **How files reach the player:** the page is sandboxed and can't read files, so the main process serves them through a private URL scheme, `setlist-audio://folder/<file name>` ([`track-protocol.ts`](src/main/track-protocol.ts)). It serves only audio files directly in the folder you picked, rejects anything else, including other paths or files, with 404, and supports byte ranges so seeking works. The page's Content Security Policy allows that scheme for media only.
+- **Formats:** FLAC, MP3, AAC and AAC in M4A play. Apple Lossless (ALAC) can't be played by Electron's built-in Chromium; the player says so if you try.
+- **Writing while playing:** playback stops before tags are written (Windows can't replace a file that's open), and after writing the player fetches files afresh.
+
 ### Safety
 
 Every write goes through [`safe-write.ts`](src/main/audio/safe-write.ts):
@@ -285,6 +293,7 @@ src/
       api-types.ts           setlist.fm response shapes
     audio-folder.ts          AudioFolderSession: scan the picked folder, write tags into it
     text-export.ts           save the Mp3tag text file
+    track-protocol.ts        serves the picked folder's audio files to the player (setlist-audio://)
     audio/
       index.ts               public API: listAudioFiles, detectFormat, readAudioTags, writeAudioTags
       types.ts               TagHandler interface every format implements
@@ -304,14 +313,16 @@ src/
     ShowList.tsx             shows in date order with Open buttons
     AlbumEditor.tsx          editable album and track list
     AudioExport.tsx          the audio export, built from audio-export/:
-    audio-export/            usePairing, useFieldSelection, pairing.ts, FolderBar,
-                             PairingNotes, SelectionBar, WriteBar, CompareGrid, CompareCell
+    audio-export/            usePairing, useFieldSelection, useTrackPlayer, pairing.ts,
+                             FolderBar, PairingNotes, SelectionBar, WriteBar, PlayerBar,
+                             CompareGrid, CompareCell
     TextExport.tsx           Mp3tag rows: preview, copy, save
     TitlePrompt.tsx          album-title dialog
     index.css                shared styles: theme, layout, form controls, utility classes
   shared/                    pure logic and types used by both sides
     types.ts                 shared types
     ipc.ts                   the IPC contract: channels, arguments, results
+    track-url.ts             the player's setlist-audio:// URLs
     dates.ts                 the date box, setlist.fm dates
     album-title.ts           "yyyy-mm-dd Venue - City, State" rules
     mp3tag.ts                Mp3tag rows
@@ -326,7 +337,7 @@ legacy/setlist.py            the original Python script this app grew from
 
 ## Testing
 
-There are about 650 Vitest unit tests, with every function covered. Coverage is reported by `npm run coverage`.
+There are about 700 Vitest unit tests, with every function covered. Coverage is reported by `npm run coverage`.
 
 - **Shared logic and the main process** run in Node. The audio tests build small but valid FLAC, MP3, ADTS-AAC and M4A files (AAC and ALAC, with the movie header first or last, 64-bit offsets, and existing tags). They write to them, read the tags back, and check that the audio bytes and chunk offsets are intact and that failures leave files unchanged.
 - **Electron** (dialogs, IPC, `net.fetch`) is mocked, and the setlist.fm client takes its fetch function as an option, so tests need no network or API key.

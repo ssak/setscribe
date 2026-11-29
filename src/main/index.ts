@@ -1,8 +1,9 @@
 import { join } from 'node:path'
-import { app, BrowserWindow, shell } from 'electron'
+import { app, BrowserWindow, protocol, shell } from 'electron'
 import { AudioFolderSession } from './audio-folder'
 import { registerIpcHandlers } from './ipc'
 import { SetlistService } from './setlistfm'
+import { registerTrackProtocol, TRACK_SCHEME_PRIVILEGES } from './track-protocol'
 
 /**
  * Decides whether a link may be handed to the system's browser.
@@ -74,8 +75,13 @@ async function installDevTools(): Promise<void> {
   }
 }
 
+// The player's URL scheme must be registered before the app is ready.
+protocol.registerSchemesAsPrivileged([TRACK_SCHEME_PRIVILEGES])
+
 app.whenReady().then(async () => {
-  registerIpcHandlers({ setlist: new SetlistService(), folders: new AudioFolderSession() })
+  const folders = new AudioFolderSession()
+  registerIpcHandlers({ setlist: new SetlistService(), folders })
+  registerTrackProtocol(folders)
 
   await installDevTools()
 

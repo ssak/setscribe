@@ -155,7 +155,7 @@ describe('App: album title', () => {
     expect(
       screen.getByRole('heading', { name: '1972-04-07 Empire Pool - Wembley, England' })
     ).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Copy rows' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Choose folder…' })).toBeInTheDocument()
   })
 
   it('keeps exports disabled after cancelling until a title is typed in the editor', async () => {
@@ -163,12 +163,12 @@ describe('App: album title', () => {
     await user.click(screen.getByRole('button', { name: 'Cancel' }))
     expect(screen.getByRole('heading', { name: 'No album title yet' })).toBeInTheDocument()
     expect(screen.getByRole('status')).toHaveTextContent('Set an album title to export this show.')
-    expect(screen.getByRole('button', { name: 'Copy rows' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Choose folder…' })).toBeDisabled()
 
     await user.type(screen.getByLabelText('Album title'), 'My title')
     expect(screen.getByRole('heading', { name: 'My title' })).toBeInTheDocument()
     expect(screen.queryByRole('status')).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Copy rows' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Choose folder…' })).toBeEnabled()
   })
 
   it('lets the user edit a title that already fits, in the editor', async () => {
@@ -188,17 +188,17 @@ describe('App: album title', () => {
 })
 
 describe('App: export choice', () => {
-  it('defaults to the text export and can switch to audio files', async () => {
+  it('defaults to writing audio files and can switch to the text export', async () => {
     const user = await lookUp(fits)
-    expect(screen.getByRole('radio', { name: 'Text file for Mp3tag' })).toBeChecked()
-    expect(screen.getByRole('button', { name: 'Save as .txt…' })).toBeInTheDocument()
-
-    await user.click(screen.getByText('Write to audio files'))
+    expect(screen.getByRole('radio', { name: 'Write to audio files' })).toBeChecked()
     expect(screen.getByRole('button', { name: 'Choose folder…' })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Save as .txt…' })).not.toBeInTheDocument()
 
     await user.click(screen.getByText('Text file for Mp3tag'))
     expect(screen.getByRole('button', { name: 'Save as .txt…' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Choose folder…' })).not.toBeInTheDocument()
+
+    await user.click(screen.getByText('Write to audio files'))
+    expect(screen.getByRole('button', { name: 'Choose folder…' })).toBeInTheDocument()
   })
 
   it('passes the edited album to the export', async () => {
@@ -207,6 +207,7 @@ describe('App: export choice', () => {
     await user.type(screen.getByLabelText('Title of track 2'), 'Scarlet')
     await user.click(screen.getByRole('button', { name: 'Delete track 1' }))
     mock.api.setlist.saveText.mockResolvedValueOnce(null)
+    await user.click(screen.getByText('Text file for Mp3tag'))
     await user.click(screen.getByRole('button', { name: 'Save as .txt…' }))
     expect(mock.api.setlist.saveText).toHaveBeenCalledWith({
       albumTitle: fits.suggestedTitle,

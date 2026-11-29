@@ -10,6 +10,8 @@ import { SelectionBar } from './audio-export/SelectionBar'
 import type { Cell } from './audio-export/useFieldSelection'
 import { useFieldSelection } from './audio-export/useFieldSelection'
 import { usePairing } from './audio-export/usePairing'
+import { PlayerBar } from './audio-export/PlayerBar'
+import { useTrackPlayer } from './audio-export/useTrackPlayer'
 import { WriteBar, type WriteState } from './audio-export/WriteBar'
 import { cleanError } from './errors'
 
@@ -30,6 +32,7 @@ export function AudioExport({ album }: { album: EditableAlbum }): React.JSX.Elem
   const files = folder?.files ?? NO_FILES
   const pairing = usePairing(album, files)
   const selection = useFieldSelection()
+  const player = useTrackPlayer()
 
   useEffect(
     () =>
@@ -49,6 +52,7 @@ export function AudioExport({ album }: { album: EditableAlbum }): React.JSX.Elem
     try {
       const picked = await window.api.audio.pickFolder()
       if (!picked) return
+      player.stop()
       setFolder(picked)
       pairing.reset(picked.files)
       selection.only(
@@ -82,10 +86,13 @@ export function AudioExport({ album }: { album: EditableAlbum }): React.JSX.Elem
    */
   async function write(): Promise<void> {
     if (!folder) return
+    // Release the file being played: Windows can't replace a file that's open.
+    player.stop()
     setState({ kind: 'writing', done: 0, total: toWrite.length })
     try {
       const results = await window.api.audio.write({ folder: folder.folder, files: toWrite })
       setState({ kind: 'done', results })
+      player.refresh()
       // File names don't change, so pairing and selection stay valid.
       const updated = await window.api.audio.rescan()
       if (updated) setFolder(updated)
@@ -153,6 +160,14 @@ export function AudioExport({ album }: { album: EditableAlbum }): React.JSX.Elem
             canWrite={toWrite.length > 0 && pairing.dupes.size === 0 && !writing}
             onWrite={() => void write()}
           />
+          <PlayerBar
+            file={player.file}
+            playing={player.playing}
+            error={player.error}
+            bindAudio={player.bindAudio}
+            events={player.events}
+            onStop={player.stop}
+          />
           <CompareGrid
             rows={pairing.rows}
             paired={pairing.paired}
@@ -162,6 +177,8 @@ export function AudioExport({ album }: { album: EditableAlbum }): React.JSX.Elem
             writing={writing}
             resultFor={resultFor}
             onChooseSong={pairing.choose}
+            nowPlaying={{ file: player.file, playing: player.playing }}
+            onTogglePlay={player.toggle}
           />
         </>
       )}

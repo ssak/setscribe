@@ -23,3 +23,29 @@ if (typeof HTMLDialogElement !== 'undefined') {
     }
   }
 }
+
+// jsdom doesn't play media; enough of HTMLMediaElement for the player's tests.
+if (typeof HTMLMediaElement !== 'undefined') {
+  const proto = HTMLMediaElement.prototype as HTMLMediaElement & { _paused?: boolean }
+  Object.defineProperty(proto, 'paused', {
+    configurable: true,
+    /**
+     * Reports whether the element is paused (true until play() is called).
+     *
+     * @returns True when paused.
+     */
+    get() {
+      return (this as { _paused?: boolean })._paused ?? true
+    }
+  })
+  proto.play = function (this: HTMLMediaElement & { _paused?: boolean }) {
+    this._paused = false
+    this.dispatchEvent(new Event('play'))
+    return Promise.resolve()
+  }
+  proto.pause = function (this: HTMLMediaElement & { _paused?: boolean }) {
+    this._paused = true
+    this.dispatchEvent(new Event('pause'))
+  }
+  proto.load = function () {}
+}
