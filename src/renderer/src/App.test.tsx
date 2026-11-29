@@ -188,6 +188,15 @@ describe('App: album title', () => {
 })
 
 describe('App: export choice', () => {
+  it('puts writing audio files first, on the left', async () => {
+    await lookUp(fits)
+    const tabs = within(screen.getByRole('radiogroup', { name: 'Export as' }))
+    expect(tabs.getAllByRole('radio').map((r) => r.closest('label')!.textContent)).toEqual([
+      'Write to audio files',
+      'Text file for Mp3tag'
+    ])
+  })
+
   it('defaults to writing audio files and can switch to the text export', async () => {
     const user = await lookUp(fits)
     expect(screen.getByRole('radio', { name: 'Write to audio files' })).toBeChecked()

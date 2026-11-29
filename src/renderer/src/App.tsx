@@ -88,15 +88,6 @@ export default function App(): React.JSX.Element {
           )}
 
           <div className={styles.tabs} role="radiogroup" aria-label="Export as">
-            <label className={mode === 'text' ? styles.selected : ''}>
-              <input
-                type="radio"
-                name="mode"
-                checked={mode === 'text'}
-                onChange={() => setMode('text')}
-              />
-              Text file for Mp3tag
-            </label>
             <label className={mode === 'audio' ? styles.selected : ''}>
               <input
                 type="radio"
@@ -105,6 +96,15 @@ export default function App(): React.JSX.Element {
                 onChange={() => setMode('audio')}
               />
               Write to audio files
+            </label>
+            <label className={mode === 'text' ? styles.selected : ''}>
+              <input
+                type="radio"
+                name="mode"
+                checked={mode === 'text'}
+                onChange={() => setMode('text')}
+              />
+              Text file for Mp3tag
             </label>
           </div>
           {/* Disabled (not unmounted) while there are problems, so a chosen folder isn't lost. */}
