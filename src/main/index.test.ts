@@ -38,7 +38,9 @@ const m = vi.hoisted(() => {
     register: vi.fn(),
     registerSchemes: vi.fn(),
     handleProtocol: vi.fn(),
-    installExtension: vi.fn(),
+    downloadExtension: vi.fn(),
+    getAllExtensions: vi.fn(),
+    loadExtension: vi.fn(),
     copyLegacyFile: vi.fn(() => Promise.resolve())
   }
 })
@@ -47,7 +49,12 @@ vi.mock('electron', () => ({
   app: m.app,
   BrowserWindow: m.FakeWindow,
   shell: { openExternal: m.openExternal },
-  protocol: { registerSchemesAsPrivileged: m.registerSchemes, handle: m.handleProtocol }
+  protocol: { registerSchemesAsPrivileged: m.registerSchemes, handle: m.handleProtocol },
+  session: {
+    defaultSession: {
+      extensions: { getAllExtensions: m.getAllExtensions, loadExtension: m.loadExtension }
+    }
+  }
 }))
 vi.mock('./ipc', () => ({ registerIpcHandlers: m.register }))
 vi.mock('./recent-folders', async (importOriginal) => ({
@@ -55,8 +62,10 @@ vi.mock('./recent-folders', async (importOriginal) => ({
   copyLegacyFile: m.copyLegacyFile
 }))
 vi.mock('electron-devtools-installer', () => ({
-  installExtension: m.installExtension,
-  REACT_DEVELOPER_TOOLS: 'react-devtools'
+  REACT_DEVELOPER_TOOLS: { id: 'react-devtools' }
+}))
+vi.mock('electron-devtools-installer/dist/downloadChromeExtension', () => ({
+  downloadChromeExtension: m.downloadExtension
 }))
 
 const realPlatform = process.platform
@@ -75,7 +84,9 @@ beforeEach(() => {
   m.register.mockReset()
   m.openExternal.mockReset()
   m.app.quit.mockReset()
-  m.installExtension.mockReset().mockResolvedValue({ name: 'React Developer Tools' })
+  m.getAllExtensions.mockReset().mockReturnValue([])
+  m.downloadExtension.mockReset().mockResolvedValue('/fake/extensions/react-devtools')
+  m.loadExtension.mockReset().mockResolvedValue({ name: 'React Developer Tools' })
   vi.spyOn(console, 'log').mockImplementation(() => {})
   vi.spyOn(console, 'warn').mockImplementation(() => {})
 })
@@ -117,11 +128,12 @@ describe('app startup', () => {
       '/fake/userData/recent-folders.json',
       '/fake/setlistapp/recent-folders.json'
     )
-    expect(m.installExtension).toHaveBeenCalledWith('react-devtools', {
-      loadExtensionOptions: { allowFileAccess: true }
+    expect(m.downloadExtension).toHaveBeenCalledWith('react-devtools')
+    expect(m.loadExtension).toHaveBeenCalledWith('/fake/extensions/react-devtools', {
+      allowFileAccess: true
     })
     expect(m.register.mock.invocationCallOrder[0]).toBeLessThan(
-      m.installExtension.mock.invocationCallOrder[0]
+      m.loadExtension.mock.invocationCallOrder[0]
     )
   })
 
@@ -178,13 +190,23 @@ describe('app startup', () => {
     m.app.isPackaged = true
     vi.stubEnv('ELECTRON_RENDERER_URL', 'http://localhost:5173')
     const win = await start()
-    expect(m.installExtension).not.toHaveBeenCalled()
+    expect(m.loadExtension).not.toHaveBeenCalled()
     expect(win.loadURL).not.toHaveBeenCalled()
     expect(win.loadFile).toHaveBeenCalled()
   })
 
+  it('reuses React DevTools when it is already loaded', async () => {
+    m.getAllExtensions.mockReturnValue([{ id: 'react-devtools', name: 'React Developer Tools' }])
+    await start()
+    await vi.waitFor(() =>
+      expect(console.log).toHaveBeenCalledWith('Loaded DevTools extension: React Developer Tools')
+    )
+    expect(m.downloadExtension).not.toHaveBeenCalled()
+    expect(m.loadExtension).not.toHaveBeenCalled()
+  })
+
   it('still opens the window when DevTools fails to load', async () => {
-    m.installExtension.mockRejectedValueOnce(new Error('offline'))
+    m.downloadExtension.mockRejectedValueOnce(new Error('offline'))
     await start()
     expect(console.warn).toHaveBeenCalledWith('Could not load React DevTools:', expect.any(Error))
   })

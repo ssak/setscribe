@@ -1,5 +1,5 @@
 import { dirname, join } from 'node:path'
-import { app, BrowserWindow, protocol, shell } from 'electron'
+import { app, BrowserWindow, protocol, session, shell } from 'electron'
 import { AudioFolderSession } from './audio-folder'
 import { copyLegacyFile, RecentFolders } from './recent-folders'
 import { registerIpcHandlers } from './ipc'
@@ -62,18 +62,26 @@ function createWindow(): void {
 }
 
 /**
- * Loads React DevTools into Electron's Chromium, in development only. A
- * failure (e.g. offline) is logged and otherwise ignored.
+ * Loads React DevTools into Electron's Chromium, in development only: it's
+ * downloaded once (by electron-devtools-installer) and loaded through
+ * `session.extensions` (the installer's own loader uses the deprecated
+ * `session.loadExtension`, which warns on every start). A failure (e.g.
+ * offline) is logged and otherwise ignored.
  *
  * @returns Resolves once the extension is loaded, skipped or has failed.
  */
 async function installDevTools(): Promise<void> {
   if (app.isPackaged) return
   try {
-    const { installExtension, REACT_DEVELOPER_TOOLS } = await import('electron-devtools-installer')
-    const ext = await installExtension(REACT_DEVELOPER_TOOLS, {
-      loadExtensionOptions: { allowFileAccess: true }
-    })
+    const { REACT_DEVELOPER_TOOLS } = await import('electron-devtools-installer')
+    const { downloadChromeExtension } =
+      await import('electron-devtools-installer/dist/downloadChromeExtension')
+    const { extensions } = session.defaultSession
+    const ext =
+      extensions.getAllExtensions().find((e) => e.id === REACT_DEVELOPER_TOOLS.id) ??
+      (await extensions.loadExtension(await downloadChromeExtension(REACT_DEVELOPER_TOOLS.id), {
+        allowFileAccess: true
+      }))
     console.log(`Loaded DevTools extension: ${ext.name}`)
   } catch (err) {
     console.warn('Could not load React DevTools:', err)
