@@ -21,7 +21,7 @@ export function isExternalWebUrl(url: string): boolean {
 }
 
 /**
- * Creates the app window: 1100×760 (minimum 640×480), dark, context-isolated, with
+ * Creates the app window: 1100×760 (minimum 640×480), context-isolated, with
  * the preload bridge. It's shown once ready; links open in the system browser
  * (web links only); in development it loads the Vite dev server, otherwise the
  * built page.
@@ -32,9 +32,11 @@ function createWindow(): void {
     height: 760,
     minWidth: 640,
     minHeight: 480,
+    // Shown only once the page has drawn (see ready-to-show), so the theme
+    // appears without a white flash. No backgroundColor: on Wayland (e.g.
+    // WSLg) an opaque one covers the frame's resize edges, leaving only the
+    // bottom-right corner to resize from.
     show: false,
-    // Matches the page's dark theme (--bg), so there's no white flash.
-    backgroundColor: '#0e0f13',
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
       contextIsolation: true,
