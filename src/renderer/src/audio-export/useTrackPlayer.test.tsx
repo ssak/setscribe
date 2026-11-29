@@ -19,24 +19,7 @@ const nextOf = (name: string): string | null => FILES[FILES.indexOf(name) + 1] ?
 function Harness({ onPlayer }: { onPlayer: (p: TrackPlayer) => void }): React.JSX.Element {
   const player = useTrackPlayer(nextOf)
   onPlayer(player)
-  return (
-    <PlayerBar
-      file={player.file}
-      playing={player.playing}
-      error={player.error}
-      bindAudio={player.bindAudio}
-      events={player.events}
-      autoNext={player.autoNext}
-      hasNext={player.hasNext}
-      onAutoNext={player.setAutoNext}
-      onToggle={() => {
-        if (player.file) player.toggle(player.file)
-      }}
-      onSkip={player.skip}
-      onNext={player.playNext}
-      onStop={player.stop}
-    />
-  )
+  return <PlayerBar player={player} />
 }
 
 function setup(): { player: () => TrackPlayer; audio: () => HTMLAudioElement } {
@@ -69,6 +52,22 @@ describe('useTrackPlayer', () => {
     expect(screen.getByLabelText('Player')).toHaveTextContent('Loaded: a.flac')
     act(() => player().toggle('a.flac'))
     expect(player().playing).toBe(true)
+  })
+
+  it('pauses and resumes from the bar’s own button', async () => {
+    const { player, audio } = setup()
+    act(() => player().toggle('a.flac'))
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Pause playback' }))
+    expect(audio().paused).toBe(true)
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Resume playback' }))
+    expect(player().playing).toBe(true)
+  })
+
+  it('does nothing on pause/resume with nothing loaded', () => {
+    const { player, audio } = setup()
+    act(() => player().toggleLoaded())
+    expect(audio().paused).toBe(true)
+    expect(player().file).toBeNull()
   })
 
   it('switches to another file', () => {
@@ -228,24 +227,7 @@ describe('useTrackPlayer: moving through the folder', () => {
     function Plain({ onPlayer }: { onPlayer: (p: TrackPlayer) => void }): React.JSX.Element {
       const player = useTrackPlayer()
       onPlayer(player)
-      return (
-        <PlayerBar
-          file={player.file}
-          playing={player.playing}
-          error={player.error}
-          bindAudio={player.bindAudio}
-          events={player.events}
-          autoNext={player.autoNext}
-          hasNext={player.hasNext}
-          onAutoNext={player.setAutoNext}
-          onToggle={() => {
-            if (player.file) player.toggle(player.file)
-          }}
-          onSkip={player.skip}
-          onNext={player.playNext}
-          onStop={player.stop}
-        />
-      )
+      return <PlayerBar player={player} />
     }
     let current!: TrackPlayer
     render(<Plain onPlayer={(p) => (current = p)} />)

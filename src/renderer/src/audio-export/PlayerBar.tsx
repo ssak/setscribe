@@ -5,19 +5,8 @@ import { PlayIcon } from './PlayIcon'
 import type { TrackPlayer } from './useTrackPlayer'
 
 interface Props {
-  file: string | null
-  playing: boolean
-  error: string | null
-  bindAudio: TrackPlayer['bindAudio']
-  events: TrackPlayer['events']
-  autoNext: boolean
-  hasNext: boolean
-  onAutoNext: (on: boolean) => void
-  /** Pauses or resumes the loaded file. */
-  onToggle: () => void
-  onSkip: (seconds: number) => void
-  onNext: () => void
-  onStop: () => void
+  /** The player (from {@link useTrackPlayer}). */
+  player: TrackPlayer
 }
 
 /**
@@ -44,34 +33,11 @@ export function formatTime(seconds: number): string {
  * once a file is loaded.
  *
  * @param props - The component's props.
- * @param props.file - The file loaded, if any.
- * @param props.playing - Whether it's playing.
- * @param props.error - Why it couldn't be played, if it couldn't.
- * @param props.bindAudio - Callback ref for the <audio> element (from {@link useTrackPlayer}).
- * @param props.events - Event handlers for the <audio> element.
- * @param props.autoNext - Whether the next file plays when one ends.
- * @param props.hasNext - Whether there's a file after the loaded one.
- * @param props.onAutoNext - Called to turn playing the next file automatically on or off.
- * @param props.onToggle - Called to pause or resume.
- * @param props.onSkip - Called to jump forward by a number of seconds.
- * @param props.onNext - Called to play the next file.
- * @param props.onStop - Called when Stop is clicked.
+ * @param props.player - The player: what's loaded and its controls.
  * @returns The player bar.
  */
-export function PlayerBar({
-  file,
-  playing,
-  error,
-  bindAudio,
-  events,
-  autoNext,
-  hasNext,
-  onAutoNext,
-  onToggle,
-  onSkip,
-  onNext,
-  onStop
-}: Props): React.JSX.Element {
+export function PlayerBar({ player }: Props): React.JSX.Element {
+  const { file, playing, error, bindAudio, events, autoNext, hasNext } = player
   const audio = useRef<HTMLAudioElement | null>(null)
   const [time, setTime] = useState(0)
   const [duration, setDuration] = useState(NaN)
@@ -102,7 +68,7 @@ export function PlayerBar({
         type="button"
         className={styles.playPause}
         aria-label={playing ? 'Pause playback' : 'Resume playback'}
-        onClick={onToggle}
+        onClick={player.toggleLoaded}
       >
         <PlayIcon playing={playing} />
       </button>
@@ -148,7 +114,7 @@ export function PlayerBar({
           className={styles.skip}
           aria-label="Skip ahead 30 seconds"
           title="Skip ahead 30 seconds"
-          onClick={() => onSkip(30)}
+          onClick={() => player.skip(30)}
         >
           +30s
         </button>
@@ -158,18 +124,18 @@ export function PlayerBar({
           aria-label="Next file"
           title="Next file"
           disabled={!hasNext}
-          onClick={onNext}
+          onClick={player.playNext}
         >
           <NextIcon />
         </button>
-        <button type="button" className="icon" aria-label="Stop" title="Stop" onClick={onStop}>
+        <button type="button" className="icon" aria-label="Stop" title="Stop" onClick={player.stop}>
           <StopIcon />
         </button>
         <label className="checkbox small">
           <input
             type="checkbox"
             checked={autoNext}
-            onChange={(e) => onAutoNext(e.target.checked)}
+            onChange={(e) => player.setAutoNext(e.target.checked)}
           />
           Play next file automatically
         </label>

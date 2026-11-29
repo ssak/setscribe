@@ -3,6 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { formatTime, PlayerBar } from './PlayerBar'
+import type { TrackPlayer } from './useTrackPlayer'
 
 describe('formatTime', () => {
   it('shows minutes and seconds, or hours for long files', () => {
@@ -18,34 +19,33 @@ describe('formatTime', () => {
 })
 
 /**
- * Renders the bar with a file loaded.
+ * Renders the bar with a file loaded, driven by a stand-in player.
  *
  * @param playing - Whether it's playing.
- * @returns The callbacks passed in, and the <audio> element.
+ * @returns The stand-in's pause/resume control, and the <audio> element.
  */
 function setup(playing: boolean): {
   onToggle: () => void
   audio: HTMLAudioElement
 } {
-  const onToggle = vi.fn()
-  const events = { onPlay: vi.fn(), onPause: vi.fn(), onEnded: vi.fn(), onError: vi.fn() }
-  const { container } = render(
-    <PlayerBar
-      file="01 Loser.flac"
-      playing={playing}
-      error={null}
-      bindAudio={() => undefined}
-      events={events}
-      autoNext
-      hasNext
-      onAutoNext={vi.fn()}
-      onToggle={onToggle}
-      onSkip={vi.fn()}
-      onNext={vi.fn()}
-      onStop={vi.fn()}
-    />
-  )
-  return { onToggle, audio: container.querySelector('audio')! }
+  const player: TrackPlayer = {
+    bindAudio: () => undefined,
+    file: '01 Loser.flac',
+    playing,
+    error: null,
+    toggle: vi.fn(),
+    toggleLoaded: vi.fn(),
+    stop: vi.fn(),
+    refresh: vi.fn(),
+    autoNext: true,
+    setAutoNext: vi.fn(),
+    playNext: vi.fn(),
+    skip: vi.fn(),
+    hasNext: true,
+    events: { onPlay: vi.fn(), onPause: vi.fn(), onEnded: vi.fn(), onError: vi.fn() }
+  }
+  const { container } = render(<PlayerBar player={player} />)
+  return { onToggle: player.toggleLoaded, audio: container.querySelector('audio')! }
 }
 
 describe('PlayerBar', () => {

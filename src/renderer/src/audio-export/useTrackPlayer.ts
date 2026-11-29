@@ -14,6 +14,8 @@ export interface TrackPlayer {
    * @param file - File name in the picked folder.
    */
   toggle(file: string): void
+  /** Pauses or resumes the loaded file (nothing if none is loaded). */
+  toggleLoaded(): void
   /** Stops and unloads the file (e.g. before tags are written, so it isn't held open). */
   stop(): void
   /** Makes the next play fetch files afresh (call after tags are written). */
@@ -108,6 +110,16 @@ export function useTrackPlayer(next: (file: string) => string | null = () => nul
     playQuietly(audio)
   }
 
+  /**
+   * Pauses the loaded file if it's playing, otherwise resumes it.
+   */
+  function pauseOrResume(): void {
+    if (!audio) return
+    setError(null)
+    if (audio.paused) playQuietly(audio)
+    else audio.pause()
+  }
+
   return {
     bindAudio: setAudio,
     file,
@@ -124,9 +136,13 @@ export function useTrackPlayer(next: (file: string) => string | null = () => nul
         load(name)
         return
       }
-      setError(null)
-      if (audio.paused) playQuietly(audio)
-      else audio.pause()
+      pauseOrResume()
+    },
+    /**
+     * Pauses or resumes the loaded file.
+     */
+    toggleLoaded() {
+      if (file) pauseOrResume()
     },
     autoNext,
     setAutoNext,
