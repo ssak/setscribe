@@ -163,12 +163,7 @@ export function AlbumEditor({ album, onChange, side }: Props): React.JSX.Element
         <table aria-label="Tracks" className={`${styles.tracks} ${drag ? styles.reordering : ''}`}>
           <thead>
             <tr>
-              {side && (
-                <>
-                  <th>Your file</th>
-                  <th className={styles.fileHead}>Its current title</th>
-                </>
-              )}
+              {side && <th className={styles.fileHead}>Your file</th>}
               <th>
                 <span className="visually-hidden">Reorder</span>
               </th>
@@ -211,7 +206,7 @@ export function AlbumEditor({ album, onChange, side }: Props): React.JSX.Element
                   </button>
                 </td>
                 <td className="num">{t.track}</td>
-                <td>
+                <td className={styles.titleCell}>
                   <input
                     value={t.title}
                     aria-label={`Title of track ${t.track}`}

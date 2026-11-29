@@ -15,6 +15,7 @@ import { useFieldSelection } from './audio-export/useFieldSelection'
 import { WriteBar, type WriteState } from './audio-export/WriteBar'
 import { cleanError } from './errors'
 import { ProblemsNote } from './ProblemsNote'
+import styles from './audio-export/AudioExport.module.css'
 
 const NO_FILES: AudioFolder['files'] = []
 
@@ -171,14 +172,19 @@ export function AudioExport({
       {!folder && (
         <p className="hint">Choose the show’s folder at the top to write tags into its files.</p>
       )}
-      {hasFiles && <PairingNotes files={files} tracks={album.tracks} />}
       {hasFiles && (
-        <LineUpBar
-          suggestion={suggestion}
-          canUndo={canUndo}
-          disabled={writing}
-          onLineUp={applyLineUp}
-          onUndo={undoLineUp}
+        <PairingNotes
+          files={files}
+          tracks={album.tracks}
+          action={
+            <LineUpBar
+              suggestion={suggestion}
+              canUndo={canUndo}
+              disabled={writing}
+              onLineUp={applyLineUp}
+              onUndo={undoLineUp}
+            />
+          }
         />
       )}
 
@@ -190,13 +196,20 @@ export function AudioExport({
       <ProblemsNote problems={problems} />
 
       {hasFiles && (
-        <>
-          <p className="hint">
-            Each cell shows the new value with the file’s current value under it. Tick the fields to
-            write; tags not listed here (and cover art) are kept. FLAC, MP3, AAC and M4A (AAC or
-            ALAC) files are supported; each file’s format is detected from its contents.
-          </p>
-          <fieldset className="plain" disabled={blocked}>
+        // Writing stays disabled (not unmounted) while there are problems.
+        <fieldset className="plain" disabled={blocked}>
+          <details className={styles.review}>
+            <summary>
+              <span className={styles.reviewTitle}>Review changes</span>
+              <span className="muted small">
+                Each file’s current and new values, and which fields to write
+              </span>
+            </summary>
+            <p className="hint">
+              Each cell shows the new value with the file’s current value under it. Tick the fields
+              to write; tags not listed here (and cover art) are kept. FLAC, MP3, AAC and M4A (AAC
+              or ALAC) files are supported; each file’s format is detected from its contents.
+            </p>
             <SelectionBar
               total={allCells.length}
               selected={selection.count(allCells)}
@@ -206,6 +219,15 @@ export function AudioExport({
                 selection.only(allCells.filter(({ file, key }) => differs(byFile.get(file)!, key)))
               }
             />
+            <CompareGrid
+              rows={rows}
+              paired={paired}
+              selection={selection}
+              writing={writing}
+              resultFor={resultFor}
+            />
+          </details>
+          <div className={styles.writeDock}>
             <WriteBar
               state={state}
               fieldCount={summary.fieldCount}
@@ -214,15 +236,8 @@ export function AudioExport({
               canWrite={summary.files.length > 0 && !writing}
               onWrite={requestWrite}
             />
-            <CompareGrid
-              rows={rows}
-              paired={paired}
-              selection={selection}
-              writing={writing}
-              resultFor={resultFor}
-            />
-          </fieldset>
-        </>
+          </div>
+        </fieldset>
       )}
 
       {confirming && (

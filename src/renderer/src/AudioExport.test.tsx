@@ -270,7 +270,7 @@ describe('AudioExport: tracks beside their files', () => {
     const headers = within(screen.getByRole('table', { name: 'Tracks' }))
       .getAllByRole('columnheader')
       .map((h) => h.textContent)
-    expect(headers.slice(0, 4)).toEqual(['Your file', 'Its current title', 'Reorder', '#'])
+    expect(headers.slice(0, 4)).toEqual(['Your file', 'Reorder', '#', 'Title'])
     const cells = within(trackRow(1)).getAllByRole('cell')
     expect(cells[0]).toHaveTextContent('01.flac')
     expect(
@@ -290,7 +290,7 @@ describe('AudioExport: tracks beside their files', () => {
     expect(within(trackRow(1)).getByText('t1 (tag)')).toBeInTheDocument()
     expect(within(trackRow(2)).getByText('d1 t2 (name)')).toBeInTheDocument()
     expect(within(trackRow(1)).getByText('Wrong title')).toBeInTheDocument()
-    expect(within(trackRow(2)).getAllByRole('cell')[1]).toHaveTextContent('—')
+    expect(within(trackRow(2)).getAllByRole('cell')[0]).toHaveTextContent('—')
   })
 
   it('lists extra files below the tracks, untagged', async () => {
@@ -672,6 +672,22 @@ describe('AudioExport: writing', () => {
     expect(mock.progressListeners()).toBe(1)
     unmount()
     expect(mock.progressListeners()).toBe(0)
+  })
+})
+
+describe('AudioExport: layout', () => {
+  it('folds the field-by-field grid away behind Review changes', async () => {
+    await openFolder()
+    const review = screen.getByText('Review changes').closest('details')!
+    expect(review).not.toHaveAttribute('open')
+    expect(review).toContainElement(grid())
+  })
+
+  it('keeps the write button outside the folded grid', async () => {
+    await openFolder()
+    expect(screen.getByText('Review changes').closest('details')).not.toContainElement(
+      writeButton()
+    )
   })
 })
 

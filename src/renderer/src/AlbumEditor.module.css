@@ -147,3 +147,9 @@ tr.playing td {
 tr.playing td:first-child {
   box-shadow: inset 3px 0 0 var(--hot);
 }
+
+/* The title takes the spare width, so long song names fit. */
+td.title-cell {
+  width: 100%;
+  min-width: 12rem;
+}
