@@ -16,6 +16,8 @@ import { ProblemsNote } from './ProblemsNote'
 import { FolderIcon, SearchIcon, TagIcon } from './icons'
 import { ShowFinder } from './ShowFinder'
 import { StepHeader } from './StepHeader'
+import { useTheme } from './theme'
+import { ThemeSwitch } from './ThemeSwitch'
 import { TextExport } from './TextExport'
 import { TitlePrompt } from './TitlePrompt'
 import styles from './App.module.css'
@@ -53,6 +55,7 @@ export default function App(): React.JSX.Element {
   /** Changes for each opened show so the audio panel starts fresh. */
   const [lookupId, setLookupId] = useState(0)
 
+  const [theme, setTheme] = useTheme()
   const folders = useAudioFolder()
   const files = folders.folder?.files ?? NO_FILES
   const player = useTrackPlayer((name) => nextPlayable(files, name))
@@ -155,7 +158,9 @@ export default function App(): React.JSX.Element {
               : 'Ready to write',
           done: Boolean(album) && problems.length === 0
         }}
-      />
+      >
+        <ThemeSwitch theme={theme} onChange={setTheme} />
+      </StepHeader>
 
       <section aria-label="Audio folder" className="panel">
         <h2 className="panel-title">

@@ -3,8 +3,8 @@
    each component's .module.css file.
 
    The theme is "dark stage": a dark venue with warm amber stage light, and
-   magenta for whatever is playing. It's dark whatever the system setting;
-   data-theme="light" on <html> switches to the light variant. */
+   magenta for whatever is playing. data-theme="light" on <html> switches to
+   the light variant; the header's theme switch sets it (see theme.ts). */
 
 @import '@fontsource-variable/inter/wght.css';
 @import '@fontsource-variable/space-grotesk/wght.css';
@@ -33,6 +33,9 @@
   --radius: 10px;
   --radius-sm: 6px;
   --shadow: 0 1px 0 rgb(255 255 255 / 4%) inset, 0 8px 24px rgb(0 0 0 / 35%);
+  --shadow-float: 0 18px 50px rgb(0 0 0 / 50%);
+  --zebra: rgb(255 255 255 / 1.5%);
+  --backdrop: rgb(5 5 10 / 65%);
   --glow:
     0 0 0 1px color-mix(in srgb, var(--accent) 50%, transparent),
     0 0 18px color-mix(in srgb, var(--accent) 35%, transparent);
@@ -63,6 +66,9 @@
   --error: #b3261e;
   --ok: #1e7d32;
   --shadow: 0 1px 2px rgb(0 0 0 / 6%), 0 8px 24px rgb(0 0 0 / 6%);
+  --shadow-float: 0 12px 36px rgb(40 30 10 / 18%);
+  --zebra: rgb(0 0 0 / 2%);
+  --backdrop: rgb(30 25 15 / 35%);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -317,7 +323,7 @@ tbody tr {
 
 /* Zero specificity, so row states (playing, changed…) always win. */
 :where(tbody tr:nth-child(even)) td {
-  background: rgb(255 255 255 / 1.5%);
+  background: var(--zebra);
 }
 
 :where(tbody tr:hover) td {
