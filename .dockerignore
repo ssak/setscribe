@@ -1,0 +1,13 @@
+# Keep the build context small, and keep secrets and host builds out of it.
+node_modules
+out
+dist
+coverage
+legacy
+*.tsbuildinfo
+*.log
+.git
+.vscode
+.DS_Store
+env.sh
+.env*

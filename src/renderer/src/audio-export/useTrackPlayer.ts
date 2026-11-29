@@ -18,6 +18,24 @@ export interface TrackPlayer {
   stop(): void
   /** Makes the next play fetch files afresh (call after tags are written). */
   refresh(): void
+  /** Whether the next file starts when one ends. */
+  autoNext: boolean
+  /**
+   * Turns playing the next file automatically on or off.
+   *
+   * @param on - True to play the next file when one ends.
+   */
+  setAutoNext(on: boolean): void
+  /** Plays the file after the loaded one, if there is one. */
+  playNext(): void
+  /**
+   * Jumps forward (or back) in the loaded file.
+   *
+   * @param seconds - How far to jump; negative jumps back.
+   */
+  skip(seconds: number): void
+  /** Whether there's a file after the loaded one. */
+  hasNext: boolean
   /** Event handlers to put on the <audio> element. */
   events: {
     onPlay(): void
@@ -51,16 +69,44 @@ function playQuietly(audio: HTMLAudioElement): void {
 }
 
 /**
- * Plays one file at a time from the picked folder through a single <audio> element.
+ * Moves the playback position, staying within the file.
  *
+ * @param audio - The audio element.
+ * @param seconds - How far to move; negative moves back.
+ */
+function seekBy(audio: HTMLAudioElement, seconds: number): void {
+  const end = Number.isFinite(audio.duration) ? audio.duration : Infinity
+  audio.currentTime = Math.min(end, Math.max(0, audio.currentTime + seconds))
+}
+
+/**
+ * Plays one file at a time from the picked folder through a single <audio>
+ * element, optionally going on to the next file when one ends.
+ *
+ * @param next - Finds the file to play after another (null at the end).
  * @returns The player's state and controls.
  */
-export function useTrackPlayer(): TrackPlayer {
+export function useTrackPlayer(next: (file: string) => string | null = () => null): TrackPlayer {
   const [audio, setAudio] = useState<HTMLAudioElement | null>(null)
   const [file, setFile] = useState<string | null>(null)
   const [playing, setPlaying] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [version, setVersion] = useState(0)
+  const [autoNext, setAutoNext] = useState(true)
+  const following = file ? next(file) : null
+
+  /**
+   * Loads a file and starts playing it.
+   *
+   * @param name - File name in the picked folder.
+   */
+  function load(name: string): void {
+    if (!audio) return
+    setError(null)
+    setFile(name)
+    audio.setAttribute('src', trackUrl(name, version))
+    playQuietly(audio)
+  }
 
   return {
     bindAudio: setAudio,
@@ -74,15 +120,30 @@ export function useTrackPlayer(): TrackPlayer {
      */
     toggle(name) {
       if (!audio) return
-      setError(null)
-      if (name === file) {
-        if (audio.paused) playQuietly(audio)
-        else audio.pause()
+      if (name !== file) {
+        load(name)
         return
       }
-      setFile(name)
-      audio.setAttribute('src', trackUrl(name, version))
-      playQuietly(audio)
+      setError(null)
+      if (audio.paused) playQuietly(audio)
+      else audio.pause()
+    },
+    autoNext,
+    setAutoNext,
+    hasNext: following !== null,
+    /**
+     * Plays the file after the loaded one, if there is one.
+     */
+    playNext() {
+      if (following) load(following)
+    },
+    /**
+     * Jumps forward or back in the loaded file.
+     *
+     * @param seconds - How far to jump; negative jumps back.
+     */
+    skip(seconds) {
+      if (audio && file) seekBy(audio, seconds)
     },
     /**
      * Stops and unloads the file, so it isn't held open (e.g. before tags are written).
@@ -116,10 +177,12 @@ export function useTrackPlayer(): TrackPlayer {
         setPlaying(false)
       },
       /**
-       * Notes that the file played to the end.
+       * Notes that the file played to the end, and starts the next one if
+       * that's turned on.
        */
       onEnded: () => {
         setPlaying(false)
+        if (autoNext && following) load(following)
       },
       /**
        * Shows why the file couldn't be played.

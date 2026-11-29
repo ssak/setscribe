@@ -41,11 +41,26 @@ export function buildRows(files: AudioFileInfo[], album: EditableAlbum): Row[] {
  *
  * @param file - The file.
  * @param track - The track in the same position.
- * @returns True if the file has a title and it doesn't resemble the track's.
+ * @returns True if the file has a title and it doesn't resemble the track's
+ * (never for a track marked as not a song).
  */
 export function titleMismatch(file: AudioFileInfo, track: EditableTrack | undefined): boolean {
-  if (!track || !file.title?.trim() || file.error) return false
+  if (!track || track.notSong || !file.title?.trim() || file.error) return false
   return titleSimilarity(file.title, track.title) < TITLE_MATCH_THRESHOLD
+}
+
+/**
+ * Finds the file to play after another: the next one in folder order that
+ * can be read.
+ *
+ * @param files - The folder's files, in folder order.
+ * @param after - The file that was playing.
+ * @returns The next playable file's name, or null at the end (or if `after` isn't listed).
+ */
+export function nextPlayable(files: AudioFileInfo[], after: string): string | null {
+  const i = files.findIndex((f) => f.name === after)
+  if (i < 0) return null
+  return files.slice(i + 1).find((f) => !f.error)?.name ?? null
 }
 
 /**

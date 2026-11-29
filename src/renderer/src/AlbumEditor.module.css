@@ -104,3 +104,27 @@ tr.extra-file td:first-child {
   text-align: right;
   font-style: italic;
 }
+
+/* Not a song; row actions; the row whose file is in the player. */
+table.tracks th.not-song-head {
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+
+td.not-song-cell {
+  text-align: center;
+  width: 1%;
+}
+
+tr.not-song input:not([type='checkbox']):not(.disc) {
+  font-style: italic;
+  color: var(--muted);
+}
+
+.row-actions button svg {
+  display: block;
+}
+
+tr.playing td {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}

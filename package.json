@@ -17,7 +17,11 @@
     "dist": "npm run build && electron-builder",
     "test": "vitest run",
     "test:watch": "vitest",
-    "coverage": "vitest run --coverage"
+    "coverage": "vitest run --coverage",
+    "docker:build": "sh scripts/docker-build.sh",
+    "docker:test": "sh scripts/docker-build.sh --test",
+    "docker:dist": "sh scripts/docker-build.sh --dist",
+    "docker:run": "sh scripts/docker-run.sh"
   },
   "dependencies": {
     "node-taglib-sharp": "^6.0.3",

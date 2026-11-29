@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -7,6 +7,7 @@ import type { AudioFileInfo } from '../../shared/types'
 import type { AudioFolder } from '../../shared/types'
 import type { EditableAlbum } from './album'
 import { AudioExport } from './AudioExport'
+import { FolderBar } from './audio-export/FolderBar'
 import { deferred, mockApi } from './test-utils/api-mock'
 
 const ALBUM = '1977-05-08 Barton Hall - Ithaca, NY'
@@ -173,6 +174,23 @@ describe('AudioExport: recent folders', () => {
     expect(writeButton()).toHaveTextContent('Write 18 fields to 2 files')
     // The open folder isn't offered again.
     expect(screen.queryByRole('combobox', { name: 'Recent folders' })).toBeNull()
+  })
+
+  it('does nothing when the menu’s placeholder is chosen', () => {
+    const onOpenRecent = vi.fn()
+    render(
+      <FolderBar
+        folder={null}
+        recent={['/music/a']}
+        disabled={false}
+        onChoose={vi.fn()}
+        onOpenRecent={onOpenRecent}
+      />
+    )
+    fireEvent.change(screen.getByRole('combobox', { name: 'Recent folders' }), {
+      target: { value: '' }
+    })
+    expect(onOpenRecent).not.toHaveBeenCalled()
   })
 
   it('refreshes the menu after a folder is chosen', async () => {
@@ -697,5 +715,92 @@ describe('AudioExport: writing', () => {
     expect(mock.progressListeners()).toBe(1)
     unmount()
     expect(mock.progressListeners()).toBe(0)
+  })
+})
+
+describe('AudioExport: lining up by titles', () => {
+  const titled: AudioFolder = {
+    folder: '/f',
+    files: [
+      { name: '01.flac', title: 'tuning', tags: { TITLE: ['tuning'] } },
+      { name: '02.flac', title: 'Minglewood Blues', tags: { TITLE: ['Minglewood Blues'] } },
+      { name: '03.flac', title: 'Loser', tags: { TITLE: ['Loser'] } },
+      { name: '04.flac', title: 'Scarlet Begonias', tags: { TITLE: ['Scarlet Begonias'] } }
+    ]
+  }
+
+  /**
+   * Opens a folder in the stateful harness.
+   *
+   * @param f - The folder to open.
+   * @returns The user-event instance.
+   */
+  async function openInHarness(f: AudioFolder): Promise<ReturnType<typeof userEvent.setup>> {
+    const user = userEvent.setup()
+    mock.api.audio.pickFolder.mockResolvedValueOnce(f)
+    render(<Harness />)
+    await user.click(screen.getByRole('button', { name: 'Choose folder…' }))
+    await screen.findByRole('table', { name: 'Compare tags' })
+    return user
+  }
+
+  it('lines the tracks up with the files and can undo it', async () => {
+    const user = await openInHarness(titled)
+    expect(screen.getByText(/The files’ titles match 3 songs on the setlist/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Line up by titles' }))
+    expect(screen.getByLabelText('Title of track 1')).toHaveValue('tuning')
+    expect(screen.getByRole('checkbox', { name: 'Track 1 is not a song' })).toBeChecked()
+    expect(screen.getByLabelText('Title of track 2')).toHaveValue('Minglewood')
+    expect(within(trackRow(2)).getByText('02.flac')).toBeInTheDocument()
+    expect(screen.queryByRole('status', { name: 'Title mismatches' })).toBeNull()
+
+    await user.click(screen.getByRole('button', { name: 'Undo line-up' }))
+    expect(screen.getByLabelText('Title of track 1')).toHaveValue('Minglewood')
+    expect(screen.getAllByLabelText(/^Title of track/)).toHaveLength(3)
+    expect(screen.getByRole('button', { name: 'Line up by titles' })).toBeInTheDocument()
+  })
+
+  it('stops offering undo once the tracks are edited again', async () => {
+    const user = await openInHarness(titled)
+    await user.click(screen.getByRole('button', { name: 'Line up by titles' }))
+    await user.type(screen.getByLabelText('Title of track 2'), '!')
+    expect(screen.queryByRole('button', { name: 'Undo line-up' })).toBeNull()
+  })
+
+  it('doesn’t offer it when the files have no useful titles', async () => {
+    await openFolder({
+      folder: '/f',
+      files: ['Track 01', 'Track 02', 'Track 03'].map((t, i) => ({
+        name: `${i}.flac`,
+        title: t,
+        tags: {}
+      }))
+    })
+    expect(screen.queryByRole('button', { name: 'Line up by titles' })).toBeNull()
+  })
+})
+
+describe('AudioExport: listening', () => {
+  it('goes on to the next readable file when one ends', async () => {
+    const user = await openFolder()
+    await user.click(screen.getByRole('button', { name: 'Play gd77d1t02.flac' }))
+    const audio = document.querySelector('audio')!
+    act(() => {
+      audio.dispatchEvent(new Event('ended'))
+    })
+    // bad.flac can't be read, so extra.flac is next.
+    expect(audio.getAttribute('src')).toBe('setlist-audio://folder/extra.flac?v=0')
+    expect(trackRow(3).nextElementSibling).toHaveClass('playing')
+  })
+
+  it('has player buttons to skip ahead and play the next file', async () => {
+    const user = await openFolder()
+    await user.click(screen.getByRole('button', { name: 'Play 01.flac' }))
+    expect(screen.getByRole('button', { name: 'Skip ahead 30 seconds' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Next file' }))
+    expect(document.querySelector('audio')!.getAttribute('src')).toBe(
+      'setlist-audio://folder/gd77d1t02.flac?v=0'
+    )
+    expect(trackRow(2)).toHaveClass('playing')
   })
 })

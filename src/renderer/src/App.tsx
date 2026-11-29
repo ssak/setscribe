@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { LookupResult } from '../../shared/types'
-import { albumFromLookup, albumProblems, type EditableAlbum } from './album'
+import { albumFromLookup, albumProblems, describeTrackCount, type EditableAlbum } from './album'
 import { AlbumEditor } from './AlbumEditor'
 import { AudioExport } from './AudioExport'
 import { ProblemsNote } from './ProblemsNote'
@@ -76,7 +76,7 @@ export default function App(): React.JSX.Element {
             )}
           </div>
           <p className="hint">
-            {album.artist} · {album.tracks.length} songs
+            {album.artist} · {describeTrackCount(album.tracks)}
           </p>
 
           <div className={styles.tabs} role="radiogroup" aria-label="Export as">

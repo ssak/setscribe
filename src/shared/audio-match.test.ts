@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
   TITLE_MATCH_THRESHOLD,
+  alignByTitles,
+  isMeaningfulTitle,
+  isNotASongTitle,
   titleSimilarity,
   titleWords,
   parseTrackTags,
@@ -133,5 +136,59 @@ describe('titleSimilarity', () => {
     expect(titleSimilarity('Jack Strewn', 'Jack Straw')).toBe(0.5) // two edits
     expect(titleSimilarity('Lazy Lightnung', 'Lazy Lightning')).toBe(1) // substitution
     expect(titleSimilarity('Lightning', 'Litening')).toBe(0) // two edits
+  })
+})
+
+describe('isNotASongTitle', () => {
+  it.each(['tuning', 'Tuning', ' crowd noise', 'Set Break', 'banter 2', 'Stage announcements'])(
+    'recognises %s',
+    (t) => {
+      expect(isNotASongTitle(t)).toBe(true)
+    }
+  )
+
+  it.each(['Truckin’', 'Uncle John’s Band', 'Space', undefined, ''])('rejects %s', (t) => {
+    expect(isNotASongTitle(t)).toBe(false)
+  })
+})
+
+describe('isMeaningfulTitle', () => {
+  it.each(['Track 01', 'track 3', '03', 'Untitled', '  ', '', undefined, '!!'])(
+    'treats %s as a placeholder',
+    (t) => {
+      expect(isMeaningfulTitle(t)).toBe(false)
+    }
+  )
+
+  it.each(['Cryptical Envelopment', 'Tuning', 'Space'])('treats %s as a real title', (t) => {
+    expect(isMeaningfulTitle(t)).toBe(true)
+  })
+})
+
+describe('alignByTitles', () => {
+  const songs = ['Feel Like a Stranger', 'Dire Wolf', 'That’s It for the Other One', 'Drums']
+
+  it('matches files to songs in order, skipping files that match nothing', () => {
+    expect(
+      alignByTitles(
+        ['tuning', 'Feel Like A Stranger', 'Dire wolf', 'Cryptical', 'The Other One', 'Drums'],
+        songs
+      )
+    ).toEqual([
+      [1, 0],
+      [2, 1],
+      [4, 2],
+      [5, 3]
+    ])
+  })
+
+  it('never pairs out of order', () => {
+    expect(alignByTitles(['Drums', 'Feel Like a Stranger'], songs)).toHaveLength(1)
+  })
+
+  it('ignores files without titles, and copes with empty lists', () => {
+    expect(alignByTitles([undefined, undefined], songs)).toEqual([])
+    expect(alignByTitles([], songs)).toEqual([])
+    expect(alignByTitles(['Drums'], [])).toEqual([])
   })
 })

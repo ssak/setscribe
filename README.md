@@ -17,6 +17,7 @@ Built with Electron 45, React 19, TypeScript 6 and electron-vite, with tag writi
 - [The setlist.fm API key](#the-setlistfm-api-key)
 - [Running for development](#running-for-development)
 - [Packaging a standalone app](#packaging-a-standalone-app)
+- [Docker](#docker)
 - [Server deployment](#server-deployment)
 - [How it works](#how-it-works)
 - [Project layout](#project-layout)
@@ -45,7 +46,7 @@ npm run dev
 2. Check the album title. If the show doesn't fit `yyyy-mm-dd Venue - City, State`, you're asked for one.
 3. Edit anything in the editor if needed: album title, artist, album artist, date, and the track list (titles, disc numbers, adding and deleting tracks, and dragging tracks into the right order by their handle; ↑/↓ on a focused handle also moves a track).
 4. Choose an export:
-   - **Write to audio files** (the default): pick the show's folder (the dialog starts beside the last folder you opened, and **Recent folders…** reopens one directly), and the folder's files appear beside the tracks, in folder order. Track N is written to file N, so drag tracks (or add ones such as "Tuning") until each sits beside its file; ⚠ marks files whose current title names a different song. Click a file's ▶ button to listen to it. Then check the comparison grid, tick the fields to write, and click **Write**.
+   - **Write to audio files** (the default): pick the show's folder (the dialog starts beside the last folder you opened, and **Recent folders…** reopens one directly), and the folder's files appear beside the tracks, in folder order. Track N is written to file N, so drag tracks, insert or duplicate rows, and tick **Not a song** for tuning or crowd files until each track sits beside its file; ⚠ marks files whose current title names a different song. When the files' titles match the setlist, **Line up by titles** does this in one click (and can be undone). Click a file's ▶ button to listen to it; the next file plays when one ends, and **+30 s** skips past crowd noise. Then check the comparison grid, tick the fields to write, and click **Write**.
    - **Text file for Mp3tag**: copy the rows or save them as a `.txt` file.
 
 ---
@@ -121,6 +122,32 @@ What ends up in the package: the built `out/` folder, `package.json`, and the ru
 - **Metadata:** set `author` (and ideally a real `description`) in `package.json`. electron-builder warns that `author` is missing, and Linux `.deb`/`.rpm` targets require it.
 
 Remember that the packaged app still needs `SETLISTFM_API_KEY` in its environment (see above).
+
+---
+
+## Docker
+
+A [`Dockerfile`](Dockerfile) builds and runs the app in containers, so nothing but Docker is needed on the machine. It's a desktop app, so the container shows its window on your display (WSLg on Windows 11, or X11 on Linux) and plays sound through PulseAudio.
+
+| Command                                                          | What it does                                                                                                               |
+| ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `npm run docker:build` (`scripts/docker-build.sh`)               | Typechecks, lints and tests, then builds the app image `setlistapp:latest` (set `SETLIST_IMAGE` to name it differently).   |
+| `npm run docker:test` (`… --test`)                               | Only the typecheck, lint and tests, as image `setlistapp:test`. Useful in CI.                                              |
+| `npm run docker:dist` (`… --dist`)                               | Builds the Linux AppImage and copies it to `dist/docker/`.                                                                 |
+| `npm run docker:run -- /path/to/music` (`scripts/docker-run.sh`) | Runs the app. The folder (default: the current one) is mounted at `/music`; choose show folders under `/music` in the app. |
+
+**Stages:** `test` (install, typecheck, lint, test) → `build` (`electron-vite build`, then `electron-builder --linux AppImage dir`) → `dist` (only the AppImage) or `runtime` (Debian slim with Electron's libraries and the unpacked app). The tests gate every build.
+
+**Running:**
+
+- **API key:** export `SETLISTFM_API_KEY` first. The run script passes it into the container by name, so the key isn't on the command line or in the image.
+- **Your files stay yours:** the container runs as your user and group id, so tagged files keep their owner.
+- **Settings and recent folders** persist in the `setlistapp-config` volume. Remove it with `docker volume rm setlistapp-config`.
+- **WSLg** is detected automatically: the script mounts `/mnt/wslg` and `/tmp/.X11-unix` for the display and sound.
+- **X11 on Linux:** allow the container to connect once per session with `xhost +SI:localuser:$(id -un)`. Sound works when PulseAudio (or PipeWire's Pulse server) is running for your user.
+- **Sandbox:** Chromium's own sandbox needs kernel privileges Docker doesn't grant, so the container runs Electron with `--no-sandbox`. The container is the isolation boundary instead. The page still runs with context isolation and a locked-down preload bridge.
+
+Files: [`Dockerfile`](Dockerfile), [`.dockerignore`](.dockerignore) (keeps `node_modules`, builds, `.git`, `legacy/` and any `env.sh`/`.env` files out of the build context), [`docker/entrypoint.sh`](docker/entrypoint.sh), [`scripts/docker-build.sh`](scripts/docker-build.sh), [`scripts/docker-run.sh`](scripts/docker-run.sh).
 
 ---
 
@@ -200,6 +227,8 @@ The downloaded show becomes an editable album, and both exports use the edited v
 
 - **Album fields:** album title, artist, album artist (which follows artist while they're equal) and date.
 - **Track list:** edit titles and disc numbers, add and delete tracks, and reorder them by dragging a row's handle (mouse, touch or pen) or with ↑/↓ on the focused handle. A line shows where the track will land; Escape cancels a drag.
+- **Row actions:** _Insert above_ adds an empty row at that point; _Duplicate_ copies a track just below itself (for a song split across two files). The new row's title box takes the cursor.
+- **Not a song:** tick it for tuning, crowd or banter files. The row is still numbered in file order and tagged with the album, so the show plays in order; its title comes from the file (or "Tuning"), and it never gets a ⚠ title warning. The heading counts songs and other tracks separately.
 - **Numbering:** track numbers always follow list order.
 - **Stable ids:** each track has an id that never changes, so React keeps rows (and focus) steady while you edit and reorder.
 - **Exports wait for a complete album:** they're disabled while there's no album title, no tracks, or an untitled track. They're disabled rather than hidden, so a chosen folder isn't lost.
@@ -215,7 +244,9 @@ The downloaded show becomes an editable album, and both exports use the edited v
 
 Pairing is by position: once a folder is chosen, its files are listed to the right of the track list in folder order (natural file-name order), and **track N is written to file N**. Nothing is guessed, so you always see exactly what goes where.
 
-- **Lining up:** drag a track (or press ↑/↓ on its handle) to move it beside the right file. Add tracks for files that aren't songs, such as tuning or crowd noise, or for a song split across two files.
+- **Lining up by hand:** drag a track (or press ↑/↓ on its handle) to move it beside the right file. Insert rows for files that aren't songs and mark them _Not a song_; duplicate a song that's split across two files.
+- **Listening:** ▶ on a file's row plays it, and that row is highlighted. The player has **+30 s** (to skip crowd noise), **Next file**, and _Play next file automatically_ (on by default; unreadable files are skipped).
+- **Line up by titles** ([`lineup.ts`](src/renderer/src/audio-export/lineup.ts)): offered only when the files' existing titles match at least half the songs (and at least two). The titles are aligned with the setlist like a diff, never out of order. Between matches, files titled tuning, crowd and the like get _Not a song_ rows; other files pair with the songs in between when the counts agree, and otherwise get rows titled from the file (e.g. both parts of a split song). Songs no file was found for move to the end. New rows take the disc of the song after them. **Undo line-up** puts the tracks back, until the tracks are edited again. Many tapes have no useful titles; then the button simply doesn't appear.
 - **Extra files** (more files than tracks) are listed below the tracks and aren't tagged. **Extra tracks** show "No file in this position".
 - **Unreadable files** keep their place in the order but aren't written.
 - **Title check** ([`src/shared/audio-match.ts`](src/shared/audio-match.ts)): each file's current title is compared with the track beside it, and ⚠ marks the files where they differ. A banner counts them.
@@ -317,10 +348,12 @@ src/
     AlbumEditor.tsx          editable album and track list
     useTrackDrag.ts          drag (and ↑/↓) to reorder the track list
     AudioExport.tsx          the audio export, built from audio-export/:
-    audio-export/            pairing.ts (pure pairing and write summary), useAudioFolder,
-                             useFieldSelection, useTrackPlayer, FileCells (files beside
-                             tracks), FileDetails, FolderBar, PairingNotes, SelectionBar,
-                             WriteBar, PlayerBar, CompareGrid, CompareCell
+    audio-export/            pairing.ts (pure pairing and write summary), lineup.ts (line up
+                             by titles), useAudioFolder, useFieldSelection, useTrackPlayer,
+                             FileCells (files beside tracks), FileDetails, FolderBar,
+                             PairingNotes, LineUpBar, SelectionBar, WriteBar, PlayerBar,
+                             CompareGrid, CompareCell
+    icons.tsx                SVG icons (grip, insert above, duplicate)
     ProblemsNote.tsx         what to fix before exporting
     TextExport.tsx           Mp3tag rows: preview, copy, save
     TitlePrompt.tsx          album-title dialog
@@ -332,11 +365,14 @@ src/
     dates.ts                 the date box, setlist.fm dates
     album-title.ts           "yyyy-mm-dd Venue - City, State" rules
     mp3tag.ts                Mp3tag rows
-    audio-match.ts           track numbers from tags and names; title similarity
+    audio-match.ts           track numbers from tags and names; title similarity and alignment
     tag-fields.ts            the fields written, comparison helpers
     text.ts                  plural helpers
     defaults.ts              the default band
 legacy/setlist.py            the original Python script this app grew from
+Dockerfile                   test → build → dist / runtime images (see Docker)
+docker/entrypoint.sh         starts the app inside the container
+scripts/                     docker-build.sh, docker-run.sh
 ```
 
 ---

@@ -6,8 +6,18 @@ import { PlayerBar } from './PlayerBar'
 import { playbackError, useTrackPlayer, type TrackPlayer } from './useTrackPlayer'
 
 /** Renders the player bar for a hook, the way AudioExport does. */
+const FILES = ['a.flac', 'b.flac', 'c.flac']
+
+/**
+ * Finds the file after another in {@link FILES}.
+ *
+ * @param name - A file name.
+ * @returns The next one, or null after the last.
+ */
+const nextOf = (name: string): string | null => FILES[FILES.indexOf(name) + 1] ?? null
+
 function Harness({ onPlayer }: { onPlayer: (p: TrackPlayer) => void }): React.JSX.Element {
-  const player = useTrackPlayer()
+  const player = useTrackPlayer(nextOf)
   onPlayer(player)
   return (
     <PlayerBar
@@ -16,6 +26,11 @@ function Harness({ onPlayer }: { onPlayer: (p: TrackPlayer) => void }): React.JS
       error={player.error}
       bindAudio={player.bindAudio}
       events={player.events}
+      autoNext={player.autoNext}
+      hasNext={player.hasNext}
+      onAutoNext={player.setAutoNext}
+      onSkip={player.skip}
+      onNext={player.playNext}
       onStop={player.stop}
     />
   )
@@ -61,9 +76,9 @@ describe('useTrackPlayer', () => {
     expect(audio().getAttribute('src')).toContain('/b.flac')
   })
 
-  it('notices when a file ends', () => {
+  it('notices when the last file ends', () => {
     const { player, audio } = setup()
-    act(() => player().toggle('a.flac'))
+    act(() => player().toggle('c.flac'))
     fireEvent(audio(), new Event('ended'))
     expect(player().playing).toBe(false)
   })
@@ -124,5 +139,112 @@ describe('playbackError', () => {
   it('has a general message for anything else', () => {
     expect(playbackError({ code: 2 } as MediaError)).toBe('Couldn’t play this file.')
     expect(playbackError(null)).toBe('Couldn’t play this file.')
+  })
+})
+
+describe('useTrackPlayer: moving through the folder', () => {
+  it('plays the next file when one ends, until the last', () => {
+    const { player, audio } = setup()
+    act(() => player().toggle('a.flac'))
+    fireEvent.ended(audio())
+    expect(player().file).toBe('b.flac')
+    expect(audio().getAttribute('src')).toBe('setlist-audio://folder/b.flac?v=0')
+    act(() => player().toggle('c.flac'))
+    expect(player().hasNext).toBe(false)
+    fireEvent.ended(audio())
+    expect(player().file).toBe('c.flac')
+    expect(player().playing).toBe(false)
+  })
+
+  it('stops at the end of a file when playing on is turned off', async () => {
+    const user = userEvent.setup()
+    const { player, audio } = setup()
+    act(() => player().toggle('a.flac'))
+    const box = screen.getByRole('checkbox', { name: 'Play next file automatically' })
+    expect(box).toBeChecked()
+    await user.click(box)
+    expect(player().autoNext).toBe(false)
+    fireEvent.ended(audio())
+    expect(player().file).toBe('a.flac')
+  })
+
+  it('plays the next file on request, and can’t after the last', async () => {
+    const user = userEvent.setup()
+    const { player } = setup()
+    act(() => player().toggle('b.flac'))
+    await user.click(screen.getByRole('button', { name: 'Next file' }))
+    expect(player().file).toBe('c.flac')
+    expect(screen.getByRole('button', { name: 'Next file' })).toBeDisabled()
+    act(() => player().playNext())
+    expect(player().file).toBe('c.flac')
+  })
+
+  it('skips ahead 30 seconds, staying within the file', async () => {
+    const user = userEvent.setup()
+    const { player, audio } = setup()
+    act(() => player().toggle('a.flac'))
+    Object.defineProperty(audio(), 'duration', { value: 50, configurable: true })
+    let time = 5
+    Object.defineProperty(audio(), 'currentTime', {
+      configurable: true,
+      get: () => time,
+      set: (t: number) => (time = t)
+    })
+    await user.click(screen.getByRole('button', { name: 'Skip ahead 30 seconds' }))
+    expect(time).toBe(35)
+    act(() => player().skip(30))
+    expect(time).toBe(50)
+    act(() => player().skip(-100))
+    expect(time).toBe(0)
+  })
+
+  it('skips without a known length, and does nothing with no file loaded', () => {
+    const { player, audio } = setup()
+    let time = 0
+    Object.defineProperty(audio(), 'currentTime', {
+      configurable: true,
+      get: () => time,
+      set: (t: number) => (time = t)
+    })
+    act(() => player().skip(30))
+    expect(time).toBe(0)
+    act(() => player().toggle('a.flac'))
+    Object.defineProperty(audio(), 'duration', { value: NaN, configurable: true })
+    act(() => player().skip(30))
+    expect(time).toBe(30)
+  })
+
+  it('has nothing next without a way to find one', () => {
+    /**
+     * Uses the player without a next-file finder.
+     *
+     * @param props - The component's props.
+     * @param props.onPlayer - Receives the player on each render.
+     * @returns The player bar.
+     */
+    function Plain({ onPlayer }: { onPlayer: (p: TrackPlayer) => void }): React.JSX.Element {
+      const player = useTrackPlayer()
+      onPlayer(player)
+      return (
+        <PlayerBar
+          file={player.file}
+          playing={player.playing}
+          error={player.error}
+          bindAudio={player.bindAudio}
+          events={player.events}
+          autoNext={player.autoNext}
+          hasNext={player.hasNext}
+          onAutoNext={player.setAutoNext}
+          onSkip={player.skip}
+          onNext={player.playNext}
+          onStop={player.stop}
+        />
+      )
+    }
+    let current!: TrackPlayer
+    render(<Plain onPlayer={(p) => (current = p)} />)
+    act(() => current.toggle('a.flac'))
+    expect(current.file).toBe('a.flac')
+    expect(current.hasNext).toBe(false)
   })
 })

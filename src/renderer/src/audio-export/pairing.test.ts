@@ -7,6 +7,7 @@ import {
   describeNumber,
   differs,
   filesToWrite,
+  nextPlayable,
   titleMismatch,
   writeSummary,
   type PairedRow
@@ -68,6 +69,10 @@ describe('titleMismatch', () => {
     expect(titleMismatch({ name: 'a', title: 'minglewood blues' }, track)).toBe(false)
   })
 
+  it('never flags a track marked as not a song', () => {
+    expect(titleMismatch({ name: 'a', title: 'tuning' }, { ...track, notSong: true })).toBe(false)
+  })
+
   it('doesn’t flag files with no title, unreadable files, or no track', () => {
     expect(titleMismatch({ name: 'a' }, track)).toBe(false)
     expect(titleMismatch({ name: 'a', title: '  ' }, track)).toBe(false)
@@ -123,5 +128,18 @@ describe('writeSummary', () => {
 
   it('is empty when nothing is selected', () => {
     expect(writeSummary(paired, () => false)).toEqual({ files: [], fieldCount: 0, changedCount: 0 })
+  })
+})
+
+describe('nextPlayable', () => {
+  const folder = [{ name: 'a.flac' }, { name: 'bad.flac', error: 'x' }, { name: 'c.flac' }]
+
+  it('finds the next file that can be read', () => {
+    expect(nextPlayable(folder, 'a.flac')).toBe('c.flac')
+  })
+
+  it('returns null after the last file, or for a file that isn’t listed', () => {
+    expect(nextPlayable(folder, 'c.flac')).toBeNull()
+    expect(nextPlayable(folder, 'gone.flac')).toBeNull()
   })
 })

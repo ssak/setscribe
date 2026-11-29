@@ -130,6 +130,12 @@ table.compare details dd {
   min-width: 0;
   height: 2rem;
 }
+.player-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.6rem;
+}
 .player p {
   flex-basis: 100%;
   margin: 0;

@@ -1,27 +1,18 @@
+import { useState } from 'react'
 import { renumber } from '../../shared/tag-fields'
 import type { AudioFileInfo } from '../../shared/types'
 import { FileCells, type FilePlayback } from './audio-export/FileCells'
-import { moveItem, nextTrackId, type EditableAlbum, type EditableTrack } from './album'
+import {
+  duplicateTrack,
+  insertTrack,
+  markNotSong,
+  moveItem,
+  type EditableAlbum,
+  type EditableTrack
+} from './album'
+import { DuplicateIcon, GripIcon, InsertAboveIcon } from './icons'
 import { dropMarks, useTrackDrag } from './useTrackDrag'
 import styles from './AlbumEditor.module.css'
-
-/**
- * Draws the six-dot drag handle (an SVG, since some systems lack a glyph for it).
- *
- * @returns The icon.
- */
-function GripIcon(): React.JSX.Element {
-  return (
-    <svg width="10" height="16" viewBox="0 0 10 16" aria-hidden="true" fill="currentColor">
-      {[3, 8, 13].map((y) => (
-        <g key={y}>
-          <circle cx="2.5" cy={y} r="1.5" />
-          <circle cx="7.5" cy={y} r="1.5" />
-        </g>
-      ))}
-    </svg>
-  )
-}
 
 interface Props {
   album: EditableAlbum
@@ -35,7 +26,8 @@ interface Props {
 
 /**
  * Edits the downloaded album before exporting: album title, artist, album
- * artist and date, and the track list (titles, discs, add, delete, reorder).
+ * artist and date, and the track list (titles, discs, add, insert, duplicate,
+ * delete, reorder, mark as not a song).
  * With a folder's files, each track is shown beside the file it will be
  * written to, and any extra files are listed below the tracks.
  *
@@ -69,6 +61,14 @@ export function AlbumEditor({ album, onChange, side }: Props): React.JSX.Element
   const { drag } = reorder
 
   /**
+   * Checks whether a file is the one loaded in the player.
+   *
+   * @param name - File name, if there's a file in that position.
+   * @returns True if it's playing (or paused) in the player.
+   */
+  const isPlaying = (name: string | undefined): boolean => !!name && side?.playback.file === name
+
+  /**
    * Picks the classes for a row while a track is being dragged: the dragged
    * row is dimmed and a line marks where it would land.
    *
@@ -86,15 +86,29 @@ export function AlbumEditor({ album, onChange, side }: Props): React.JSX.Element
       .join(' ')
   }
 
+  /** The track just added, whose title box takes focus when it appears. */
+  const [newId, setNewId] = useState<number | null>(null)
+
   /**
-   * Adds an empty track at the end, on the last track's disc (disc 1 if there are none).
+   * Adds an empty track at a position and focuses its title.
+   *
+   * @param index - Where to insert it (0…length; length adds it at the end).
    */
-  const addTrack = (): void => {
-    const last = album.tracks.at(-1)
-    setTracks([
-      ...album.tracks,
-      { id: nextTrackId(album.tracks), title: '', track: 0, disc: last?.disc ?? 1 }
-    ])
+  const addTrackAt = (index: number): void => {
+    const added = insertTrack(album.tracks, index)
+    setNewId(added.id)
+    setTracks(added.tracks)
+  }
+
+  /**
+   * Copies a track to just after itself and focuses the copy's title.
+   *
+   * @param index - The track to copy.
+   */
+  const duplicate = (index: number): void => {
+    const added = duplicateTrack(album.tracks, index)
+    setNewId(added.id)
+    setTracks(added.tracks)
   }
 
   /**
@@ -155,6 +169,12 @@ export function AlbumEditor({ album, onChange, side }: Props): React.JSX.Element
               <th className="num">#</th>
               <th>Title</th>
               <th className="num">Disc</th>
+              <th
+                className={styles.notSongHead}
+                title="Tuning, crowd, banter… still numbered and tagged, so it plays in order"
+              >
+                Not a song
+              </th>
               <th>
                 <span className="visually-hidden">Actions</span>
               </th>
@@ -168,7 +188,15 @@ export function AlbumEditor({ album, onChange, side }: Props): React.JSX.Element
           </thead>
           <tbody>
             {album.tracks.map((t, i) => (
-              <tr key={t.id} ref={reorder.rowRef(i)} className={rowClass(i)}>
+              <tr
+                key={t.id}
+                ref={reorder.rowRef(i)}
+                className={[
+                  rowClass(i),
+                  t.notSong ? styles.notSong : '',
+                  isPlaying(side?.files.at(i)?.name) ? styles.playing : ''
+                ].join(' ')}
+              >
                 <td className={styles.gripCell}>
                   <button
                     type="button"
@@ -187,6 +215,8 @@ export function AlbumEditor({ album, onChange, side }: Props): React.JSX.Element
                     value={t.title}
                     aria-label={`Title of track ${t.track}`}
                     className={t.title.trim() ? '' : 'invalid'}
+                    // Only a track the user just added takes focus.
+                    autoFocus={t.id === newId}
                     onChange={(e) => updateTrack(t.id, { title: e.target.value })}
                   />
                 </td>
@@ -204,9 +234,42 @@ export function AlbumEditor({ album, onChange, side }: Props): React.JSX.Element
                     }
                   />
                 </td>
+                <td className={styles.notSongCell}>
+                  <input
+                    type="checkbox"
+                    checked={!!t.notSong}
+                    aria-label={`Track ${t.track} is not a song`}
+                    onChange={(e) =>
+                      setTracks(
+                        album.tracks.map((x) =>
+                          x.id === t.id
+                            ? markNotSong(x, e.target.checked, side?.files.at(i)?.title)
+                            : x
+                        )
+                      )
+                    }
+                  />
+                </td>
                 <td className={styles.rowActions}>
                   <button
                     type="button"
+                    aria-label={`Insert a track above track ${t.track}`}
+                    title="Insert a track above"
+                    onClick={() => addTrackAt(i)}
+                  >
+                    <InsertAboveIcon />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={`Duplicate track ${t.track}`}
+                    title="Duplicate (for a song split across files)"
+                    onClick={() => duplicate(i)}
+                  >
+                    <DuplicateIcon />
+                  </button>
+                  <button
+                    type="button"
+                    title="Delete"
                     aria-label={`Delete track ${t.track}`}
                     onClick={() => setTracks(album.tracks.filter((x) => x.id !== t.id))}
                   >
@@ -217,8 +280,11 @@ export function AlbumEditor({ album, onChange, side }: Props): React.JSX.Element
               </tr>
             ))}
             {side?.files.slice(album.tracks.length).map((f) => (
-              <tr key={f.name} className={styles.extraFile}>
-                <td colSpan={5} className="muted small">
+              <tr
+                key={f.name}
+                className={`${styles.extraFile} ${isPlaying(f.name) ? styles.playing : ''}`}
+              >
+                <td colSpan={6} className="muted small">
                   No track for this file, so it won’t be tagged
                 </td>
                 <FileCells file={f} playback={side.playback} />
@@ -231,7 +297,7 @@ export function AlbumEditor({ album, onChange, side }: Props): React.JSX.Element
         {reorder.message}
       </p>
       <div className="actions">
-        <button type="button" onClick={addTrack}>
+        <button type="button" onClick={() => addTrackAt(album.tracks.length)}>
           Add track
         </button>
       </div>

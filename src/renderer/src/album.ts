@@ -2,11 +2,16 @@
 
 import type { Album, LookupResult, Track } from '../../shared/types'
 import { renumber } from '../../shared/tag-fields'
-import { noun } from '../../shared/text'
+import { noun, plural } from '../../shared/text'
 
-/** A track with a stable id, so file pairings survive reordering and deletes. */
+/** A track with a stable id, so rows stay steady while tracks are reordered and deleted. */
 export interface EditableTrack extends Track {
   id: number
+  /**
+   * Set for a file that isn't a song on the setlist (tuning, crowd, banter).
+   * It's still numbered and tagged like any track, so it plays in order.
+   */
+  notSong?: boolean
 }
 
 export interface EditableAlbum extends Album {
@@ -58,6 +63,76 @@ export function albumProblems(album: EditableAlbum): string[] {
  */
 export function nextTrackId(tracks: EditableTrack[]): number {
   return Math.max(0, ...tracks.map((t) => t.id)) + 1
+}
+
+/** Title given to a track marked as not a song when its file has no title. */
+export const NOT_A_SONG_TITLE = 'Tuning'
+
+/**
+ * Inserts an empty track at a position, on the same disc as the track it goes
+ * before (or the last track's disc when added at the end).
+ *
+ * @param tracks - The tracks.
+ * @param index - Where to insert it (0…length).
+ * @returns The tracks with the new one, and its id.
+ */
+export function insertTrack(
+  tracks: EditableTrack[],
+  index: number
+): { tracks: EditableTrack[]; id: number } {
+  const id = nextTrackId(tracks)
+  const disc = (tracks[index] ?? tracks.at(-1))?.disc ?? 1
+  const next = [...tracks]
+  next.splice(index, 0, { id, title: '', track: 0, disc })
+  return { tracks: next, id }
+}
+
+/**
+ * Copies a track to just after itself, e.g. for a song split across two files.
+ *
+ * @param tracks - The tracks.
+ * @param index - The track to copy.
+ * @returns The tracks with the copy, and its id.
+ */
+export function duplicateTrack(
+  tracks: EditableTrack[],
+  index: number
+): { tracks: EditableTrack[]; id: number } {
+  const id = nextTrackId(tracks)
+  const next = [...tracks]
+  next.splice(index + 1, 0, { ...tracks[index], id })
+  return { tracks: next, id }
+}
+
+/**
+ * Marks a track as not a song (or a song again). A track marked as not a
+ * song takes its file's title, or {@link NOT_A_SONG_TITLE} if the file has
+ * none; unmarking keeps whatever title it has.
+ *
+ * @param track - The track.
+ * @param notSong - True to mark it as not a song.
+ * @param fileTitle - The current title of the file beside it, if any.
+ * @returns The updated track.
+ */
+export function markNotSong(
+  track: EditableTrack,
+  notSong: boolean,
+  fileTitle?: string
+): EditableTrack {
+  if (!notSong) return { ...track, notSong: false }
+  return { ...track, notSong: true, title: fileTitle?.trim() || NOT_A_SONG_TITLE }
+}
+
+/**
+ * Describes how many songs (and other tracks) the album has.
+ *
+ * @param tracks - The tracks.
+ * @returns e.g. "19 songs" or "19 songs · 2 other tracks".
+ */
+export function describeTrackCount(tracks: EditableTrack[]): string {
+  const others = tracks.filter((t) => t.notSong).length
+  const songs = plural(tracks.length - others, 'song')
+  return others > 0 ? `${songs} · ${plural(others, 'other track')}` : songs
 }
 
 /**

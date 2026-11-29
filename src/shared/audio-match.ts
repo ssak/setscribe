@@ -130,3 +130,71 @@ export function titleSimilarity(a: string | undefined, b: string | undefined): n
 
 /** Titles less similar than this are treated as different songs. */
 export const TITLE_MATCH_THRESHOLD = 0.6
+
+/** Titles of files that are never songs (tuning, crowd noise, banter…). */
+const NOT_A_SONG =
+  /^\s*(tuning|crowd|crowd noise|intro|introduction|banter|applause|encore break|set ?break|stage announcements?|announcements?|dead air|filler|tape flip|noise)\b/i
+
+/**
+ * Checks whether a file's title says it isn't a song.
+ *
+ * @param title - The file's title.
+ * @returns True for titles such as "tuning", "Crowd" or "set break".
+ */
+export function isNotASongTitle(title: string | undefined): boolean {
+  return NOT_A_SONG.test(title ?? '')
+}
+
+/**
+ * Checks whether a title says anything about the song, as opposed to being
+ * empty or a placeholder such as "Track 01" or "03".
+ *
+ * @param title - A file's title.
+ * @returns True if it has words that could identify a song.
+ */
+export function isMeaningfulTitle(title: string | undefined): boolean {
+  if (!title || /^\s*(track|title|untitled)?\s*\d*\s*$/i.test(title)) return false
+  return titleWords(title).length > 0
+}
+
+/**
+ * Lines files up with songs by their titles, keeping both in order: an
+ * alignment, like a diff, that maximises total title similarity. Only pairs
+ * at least {@link TITLE_MATCH_THRESHOLD} similar count; files and songs
+ * between them are left out.
+ *
+ * @param fileTitles - Each file's title (undefined if it has none), in folder order.
+ * @param songTitles - Each song's title, in setlist order.
+ * @returns Matched [file index, song index] pairs, in order.
+ */
+export function alignByTitles(
+  fileTitles: (string | undefined)[],
+  songTitles: string[]
+): [number, number][] {
+  const F = fileTitles.length
+  const T = songTitles.length
+  const sim = fileTitles.map((f) =>
+    songTitles.map((t) => {
+      const s = titleSimilarity(f, t)
+      return s >= TITLE_MATCH_THRESHOLD ? s : 0
+    })
+  )
+  // best[i][j]: best total similarity using the first i files and j songs.
+  const best = Array.from({ length: F + 1 }, () => new Array<number>(T + 1).fill(0))
+  for (let i = 1; i <= F; i++) {
+    for (let j = 1; j <= T; j++) {
+      const pair = sim[i - 1][j - 1] > 0 ? best[i - 1][j - 1] + sim[i - 1][j - 1] : -Infinity
+      best[i][j] = Math.max(pair, best[i - 1][j], best[i][j - 1])
+    }
+  }
+  const pairs: [number, number][] = []
+  for (let i = F, j = T; i > 0 && j > 0;) {
+    if (sim[i - 1][j - 1] > 0 && best[i][j] === best[i - 1][j - 1] + sim[i - 1][j - 1]) {
+      pairs.unshift([i - 1, j - 1])
+      i--
+      j--
+    } else if (best[i][j] === best[i - 1][j]) i--
+    else j--
+  }
+  return pairs
+}

@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { EditableAlbum } from './album'
 import { AlbumEditor } from './AlbumEditor'
 
@@ -19,12 +19,15 @@ const start: EditableAlbum = {
 }
 
 /** Render the editor with real state and expose the latest album. */
-function setup(initial: EditableAlbum = start): { latest: () => EditableAlbum } {
+function setup(
+  initial: EditableAlbum = start,
+  side?: React.ComponentProps<typeof AlbumEditor>['side']
+): { latest: () => EditableAlbum } {
   let current = initial
   function Harness(): React.JSX.Element {
     const [album, setAlbum] = useState(initial)
     current = album
-    return <AlbumEditor album={album} onChange={setAlbum} />
+    return <AlbumEditor album={album} onChange={setAlbum} side={side} />
   }
   render(<Harness />)
   return { latest: () => current }
@@ -200,6 +203,40 @@ describe('AlbumEditor: tracks', () => {
     expect(latest()).toBe(start)
   })
 
+  it('scrolls the window while dragging near its top or bottom edge', () => {
+    setup()
+    const scrollBy = vi.spyOn(window, 'scrollBy').mockImplementation(() => {})
+    const handle = screen.getByRole('button', { name: 'Reorder track 2' })
+    fireEvent.pointerDown(handle, { button: 0, pointerId: 1, clientY: 60 })
+    layOutRows()
+    fireEvent.pointerMove(handle, { pointerId: 1, clientY: 10 })
+    expect(scrollBy).toHaveBeenLastCalledWith(0, -12)
+    fireEvent.pointerMove(handle, { pointerId: 1, clientY: window.innerHeight - 10 })
+    expect(scrollBy).toHaveBeenLastCalledWith(0, 12)
+    fireEvent.pointerMove(handle, { pointerId: 1, clientY: 100 })
+    expect(scrollBy).toHaveBeenCalledTimes(2)
+    fireEvent.pointerUp(handle, { pointerId: 1 })
+  })
+
+  it('keeps dragging through other keys, and ignores ↑/↓ mid-drag', () => {
+    const { latest } = setup()
+    const handle = screen.getByRole('button', { name: 'Reorder track 1' })
+    fireEvent.pointerDown(handle, { button: 0, pointerId: 1, clientY: 20 })
+    layOutRows()
+    fireEvent.pointerMove(handle, { pointerId: 1, clientY: 200 })
+    fireEvent.keyDown(handle, { key: 'Shift' })
+    fireEvent.keyDown(handle, { key: 'ArrowDown' })
+    expect(latest()).toBe(start)
+    fireEvent.pointerUp(handle, { pointerId: 1 })
+    expect(titles(latest())).toEqual(['Loser', 'Scarlet Begonias', 'Minglewood'])
+  })
+
+  it('ignores other keys on a handle', () => {
+    const { latest } = setup()
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Reorder track 2' }), { key: 'x' })
+    expect(latest()).toBe(start)
+  })
+
   it('moves a track with the arrow keys, keeping focus on it and announcing the move', async () => {
     const user = userEvent.setup()
     const { latest } = setup()
@@ -254,5 +291,90 @@ describe('AlbumEditor: tracks', () => {
     const { latest } = setup({ ...start, tracks: [] })
     await user.click(screen.getByRole('button', { name: 'Add track' }))
     expect(latest().tracks).toEqual([{ id: 1, title: '', track: 1, disc: 1 }])
+  })
+})
+
+describe('AlbumEditor: row actions', () => {
+  it('inserts an empty track above a row and puts the cursor in it', async () => {
+    const user = userEvent.setup()
+    const { latest } = setup()
+    await user.click(screen.getByRole('button', { name: 'Insert a track above track 2' }))
+    expect(latest().tracks.map((t) => [t.id, t.track, t.title, t.disc])).toEqual([
+      [1, 1, 'Minglewood', 1],
+      [4, 2, '', 1],
+      [2, 3, 'Loser', 1],
+      [3, 4, 'Scarlet Begonias', 2]
+    ])
+    expect(screen.getByLabelText('Title of track 2')).toHaveFocus()
+  })
+
+  it('duplicates a track just below it and puts the cursor in the copy', async () => {
+    const user = userEvent.setup()
+    const { latest } = setup()
+    await user.click(screen.getByRole('button', { name: 'Duplicate track 3' }))
+    expect(titles(latest())).toEqual([
+      'Minglewood',
+      'Loser',
+      'Scarlet Begonias',
+      'Scarlet Begonias'
+    ])
+    expect(latest().tracks[3]).toMatchObject({ id: 4, track: 4, disc: 2 })
+    expect(screen.getByLabelText('Title of track 4')).toHaveFocus()
+  })
+
+  it('puts the cursor in a track added at the end', async () => {
+    const user = userEvent.setup()
+    setup()
+    await user.click(screen.getByRole('button', { name: 'Add track' }))
+    expect(screen.getByLabelText('Title of track 4')).toHaveFocus()
+  })
+
+  it('marks a track as not a song, titled from its file, and back', async () => {
+    const user = userEvent.setup()
+    const { latest } = setup(start, {
+      files: [{ name: 'a.flac', title: 'tuning' }, { name: 'b.flac' }],
+      playback: { file: null, playing: false, onToggle: vi.fn() }
+    })
+    const box = screen.getByRole('checkbox', { name: 'Track 1 is not a song' })
+    await user.click(box)
+    expect(latest().tracks[0]).toMatchObject({ notSong: true, title: 'tuning' })
+    expect(screen.getByLabelText('Title of track 1').closest('tr')).toHaveClass('not-song')
+    await user.click(screen.getByRole('checkbox', { name: 'Track 2 is not a song' }))
+    expect(latest().tracks[1]).toMatchObject({ notSong: true, title: 'Tuning' })
+    await user.click(box)
+    expect(latest().tracks[0]).toMatchObject({ notSong: false, title: 'tuning' })
+  })
+
+  it('marks a track as not a song without a folder', async () => {
+    const user = userEvent.setup()
+    const { latest } = setup()
+    await user.click(screen.getByRole('checkbox', { name: 'Track 3 is not a song' }))
+    expect(latest().tracks[2]).toMatchObject({ notSong: true, title: 'Tuning' })
+  })
+})
+
+describe('AlbumEditor: files beside tracks', () => {
+  const files = [{ name: 'a.flac' }, { name: 'b.flac' }, { name: 'c.flac' }, { name: 'extra.flac' }]
+
+  it('highlights the row whose file is in the player', () => {
+    setup(start, { files, playback: { file: 'b.flac', playing: true, onToggle: vi.fn() } })
+    const rows = screen.getAllByRole('row').slice(1)
+    expect(rows[1]).toHaveClass('playing')
+    expect(rows.filter((r) => r.classList.contains('playing'))).toHaveLength(1)
+  })
+
+  it('highlights an extra file below the tracks while it plays', () => {
+    setup(start, { files, playback: { file: 'extra.flac', playing: false, onToggle: vi.fn() } })
+    const extra = screen.getByText('extra.flac').closest('tr')!
+    expect(extra).toHaveClass('playing')
+    expect(within(extra).getByRole('button', { name: 'Play extra.flac' })).toBeInTheDocument()
+  })
+
+  it('plays a file from its row', async () => {
+    const user = userEvent.setup()
+    const onToggle = vi.fn()
+    setup(start, { files, playback: { file: null, playing: false, onToggle } })
+    await user.click(screen.getByRole('button', { name: 'Play c.flac' }))
+    expect(onToggle).toHaveBeenCalledWith('c.flac')
   })
 })

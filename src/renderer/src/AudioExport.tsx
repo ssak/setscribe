@@ -1,11 +1,21 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { AudioFolder, AudioWriteResult } from '../../shared/types'
-import type { EditableAlbum } from './album'
+import { type EditableAlbum, type EditableTrack } from './album'
+import { renumber } from '../../shared/tag-fields'
 import { AlbumEditor } from './AlbumEditor'
 import { CompareGrid } from './audio-export/CompareGrid'
 import { FolderBar } from './audio-export/FolderBar'
+import { suggestLineUp } from './audio-export/lineup'
+import { LineUpBar } from './audio-export/LineUpBar'
 import { PairingNotes } from './audio-export/PairingNotes'
-import { buildRows, cellsFor, differs, writeSummary, type PairedRow } from './audio-export/pairing'
+import {
+  buildRows,
+  cellsFor,
+  differs,
+  nextPlayable,
+  writeSummary,
+  type PairedRow
+} from './audio-export/pairing'
 import { SelectionBar } from './audio-export/SelectionBar'
 import { useAudioFolder } from './audio-export/useAudioFolder'
 import { useFieldSelection } from './audio-export/useFieldSelection'
@@ -46,8 +56,35 @@ export function AudioExport({ album, onChange, problems }: Props): React.JSX.Ele
   const rows = useMemo(() => buildRows(files, album), [files, album])
   const paired = rows.filter((r): r is PairedRow => r.newTags !== undefined)
   const selection = useFieldSelection()
-  const player = useTrackPlayer()
+  const player = useTrackPlayer((name) => nextPlayable(files, name))
   const blocked = problems.length > 0
+  const suggestion = useMemo(() => suggestLineUp(files, album.tracks), [files, album.tracks])
+  /** The tracks before and after the last line-up, while it can be undone. */
+  const [lineUp, setLineUp] = useState<{
+    before: EditableTrack[]
+    after: EditableTrack[]
+  } | null>(null)
+  // Undo is offered only until the tracks change again.
+  const canUndo = lineUp !== null && lineUp.after === album.tracks
+
+  /**
+   * Applies the suggested line-up, remembering the tracks so it can be undone.
+   */
+  function applyLineUp(): void {
+    if (!suggestion) return
+    const after = renumber(suggestion.tracks)
+    setLineUp({ before: album.tracks, after })
+    onChange({ ...album, tracks: after })
+  }
+
+  /**
+   * Puts the tracks back as they were before the last line-up.
+   */
+  function undoLineUp(): void {
+    if (!canUndo) return
+    onChange({ ...album, tracks: lineUp.before })
+    setLineUp(null)
+  }
 
   useEffect(
     () =>
@@ -129,6 +166,15 @@ export function AudioExport({ album, onChange, problems }: Props): React.JSX.Ele
       )}
       {state.kind === 'error' && !hasFiles && <p className="error">{state.message}</p>}
       {hasFiles && <PairingNotes files={files} tracks={album.tracks} />}
+      {hasFiles && (
+        <LineUpBar
+          suggestion={suggestion}
+          canUndo={canUndo}
+          disabled={writing}
+          onLineUp={applyLineUp}
+          onUndo={undoLineUp}
+        />
+      )}
 
       <AlbumEditor
         album={album}
@@ -152,6 +198,11 @@ export function AudioExport({ album, onChange, problems }: Props): React.JSX.Ele
             error={player.error}
             bindAudio={player.bindAudio}
             events={player.events}
+            autoNext={player.autoNext}
+            hasNext={player.hasNext}
+            onAutoNext={player.setAutoNext}
+            onSkip={player.skip}
+            onNext={player.playNext}
             onStop={player.stop}
           />
           <p className="hint">
