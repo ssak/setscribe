@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -7,7 +7,9 @@ import type { AudioFileInfo } from '../../shared/types'
 import type { AudioFolder } from '../../shared/types'
 import type { EditableAlbum } from './album'
 import { AudioExport } from './AudioExport'
-import { FolderBar } from './audio-export/FolderBar'
+import { nextPlayable } from './audio-export/pairing'
+import { PlayerBar } from './audio-export/PlayerBar'
+import { useTrackPlayer } from './audio-export/useTrackPlayer'
 import { deferred, mockApi } from './test-utils/api-mock'
 
 const ALBUM = '1977-05-08 Barton Hall - Ithaca, NY'
@@ -49,39 +51,105 @@ beforeEach(() => {
   mock = mockApi()
 })
 
+interface PanelProps {
+  album?: EditableAlbum
+  folder?: AudioFolder | null
+  problems?: string[]
+  /** Keep the album in real state, so editor changes apply. */
+  stateful?: boolean
+}
+
 /**
- * Renders the panel with a fixed album (rerender to change it).
+ * Renders the panel the way App does: with a real player (and its bar) and
+ * the folder passed in.
+ *
+ * @param props - The component's props.
+ * @param props.album - The album (fixed unless `stateful`).
+ * @param props.folder - The chosen folder (none by default).
+ * @param props.problems - Problems blocking the export.
+ * @param props.stateful - Keep the album in state so edits apply.
+ * @returns The panel.
+ */
+function Panel({
+  album: initial = album,
+  folder: f = null,
+  problems = [],
+  stateful = false
+}: PanelProps): React.JSX.Element {
+  const [edited, setEdited] = useState(initial)
+  const shown = stateful ? edited : initial
+  // The folder as last read (writing reads it again).
+  const [current, setCurrent] = useState(f)
+  const files = current?.files ?? []
+  const player = useTrackPlayer((name) => nextPlayable(files, name))
+  return (
+    <>
+      <PlayerBar
+        file={player.file}
+        playing={player.playing}
+        error={player.error}
+        bindAudio={player.bindAudio}
+        events={player.events}
+        autoNext={player.autoNext}
+        hasNext={player.hasNext}
+        onAutoNext={player.setAutoNext}
+        onSkip={player.skip}
+        onNext={player.playNext}
+        onStop={player.stop}
+      />
+      <AudioExport
+        album={shown}
+        onChange={stateful ? setEdited : vi.fn()}
+        problems={problems}
+        folder={current}
+        playback={{ file: player.file, playing: player.playing, onToggle: player.toggle }}
+        onStopPlayback={player.stop}
+        onRefreshPlayback={player.refresh}
+        onRescan={async () => {
+          const updated = await window.api.audio.rescan()
+          if (updated) setCurrent(updated)
+        }}
+        onWritingChange={onWriting}
+      />
+    </>
+  )
+}
+
+/** Told when writing starts and ends (checked by the writing tests). */
+const onWriting = vi.fn()
+
+/**
+ * Renders the panel without a folder.
  *
  * @param a - The album.
  * @param problems - Problems blocking the export.
+ * @param f - The folder, if any.
  * @returns The render result.
  */
-function view(a: EditableAlbum = album, problems: string[] = []): ReturnType<typeof render> {
-  return render(<AudioExport album={a} onChange={vi.fn()} problems={problems} />)
+function view(
+  a: EditableAlbum = album,
+  problems: string[] = [],
+  f: AudioFolder | null = null
+): ReturnType<typeof render> {
+  return render(<Panel album={a} problems={problems} folder={f} />)
 }
 
 /**
- * Renders the panel with the album in real state, so editor changes apply.
+ * Renders the panel with a folder open.
  *
- * @returns Nothing.
+ * @param f - The folder.
+ * @param a - The album.
+ * @returns A user-event instance, and a way to re-render with another album.
  */
-function Harness(): React.JSX.Element {
-  const [a, setA] = useState(album)
-  return <AudioExport album={a} onChange={setA} problems={[]} />
-}
-
 async function openFolder(
   f: AudioFolder = folder,
   a: EditableAlbum = album
 ): Promise<ReturnType<typeof userEvent.setup> & { rerender: (a: EditableAlbum) => void }> {
   const user = userEvent.setup()
-  mock.api.audio.pickFolder.mockResolvedValueOnce(f)
-  const { rerender } = view(a)
-  await user.click(screen.getByRole('button', { name: 'Choose folder…' }))
+  const { rerender } = render(<Panel album={a} folder={f} />)
   await screen.findByRole('table', { name: 'Compare tags' })
   return Object.assign(user, {
-    rerender: (next: EditableAlbum) =>
-      rerender(<AudioExport album={next} onChange={vi.fn()} problems={[]} />)
+    rerender: (next: EditableAlbum) => rerender(<Panel album={next} folder={f} />)
   })
 }
 
@@ -101,129 +169,19 @@ const row = (file: string): HTMLElement => within(grid()).getByText(file).closes
 
 // ---------------------------------------------------------------------------
 
-describe('AudioExport: choosing a folder', () => {
-  it('starts with just the folder button', () => {
+describe('AudioExport: without a folder', () => {
+  it('asks for a folder, and shows the editor on its own', () => {
     view()
-    expect(screen.getByRole('button', { name: 'Choose folder…' })).toBeInTheDocument()
+    expect(screen.getByText(/^Choose the show’s folder at the top/)).toBeInTheDocument()
+    expect(screen.getByLabelText('Title of track 1')).toHaveValue('Minglewood')
     expect(screen.queryByRole('table', { name: 'Compare tags' })).not.toBeInTheDocument()
-    expect(screen.queryByText('File it’s written to')).not.toBeInTheDocument()
+    expect(screen.queryByText('Your file')).not.toBeInTheDocument()
   })
 
-  it('does nothing when the picker is cancelled', async () => {
-    const user = userEvent.setup()
-    mock.api.audio.pickFolder.mockResolvedValueOnce(null)
-    view()
-    await user.click(screen.getByRole('button', { name: 'Choose folder…' }))
-    expect(screen.queryByRole('table', { name: 'Compare tags' })).not.toBeInTheDocument()
-  })
-
-  it('shows an error from the picker', async () => {
-    const user = userEvent.setup()
-    mock.api.audio.pickFolder.mockRejectedValueOnce(new Error('EACCES'))
-    view()
-    await user.click(screen.getByRole('button', { name: 'Choose folder…' }))
-    expect(await screen.findByText('EACCES')).toBeInTheDocument()
-  })
-
-  it('says when the folder has no audio files', async () => {
-    const user = userEvent.setup()
-    mock.api.audio.pickFolder.mockResolvedValueOnce({ folder: '/empty', files: [] })
-    view()
-    await user.click(screen.getByRole('button', { name: 'Choose folder…' }))
-    expect(
-      await screen.findByText('There are no audio files (FLAC, MP3, AAC, M4A) in that folder.')
-    ).toBeInTheDocument()
-    expect(screen.getByText('/empty')).toBeInTheDocument()
-  })
-})
-
-describe('AudioExport: recent folders', () => {
-  const recentMenu = (): HTMLSelectElement =>
-    screen.getByRole('combobox', { name: 'Recent folders' })
-
-  it('offers no menu until a folder has been opened', async () => {
-    view()
-    await act(async () => {})
-    expect(mock.api.audio.recentFolders).toHaveBeenCalledOnce()
-    expect(screen.queryByRole('combobox', { name: 'Recent folders' })).toBeNull()
-  })
-
-  it('lists folders opened before, by name and location', async () => {
-    mock.api.audio.recentFolders.mockResolvedValue(['/music/gd77-05-08', '/music/gd85-09-03'])
-    view()
-    await screen.findByRole('combobox', { name: 'Recent folders' })
-    expect(
-      within(recentMenu())
-        .getAllByRole('option')
-        .map((o) => o.textContent)
-    ).toEqual(['Recent folders…', 'gd77-05-08  —  /music', 'gd85-09-03  —  /music'])
-  })
-
-  it('reopens a recent folder without the picker', async () => {
-    const user = userEvent.setup()
-    mock.api.audio.recentFolders.mockResolvedValue(['/music/gd77-05-08'])
-    mock.api.audio.openRecent.mockResolvedValueOnce(folder)
-    view()
-    await user.selectOptions(
-      await screen.findByRole('combobox', { name: 'Recent folders' }),
-      '/music/gd77-05-08'
-    )
-    await screen.findByRole('table', { name: 'Compare tags' })
-    expect(mock.api.audio.openRecent).toHaveBeenCalledWith('/music/gd77-05-08')
-    expect(mock.api.audio.pickFolder).not.toHaveBeenCalled()
-    expect(writeButton()).toHaveTextContent('Write 18 fields to 2 files')
-    // The open folder isn't offered again.
-    expect(screen.queryByRole('combobox', { name: 'Recent folders' })).toBeNull()
-  })
-
-  it('does nothing when the menu’s placeholder is chosen', () => {
-    const onOpenRecent = vi.fn()
-    render(
-      <FolderBar
-        folder={null}
-        recent={['/music/a']}
-        disabled={false}
-        onChoose={vi.fn()}
-        onOpenRecent={onOpenRecent}
-      />
-    )
-    fireEvent.change(screen.getByRole('combobox', { name: 'Recent folders' }), {
-      target: { value: '' }
-    })
-    expect(onOpenRecent).not.toHaveBeenCalled()
-  })
-
-  it('refreshes the menu after a folder is chosen', async () => {
-    mock.api.audio.recentFolders
-      .mockResolvedValueOnce([])
-      .mockResolvedValue(['/music/gd77-05-08', '/music/older'])
-    await openFolder()
-    await screen.findByRole('combobox', { name: 'Recent folders' })
-    expect(within(recentMenu()).getAllByRole('option')).toHaveLength(2)
-  })
-
-  it('shows why a recent folder couldn’t be opened', async () => {
-    const user = userEvent.setup()
-    mock.api.audio.recentFolders.mockResolvedValue(['/music/gone'])
-    mock.api.audio.openRecent.mockRejectedValueOnce(
-      new Error('The folder “/music/gone” can’t be found any more.')
-    )
-    view()
-    await user.selectOptions(
-      await screen.findByRole('combobox', { name: 'Recent folders' }),
-      '/music/gone'
-    )
-    expect(
-      await screen.findByText('The folder “/music/gone” can’t be found any more.')
-    ).toBeInTheDocument()
-  })
-
-  it('carries on without the menu if the list can’t be read', async () => {
-    mock.api.audio.recentFolders.mockRejectedValue(new Error('nope'))
-    view()
-    await act(async () => {})
-    expect(screen.getByRole('button', { name: 'Choose folder…' })).toBeEnabled()
-    expect(screen.queryByText('nope')).toBeNull()
+  it('shows the editor without file columns for a folder with no audio files', () => {
+    view(album, [], { folder: '/empty', files: [] })
+    expect(screen.queryByText('Choose the show’s folder at the top')).toBeNull()
+    expect(screen.queryByText('Your file')).toBeNull()
   })
 })
 
@@ -304,14 +262,24 @@ describe('AudioExport: file formats', () => {
 })
 
 describe('AudioExport: tracks beside their files', () => {
-  it('shows each track beside the file in the same position', async () => {
+  it('shows each file on the left of the track in the same position', async () => {
     await openFolder()
-    expect(screen.getByRole('columnheader', { name: 'File it’s written to' })).toBeInTheDocument()
+    const headers = within(screen.getByRole('table', { name: 'Tracks' }))
+      .getAllByRole('columnheader')
+      .map((h) => h.textContent)
+    expect(headers.slice(0, 4)).toEqual(['Your file', 'Its current title', 'Reorder', '#'])
+    const cells = within(trackRow(1)).getAllByRole('cell')
+    expect(cells[0]).toHaveTextContent('01.flac')
+    expect(
+      within(cells[cells.length - 1]).getByRole('button', { name: 'Delete track 1' })
+    ).toBeInTheDocument()
     expect(within(trackRow(1)).getByText('01.flac')).toBeInTheDocument()
     expect(within(trackRow(2)).getByText('gd77d1t02.flac')).toBeInTheDocument()
     expect(within(trackRow(3)).getByText('bad.flac')).toBeInTheDocument()
     expect(within(trackRow(3)).getByText('Can’t read: Not a FLAC file')).toBeInTheDocument()
-    expect(screen.getByText(/^Each track is written to the file beside it/)).toBeInTheDocument()
+    expect(
+      screen.getByText(/Each setlist track on the right is written to your file on its left/)
+    ).toBeInTheDocument()
   })
 
   it('shows each file’s number, codec and current title beside its track', async () => {
@@ -319,7 +287,7 @@ describe('AudioExport: tracks beside their files', () => {
     expect(within(trackRow(1)).getByText('t1 (tag)')).toBeInTheDocument()
     expect(within(trackRow(2)).getByText('d1 t2 (name)')).toBeInTheDocument()
     expect(within(trackRow(1)).getByText('Wrong title')).toBeInTheDocument()
-    expect(within(trackRow(2)).getAllByRole('cell').at(-1)).toHaveTextContent('—')
+    expect(within(trackRow(2)).getAllByRole('cell')[1]).toHaveTextContent('—')
   })
 
   it('lists extra files below the tracks, untagged', async () => {
@@ -375,10 +343,7 @@ describe('AudioExport: tracks beside their files', () => {
 
   it('pairs a file with the track dragged or moved beside it', async () => {
     const user = userEvent.setup()
-    mock.api.audio.pickFolder.mockResolvedValueOnce(folder)
-    render(<Harness />)
-    await user.click(screen.getByRole('button', { name: 'Choose folder…' }))
-    await screen.findByRole('table', { name: 'Compare tags' })
+    render(<Panel folder={folder} stateful />)
     screen.getByRole('button', { name: 'Reorder track 2' }).focus()
     await user.keyboard('{ArrowUp}')
     expect(screen.getByLabelText('Title of track 1')).toHaveValue('Loser')
@@ -406,7 +371,6 @@ describe('AudioExport: tracks beside their files', () => {
     expect(within(row('bad.flac')).getByText('(not written)')).toBeInTheDocument()
     expect(row('bad.flac')).toHaveClass('unpaired')
     expect(within(row('01.flac')).getByText('t1 (tag)')).toBeInTheDocument()
-    expect(screen.getByText('/music/gd77-05-08')).toBeInTheDocument()
   })
 
   it('no longer offers per-file song pickers or automatic matching', async () => {
@@ -418,9 +382,9 @@ describe('AudioExport: tracks beside their files', () => {
 
 describe('AudioExport: problems in the album', () => {
   it('lists them and disables writing, but keeps the editor usable', () => {
-    view(album, ['Track 2 has no title.'])
-    expect(screen.getByRole('status')).toHaveTextContent('Track 2 has no title.')
-    expect(screen.getByRole('button', { name: 'Choose folder…' })).toBeDisabled()
+    view(album, ['Track 2 has no title.'], folder)
+    expect(screen.getByText('Track 2 has no title.')).toBeInTheDocument()
+    expect(writeButton()).toBeDisabled()
     expect(screen.getByLabelText('Title of track 2')).toBeEnabled()
   })
 })
@@ -622,20 +586,6 @@ describe('AudioExport: playing a track', () => {
     await user.click(screen.getByRole('button', { name: 'Play 01.flac' }))
     expect(audio.getAttribute('src')).toBe('setlist-audio://folder/01.flac?v=1')
   })
-
-  it('stops playback when another folder is chosen', async () => {
-    const user = await openFolder()
-    await user.click(screen.getByRole('button', { name: 'Play 01.flac' }))
-    mock.api.audio.pickFolder.mockResolvedValueOnce({
-      folder: '/other',
-      files: [{ name: 'x.flac', trackNumber: 1, tags: {} }]
-    })
-    await user.click(screen.getByRole('button', { name: 'Choose a different folder…' }))
-    await screen.findByText('/other')
-    const audio = document.querySelector('audio')!
-    expect(audio.hasAttribute('src')).toBe(false)
-    expect(screen.getByLabelText('Player')).not.toBeVisible()
-  })
 })
 
 describe('AudioExport: writing', () => {
@@ -736,12 +686,9 @@ describe('AudioExport: lining up by titles', () => {
    * @returns The user-event instance.
    */
   async function openInHarness(f: AudioFolder): Promise<ReturnType<typeof userEvent.setup>> {
-    const user = userEvent.setup()
-    mock.api.audio.pickFolder.mockResolvedValueOnce(f)
-    render(<Harness />)
-    await user.click(screen.getByRole('button', { name: 'Choose folder…' }))
+    render(<Panel folder={f} stateful />)
     await screen.findByRole('table', { name: 'Compare tags' })
-    return user
+    return userEvent.setup()
   }
 
   it('lines the tracks up with the files and can undo it', async () => {

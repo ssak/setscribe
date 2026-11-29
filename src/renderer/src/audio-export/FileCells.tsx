@@ -34,7 +34,7 @@ interface Props {
 export function FileCells({ file, track, playback }: Props): React.JSX.Element {
   if (!file) {
     return (
-      <td colSpan={2} className={`${styles.file} muted small`}>
+      <td colSpan={2} className={`${styles.current} muted small`}>
         No file in this position
       </td>
     )

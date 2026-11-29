@@ -39,13 +39,26 @@ export interface FieldSelection {
 }
 
 /**
+ * Builds the selection map for a list of cells.
+ *
+ * @param cells - The cells to tick.
+ * @returns file name → ticked fields.
+ */
+function toMap(cells: Cell[]): Map<string, Set<TagKey>> {
+  const map = new Map<string, Set<TagKey>>()
+  for (const { file, key } of cells) map.set(file, new Set(map.get(file)).add(key))
+  return map
+}
+
+/**
  * Keeps track of which fields will be written to which files.
  *
+ * @param initial - Cells ticked to start with (e.g. every field of every file).
  * @returns The selection and ways to change it.
  */
-export function useFieldSelection(): FieldSelection {
+export function useFieldSelection(initial: Cell[] = []): FieldSelection {
   /** file name → ticked fields */
-  const [selected, setSelected] = useState<Map<string, Set<TagKey>>>(new Map())
+  const [selected, setSelected] = useState(() => toMap(initial))
   /**
    * Checks whether a cell is ticked.
    *
@@ -80,9 +93,7 @@ export function useFieldSelection(): FieldSelection {
      * @param cells - The cells to tick.
      */
     only(cells) {
-      const next = new Map<string, Set<TagKey>>()
-      for (const { file, key } of cells) next.set(file, new Set(next.get(file)).add(key))
-      setSelected(next)
+      setSelected(toMap(cells))
     },
     /**
      * Counts ticked cells.

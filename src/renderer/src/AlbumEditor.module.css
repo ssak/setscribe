@@ -92,16 +92,15 @@ tr.drop-after td {
 }
 
 table.tracks th.file-head {
-  border-left: 2px solid var(--border);
-  padding-left: 0.6rem;
+  border-right: 2px solid var(--border);
+  padding-right: 0.6rem;
 }
 
 tr.extra-file td {
   vertical-align: middle;
 }
 
-tr.extra-file td:first-child {
-  text-align: right;
+tr.extra-file td:last-child {
   font-style: italic;
 }
 

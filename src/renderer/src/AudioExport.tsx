@@ -1,26 +1,16 @@
 import { useEffect, useMemo, useState } from 'react'
+import { renumber } from '../../shared/tag-fields'
 import type { AudioFolder, AudioWriteResult } from '../../shared/types'
 import { type EditableAlbum, type EditableTrack } from './album'
-import { renumber } from '../../shared/tag-fields'
 import { AlbumEditor } from './AlbumEditor'
 import { CompareGrid } from './audio-export/CompareGrid'
-import { FolderBar } from './audio-export/FolderBar'
+import type { FilePlayback } from './audio-export/FileCells'
 import { suggestLineUp } from './audio-export/lineup'
 import { LineUpBar } from './audio-export/LineUpBar'
 import { PairingNotes } from './audio-export/PairingNotes'
-import {
-  buildRows,
-  cellsFor,
-  differs,
-  nextPlayable,
-  writeSummary,
-  type PairedRow
-} from './audio-export/pairing'
+import { buildRows, cellsFor, differs, writeSummary, type PairedRow } from './audio-export/pairing'
 import { SelectionBar } from './audio-export/SelectionBar'
-import { useAudioFolder } from './audio-export/useAudioFolder'
 import { useFieldSelection } from './audio-export/useFieldSelection'
-import { PlayerBar } from './audio-export/PlayerBar'
-import { useTrackPlayer } from './audio-export/useTrackPlayer'
 import { WriteBar, type WriteState } from './audio-export/WriteBar'
 import { cleanError } from './errors'
 import { ProblemsNote } from './ProblemsNote'
@@ -34,29 +24,58 @@ interface Props {
   onChange: (album: EditableAlbum) => void
   /** What must be fixed before writing; while there are any, writing is disabled. */
   problems: string[]
+  /**
+   * The chosen folder, or null before one is chosen. Give the panel a new
+   * `key` when another folder is opened, so it starts fresh (every field ticked).
+   */
+  folder: AudioFolder | null
+  /** What's playing, and how to play a file. */
+  playback: FilePlayback
+  /** Stops and unloads the player (a file can't be replaced while it's open). */
+  onStopPlayback: () => void
+  /** Makes the player fetch files afresh (after tags are written). */
+  onRefreshPlayback: () => void
+  /** Reads the folder again after writing. */
+  onRescan: () => Promise<void>
+  /** Told when writing starts and ends, so the folder can't be changed meanwhile. */
+  onWritingChange: (writing: boolean) => void
 }
 
 /**
- * Writes the album into audio files: pick a folder, line the tracks up beside
- * the files they'll be written to (track N goes into file N), compare each
- * file's existing tags with the new values field by field, tick the fields to
- * write, then write them.
+ * Writes the album into the chosen folder's audio files: the folder's files
+ * are shown on the left of the tracks that will be written to them (track N
+ * goes into file N), then each file's existing tags are compared with the new
+ * values field by field; tick the fields to write, then write them.
  *
  * @param props - The component's props.
  * @param props.album - The (edited) album to write.
  * @param props.onChange - Called with the album as it's edited.
  * @param props.problems - What must be fixed before writing.
+ * @param props.folder - The chosen folder, if any.
+ * @param props.playback - What's playing, and how to play a file.
+ * @param props.onStopPlayback - Stops the player.
+ * @param props.onRefreshPlayback - Makes the player fetch files afresh.
+ * @param props.onRescan - Reads the folder again.
+ * @param props.onWritingChange - Told when writing starts and ends.
  * @returns The audio export panel, including the album editor.
  */
-export function AudioExport({ album, onChange, problems }: Props): React.JSX.Element {
-  const folders = useAudioFolder()
-  const { folder } = folders
+export function AudioExport({
+  album,
+  onChange,
+  problems,
+  folder,
+  playback,
+  onStopPlayback,
+  onRefreshPlayback,
+  onRescan,
+  onWritingChange
+}: Props): React.JSX.Element {
   const [state, setState] = useState<WriteState>({ kind: 'idle' })
   const files = folder?.files ?? NO_FILES
   const rows = useMemo(() => buildRows(files, album), [files, album])
   const paired = rows.filter((r): r is PairedRow => r.newTags !== undefined)
-  const selection = useFieldSelection()
-  const player = useTrackPlayer((name) => nextPlayable(files, name))
+  // Every field of every file starts ticked.
+  const selection = useFieldSelection(cellsFor(files.map((f) => f.name)))
   const blocked = problems.length > 0
   const suggestion = useMemo(() => suggestLineUp(files, album.tracks), [files, album.tracks])
   /** The tracks before and after the last line-up, while it can be undone. */
@@ -94,26 +113,6 @@ export function AudioExport({ album, onChange, problems }: Props): React.JSX.Ele
     []
   )
 
-  /**
-   * Opens a folder (from the picker or the recent menu) and selects every
-   * field of its files. Nothing happens if the picker is cancelled; errors
-   * are shown.
-   *
-   * @param get - Fetches the folder, or null if the user cancelled.
-   * @returns Resolves when the folder is open (or the picker was cancelled).
-   */
-  async function load(get: () => Promise<AudioFolder | null>): Promise<void> {
-    try {
-      const opened = await folders.open(get)
-      if (!opened) return
-      player.stop()
-      selection.only(cellsFor(opened.files.map((f) => f.name)))
-      setState({ kind: 'idle' })
-    } catch (err) {
-      setState({ kind: 'error', message: cleanError(err) })
-    }
-  }
-
   const byFile = new Map(paired.map((r) => [r.file.name, r]))
   const allCells = cellsFor([...byFile.keys()])
   const summary = writeSummary(paired, selection.isSelected)
@@ -128,16 +127,19 @@ export function AudioExport({ album, onChange, problems }: Props): React.JSX.Ele
   async function write(): Promise<void> {
     if (!folder) return
     // Release the file being played: Windows can't replace a file that's open.
-    player.stop()
+    onStopPlayback()
+    onWritingChange(true)
     setState({ kind: 'writing', done: 0, total: summary.files.length })
     try {
       const results = await window.api.audio.write({ folder: folder.folder, files: summary.files })
       setState({ kind: 'done', results })
-      player.refresh()
+      onRefreshPlayback()
       // File names don't change, so the selection stays valid.
-      await folders.rescan()
+      await onRescan()
     } catch (err) {
       setState({ kind: 'error', message: cleanError(err) })
+    } finally {
+      onWritingChange(false)
     }
   }
 
@@ -150,21 +152,13 @@ export function AudioExport({ album, onChange, problems }: Props): React.JSX.Ele
   const resultFor = (file: string): AudioWriteResult | undefined =>
     state.kind === 'done' ? state.results.find((r) => r.file === file) : undefined
 
-  const hasFiles = folder !== null && files.length > 0
+  const hasFiles = files.length > 0
 
   return (
     <>
-      <FolderBar
-        folder={folder}
-        recent={folders.recent}
-        disabled={writing || blocked}
-        onChoose={() => void load(() => window.api.audio.pickFolder())}
-        onOpenRecent={(f) => void load(() => window.api.audio.openRecent(f))}
-      />
-      {folder && files.length === 0 && (
-        <p className="error">There are no audio files (FLAC, MP3, AAC, M4A) in that folder.</p>
+      {!folder && (
+        <p className="hint">Choose the show’s folder at the top to write tags into its files.</p>
       )}
-      {state.kind === 'error' && !hasFiles && <p className="error">{state.message}</p>}
       {hasFiles && <PairingNotes files={files} tracks={album.tracks} />}
       {hasFiles && (
         <LineUpBar
@@ -179,32 +173,12 @@ export function AudioExport({ album, onChange, problems }: Props): React.JSX.Ele
       <AlbumEditor
         album={album}
         onChange={onChange}
-        side={
-          hasFiles
-            ? {
-                files,
-                playback: { file: player.file, playing: player.playing, onToggle: player.toggle }
-              }
-            : undefined
-        }
+        side={hasFiles ? { files, playback } : undefined}
       />
       <ProblemsNote problems={problems} />
 
       {hasFiles && (
         <>
-          <PlayerBar
-            file={player.file}
-            playing={player.playing}
-            error={player.error}
-            bindAudio={player.bindAudio}
-            events={player.events}
-            autoNext={player.autoNext}
-            hasNext={player.hasNext}
-            onAutoNext={player.setAutoNext}
-            onSkip={player.skip}
-            onNext={player.playNext}
-            onStop={player.stop}
-          />
           <p className="hint">
             Each cell shows the new value with the file’s current value under it. Tick the fields to
             write; tags not listed here (and cover art) are kept. FLAC, MP3, AAC and M4A (AAC or

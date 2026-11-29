@@ -28,8 +28,8 @@ interface Props {
  * Edits the downloaded album before exporting: album title, artist, album
  * artist and date, and the track list (titles, discs, add, insert, duplicate,
  * delete, reorder, mark as not a song).
- * With a folder's files, each track is shown beside the file it will be
- * written to, and any extra files are listed below the tracks.
+ * With a folder's files, each file is shown on the left of the track that
+ * will be written to it, and any extra files are listed below the tracks.
  *
  * @param props - The component's props.
  * @param props.album - The album being edited.
@@ -157,12 +157,18 @@ export function AlbumEditor({ album, onChange, side }: Props): React.JSX.Element
 
       <p className="hint">
         Drag a track by its handle to move it, or focus the handle and press ↑ or ↓.
-        {side && ' Each track is written to the file beside it.'}
+        {side && ' Each setlist track on the right is written to your file on its left.'}
       </p>
       <div className={styles.scroll}>
         <table aria-label="Tracks" className={`${styles.tracks} ${drag ? styles.reordering : ''}`}>
           <thead>
             <tr>
+              {side && (
+                <>
+                  <th>Your file</th>
+                  <th className={styles.fileHead}>Its current title</th>
+                </>
+              )}
               <th>
                 <span className="visually-hidden">Reorder</span>
               </th>
@@ -178,12 +184,6 @@ export function AlbumEditor({ album, onChange, side }: Props): React.JSX.Element
               <th>
                 <span className="visually-hidden">Actions</span>
               </th>
-              {side && (
-                <>
-                  <th className={styles.fileHead}>File it’s written to</th>
-                  <th>File’s current title</th>
-                </>
-              )}
             </tr>
           </thead>
           <tbody>
@@ -197,6 +197,7 @@ export function AlbumEditor({ album, onChange, side }: Props): React.JSX.Element
                   isPlaying(side?.files.at(i)?.name) ? styles.playing : ''
                 ].join(' ')}
               >
+                {side && <FileCells file={side.files.at(i)} track={t} playback={side.playback} />}
                 <td className={styles.gripCell}>
                   <button
                     type="button"
@@ -276,7 +277,6 @@ export function AlbumEditor({ album, onChange, side }: Props): React.JSX.Element
                     ✕
                   </button>
                 </td>
-                {side && <FileCells file={side.files.at(i)} track={t} playback={side.playback} />}
               </tr>
             ))}
             {side?.files.slice(album.tracks.length).map((f) => (
@@ -284,10 +284,10 @@ export function AlbumEditor({ album, onChange, side }: Props): React.JSX.Element
                 key={f.name}
                 className={`${styles.extraFile} ${isPlaying(f.name) ? styles.playing : ''}`}
               >
+                <FileCells file={f} playback={side.playback} />
                 <td colSpan={6} className="muted small">
                   No track for this file, so it won’t be tagged
                 </td>
-                <FileCells file={f} playback={side.playback} />
               </tr>
             ))}
           </tbody>

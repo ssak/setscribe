@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
-import { render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { LookupResult } from '../../shared/types'
 import App from './App'
-import { mockApi } from './test-utils/api-mock'
+import { deferred, mockApi } from './test-utils/api-mock'
 
 const fits: LookupResult = {
   show: {
@@ -163,12 +163,12 @@ describe('App: album title', () => {
     await user.click(screen.getByRole('button', { name: 'Cancel' }))
     expect(screen.getByRole('heading', { name: 'No album title yet' })).toBeInTheDocument()
     expect(screen.getByRole('status')).toHaveTextContent('Set an album title to export this show.')
-    expect(screen.getByRole('button', { name: 'Choose folder…' })).toBeDisabled()
+    // The folder can still be chosen; only writing waits for a title.
+    expect(screen.getByRole('button', { name: 'Choose folder…' })).toBeEnabled()
 
     await user.type(screen.getByLabelText('Album title'), 'My title')
     expect(screen.getByRole('heading', { name: 'My title' })).toBeInTheDocument()
     expect(screen.queryByRole('status')).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Choose folder…' })).toBeEnabled()
   })
 
   it('lets the user edit a title that already fits, in the editor', async () => {
@@ -200,14 +200,16 @@ describe('App: export choice', () => {
   it('defaults to writing audio files and can switch to the text export', async () => {
     const user = await lookUp(fits)
     expect(screen.getByRole('radio', { name: 'Write to audio files' })).toBeChecked()
-    expect(screen.getByRole('button', { name: 'Choose folder…' })).toBeInTheDocument()
+    expect(screen.getByText(/^Choose the show’s folder at the top/)).toBeInTheDocument()
 
     await user.click(screen.getByText('Text file for Mp3tag'))
     expect(screen.getByRole('button', { name: 'Save as .txt…' })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Choose folder…' })).not.toBeInTheDocument()
+    expect(screen.queryByText(/^Choose the show’s folder at the top/)).not.toBeInTheDocument()
+    // The folder is chosen at the top either way.
+    expect(screen.getByRole('button', { name: 'Choose folder…' })).toBeInTheDocument()
 
     await user.click(screen.getByText('Write to audio files'))
-    expect(screen.getByRole('button', { name: 'Choose folder…' })).toBeInTheDocument()
+    expect(screen.getByText(/^Choose the show’s folder at the top/)).toBeInTheDocument()
   })
 
   it('passes the edited album to the export', async () => {
@@ -239,25 +241,30 @@ describe('App: export choice', () => {
 
     await user.clear(screen.getByLabelText('Title of track 1'))
     expect(screen.getByRole('status')).toHaveTextContent('Track 1 has no title.')
-    expect(screen.getByRole('button', { name: 'Choose a different folder…' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: /^Write \d+ fields to 1 file$/ })).toBeDisabled()
 
     await user.type(screen.getByLabelText('Title of track 1'), 'Minglewood')
     expect(screen.getByText('/music/show')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /^Write \d+ fields to 1 file$/ })).toBeEnabled()
   })
 
-  it('starts the audio panel fresh for each show opened', async () => {
+  it('keeps the chosen folder, with the panel started fresh, when another show is opened', async () => {
     const user = await lookUp(fits)
-    await user.click(screen.getByText('Write to audio files'))
-    mock.api.audio.pickFolder.mockResolvedValueOnce({ folder: '/music/show', files: [] })
+    mock.api.audio.pickFolder.mockResolvedValueOnce({
+      folder: '/music/show',
+      files: [{ name: '01.flac', trackNumber: 1, tags: {} }]
+    })
     await user.click(screen.getByRole('button', { name: 'Choose folder…' }))
     await screen.findByText('/music/show')
+    await user.click(screen.getByRole('checkbox', { name: 'Select all' }))
+    expect(screen.getByRole('button', { name: 'Write 0 fields to 0 files' })).toBeDisabled()
 
     nextShow(fits)
     await user.click(screen.getByRole('button', { name: 'Find shows' }))
     await user.click(await screen.findByRole('button', { name: /^Open / }))
-    await screen.findByRole('button', { name: 'Choose folder…' })
-    expect(screen.queryByText('/music/show')).not.toBeInTheDocument()
+    await screen.findByRole('table', { name: 'Compare tags' })
+    expect(screen.getByText('/music/show')).toBeInTheDocument()
+    expect(screen.getByRole('checkbox', { name: 'Select all' })).toBeChecked()
   })
 })
 
@@ -278,5 +285,271 @@ describe('App: editing the downloaded show', () => {
     await user.click(screen.getByRole('button', { name: 'Delete track 1' }))
     expect(screen.getByText('Grateful Dead · 0 songs')).toBeInTheDocument()
     expect(screen.getByRole('status')).toHaveTextContent('Add at least one track.')
+  })
+})
+
+describe('App: choosing the folder first', () => {
+  const gdFolder = {
+    folder: '/music/gd85-09-03.sbd.miller',
+    files: [
+      {
+        name: 'd1t01.flac',
+        title: 'tuning',
+        tags: { ARTIST: ['Grateful Dead'], TITLE: ['tuning'] }
+      },
+      { name: 'd1t02.flac', title: 'Minglewood', tags: { ARTIST: ['Grateful Dead'] } }
+    ]
+  }
+  const sept: LookupResult = {
+    ...fits,
+    show: {
+      ...fits.show,
+      date: '1985-09-03',
+      venue: 'Starlight Theatre',
+      city: 'Kansas City',
+      state: 'MO'
+    },
+    suggestedTitle: '1985-09-03 Starlight Theatre - Kansas City, MO'
+  }
+
+  /**
+   * Chooses a folder with the folder button.
+   *
+   * @param user - The user-event instance.
+   * @param folder - What the picker returns.
+   * @returns Resolves when the folder's path is shown.
+   */
+  async function choose(
+    user: ReturnType<typeof userEvent.setup>,
+    folder: { folder: string; files: unknown[] }
+  ): Promise<void> {
+    mock.api.audio.pickFolder.mockResolvedValueOnce(folder)
+    await user.click(screen.getByRole('button', { name: /^Choose (a different )?folder…$/ }))
+    await screen.findByText(folder.folder)
+  }
+
+  it('lists the folder’s files, playable, before a show is open', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    await choose(user, {
+      folder: '/music/untitled',
+      files: [{ name: 'a.flac' }, { name: 'b.flac' }]
+    })
+    const list = screen.getByRole('table', { name: 'Folder files' })
+    expect(within(list).getAllByRole('row')).toHaveLength(3)
+    await user.click(within(list).getByRole('button', { name: 'Play b.flac' }))
+    expect(document.querySelector('audio')!.getAttribute('src')).toBe(
+      'setlist-audio://folder/b.flac?v=0'
+    )
+    expect(within(list).getByText('b.flac').closest('tr')).toHaveClass('playing')
+    // Nothing in the folder says which show it is, so nothing is searched.
+    expect(mock.api.setlist.findArtists).not.toHaveBeenCalled()
+  })
+
+  it('fills in the search from the folder and runs it, but opens nothing', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    nextShow(sept)
+    await choose(user, gdFolder)
+    expect(await screen.findByRole('button', { name: /^Open / })).toBeInTheDocument()
+    expect(mock.api.setlist.findArtists).toHaveBeenCalledWith('Grateful Dead')
+    expect(mock.api.setlist.shows).toHaveBeenCalledWith(GD.mbid, { date: '1985-09-03' })
+    expect(mock.api.setlist.open).not.toHaveBeenCalled()
+    expect(screen.getByLabelText('Band')).toHaveValue('Grateful Dead')
+    expect(screen.getByLabelText('Date (optional)')).toHaveValue('1985-09-03')
+    expect(
+      screen.getByText(
+        'Filled in from your folder: the band from its files’ tags, the date from its name.'
+      )
+    ).toBeInTheDocument()
+  })
+
+  it('puts the folder’s files on the left of the setlist once the show is opened', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    nextShow(sept)
+    await choose(user, gdFolder)
+    await user.click(await screen.findByRole('button', { name: /^Open / }))
+    const tracks = await screen.findByRole('table', { name: 'Tracks' })
+    expect(within(tracks).getAllByRole('columnheader')[0]).toHaveTextContent('Your file')
+    expect(within(tracks).getAllByRole('row')[1]).toHaveTextContent(/^d1t01\.flac/)
+    expect(screen.queryByRole('table', { name: 'Folder files' })).toBeNull()
+  })
+
+  it('with a show already open, fills in the folder’s search without running it', async () => {
+    const user = await lookUp(fits)
+    await choose(user, gdFolder)
+    expect(mock.api.setlist.findArtists).toHaveBeenCalledTimes(1)
+    expect(screen.getByLabelText('Band')).toHaveValue('Grateful Dead')
+    expect(screen.getByLabelText('Date (optional)')).toHaveValue('1985-09-03')
+    expect(
+      screen.getByText(
+        'Filled in from your folder: the band from its files’ tags, the date from its name. Press Find shows to look it up.'
+      )
+    ).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: fits.suggestedTitle })).toBeInTheDocument()
+
+    nextShow(sept)
+    await user.click(screen.getByRole('button', { name: 'Find shows' }))
+    await screen.findByRole('button', { name: /^Open / })
+    expect(screen.queryByRole('heading', { name: fits.suggestedTitle })).toBeNull()
+  })
+
+  it('updates the search each time a different folder is chosen', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    nextShow(sept)
+    await choose(user, gdFolder)
+    await screen.findByRole('button', { name: /^Open / })
+    await choose(user, { folder: '/music/ph1997-12-31', files: [{ name: 'a.flac' }] })
+    expect(screen.getByLabelText('Band')).toHaveValue('Phish')
+    expect(screen.getByLabelText('Date (optional)')).toHaveValue('1997-12-31')
+  })
+
+  it('clears the previous folder’s search when the new folder says nothing about the show', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    nextShow(sept)
+    await choose(user, gdFolder)
+    await screen.findByRole('button', { name: /^Open / })
+    await choose(user, { folder: '/music/misc', files: [{ name: 'a.flac' }] })
+    expect(screen.getByLabelText('Date (optional)')).toHaveValue('')
+    expect(screen.queryByText(/^Filled in from your folder/)).toBeNull()
+  })
+
+  it('does nothing when the picker is cancelled', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    mock.api.audio.pickFolder.mockResolvedValueOnce(null)
+    await user.click(screen.getByRole('button', { name: 'Choose folder…' }))
+    expect(screen.queryByRole('table', { name: 'Folder files' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Choose folder…' })).toBeInTheDocument()
+  })
+
+  it('shows an error from the picker', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    mock.api.audio.pickFolder.mockRejectedValueOnce(new Error('EACCES'))
+    await user.click(screen.getByRole('button', { name: 'Choose folder…' }))
+    expect(await screen.findByText('EACCES')).toBeInTheDocument()
+  })
+
+  it('says when the folder has no audio files', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    await choose(user, { folder: '/empty', files: [] })
+    expect(
+      screen.getByText('There are no audio files (FLAC, MP3, AAC, M4A) in that folder.')
+    ).toBeInTheDocument()
+  })
+
+  it('stops playback when another folder is chosen', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    await choose(user, { folder: '/music/a', files: [{ name: 'a.flac' }] })
+    await user.click(screen.getByRole('button', { name: 'Play a.flac' }))
+    await choose(user, { folder: '/music/b', files: [{ name: 'b.flac' }] })
+    expect(document.querySelector('audio')!.hasAttribute('src')).toBe(false)
+    expect(screen.getByLabelText('Player')).not.toBeVisible()
+  })
+
+  it('locks the folder button while tags are being written', async () => {
+    const user = await lookUp(fits)
+    await choose(user, { folder: '/music/show', files: [{ name: '01.flac', tags: {} }] })
+    const pending = deferred<unknown>()
+    mock.api.audio.write.mockReturnValueOnce(pending.promise)
+    await user.click(screen.getByRole('button', { name: /^Write \d+ fields to 1 file$/ }))
+    expect(screen.getByRole('button', { name: 'Choose a different folder…' })).toBeDisabled()
+    await act(async () => pending.resolve([{ file: '01.flac', ok: true }]))
+    expect(screen.getByRole('button', { name: 'Choose a different folder…' })).toBeEnabled()
+  })
+})
+
+describe('App: recent folders', () => {
+  const recentMenu = (): HTMLSelectElement =>
+    screen.getByRole('combobox', { name: 'Recent folders' })
+
+  it('offers no menu until a folder has been opened', async () => {
+    render(<App />)
+    await act(async () => {})
+    expect(mock.api.audio.recentFolders).toHaveBeenCalledOnce()
+    expect(screen.queryByRole('combobox', { name: 'Recent folders' })).toBeNull()
+  })
+
+  it('lists folders opened before, by name and location', async () => {
+    mock.api.audio.recentFolders.mockResolvedValue(['/music/gd77-05-08', '/music/gd85-09-03'])
+    render(<App />)
+    await screen.findByRole('combobox', { name: 'Recent folders' })
+    expect(
+      within(recentMenu())
+        .getAllByRole('option')
+        .map((o) => o.textContent)
+    ).toEqual(['Recent folders…', 'gd77-05-08  —  /music', 'gd85-09-03  —  /music'])
+  })
+
+  it('reopens a recent folder without the picker, and searches for its show', async () => {
+    const user = userEvent.setup()
+    mock.api.audio.recentFolders.mockResolvedValue(['/music/gd77-05-08'])
+    mock.api.audio.openRecent.mockResolvedValueOnce({
+      folder: '/music/gd77-05-08',
+      files: [{ name: '01.flac' }]
+    })
+    nextShow(fits)
+    render(<App />)
+    await user.selectOptions(
+      await screen.findByRole('combobox', { name: 'Recent folders' }),
+      '/music/gd77-05-08'
+    )
+    await screen.findByRole('button', { name: /^Open / })
+    expect(mock.api.audio.openRecent).toHaveBeenCalledWith('/music/gd77-05-08')
+    expect(mock.api.audio.pickFolder).not.toHaveBeenCalled()
+    expect(mock.api.setlist.shows).toHaveBeenCalledWith(GD.mbid, { date: '1977-05-08' })
+    // The open folder isn't offered again.
+    expect(screen.queryByRole('combobox', { name: 'Recent folders' })).toBeNull()
+  })
+
+  it('does nothing when the menu’s placeholder is chosen', async () => {
+    mock.api.audio.recentFolders.mockResolvedValue(['/music/a'])
+    render(<App />)
+    fireEvent.change(await screen.findByRole('combobox', { name: 'Recent folders' }), {
+      target: { value: '' }
+    })
+    expect(mock.api.audio.openRecent).not.toHaveBeenCalled()
+  })
+
+  it('refreshes the menu after a folder is chosen', async () => {
+    const user = userEvent.setup()
+    mock.api.audio.recentFolders
+      .mockResolvedValueOnce([])
+      .mockResolvedValue(['/music/new', '/music/older'])
+    render(<App />)
+    mock.api.audio.pickFolder.mockResolvedValueOnce({ folder: '/music/new', files: [] })
+    await user.click(screen.getByRole('button', { name: 'Choose folder…' }))
+    await screen.findByRole('combobox', { name: 'Recent folders' })
+    expect(within(recentMenu()).getAllByRole('option')).toHaveLength(2)
+  })
+
+  it('shows why a recent folder couldn’t be opened', async () => {
+    const user = userEvent.setup()
+    mock.api.audio.recentFolders.mockResolvedValue(['/music/gone'])
+    mock.api.audio.openRecent.mockRejectedValueOnce(
+      new Error('The folder “/music/gone” can’t be found any more.')
+    )
+    render(<App />)
+    await user.selectOptions(
+      await screen.findByRole('combobox', { name: 'Recent folders' }),
+      '/music/gone'
+    )
+    expect(
+      await screen.findByText('The folder “/music/gone” can’t be found any more.')
+    ).toBeInTheDocument()
+  })
+
+  it('carries on without the menu if the list can’t be read', async () => {
+    mock.api.audio.recentFolders.mockRejectedValue(new Error('nope'))
+    render(<App />)
+    await act(async () => {})
+    expect(screen.getByRole('button', { name: 'Choose folder…' })).toBeEnabled()
+    expect(screen.queryByText('nope')).toBeNull()
   })
 })

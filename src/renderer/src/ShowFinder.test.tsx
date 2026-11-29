@@ -401,3 +401,56 @@ describe('ShowFinder: opening a show', () => {
     ).toBeNull()
   })
 })
+
+describe('ShowFinder: starting values', () => {
+  it('starts with the given band and date, and a note on where they came from', () => {
+    render(
+      <ShowFinder
+        onOpen={vi.fn()}
+        onSearch={vi.fn()}
+        initial={{ band: 'Phish', date: '1997-11' }}
+        note="Filled in from your folder: the date from its name."
+      />
+    )
+    expect(screen.getByLabelText('Band')).toHaveValue('Phish')
+    expect(screen.getByLabelText('Date (optional)')).toHaveValue('1997-11')
+    expect(
+      screen.getByText('Filled in from your folder: the date from its name.')
+    ).toBeInTheDocument()
+    expect(mock.api.setlist.findArtists).not.toHaveBeenCalled()
+  })
+
+  it('keeps the defaults for values that aren’t given', () => {
+    render(<ShowFinder onOpen={vi.fn()} onSearch={vi.fn()} initial={{ date: '1985' }} />)
+    expect(screen.getByLabelText('Band')).toHaveValue('Grateful Dead')
+  })
+
+  it('searches once straight away when asked, without opening anything', async () => {
+    mock.api.setlist.findArtists.mockResolvedValueOnce({ exact: GD, candidates: [] })
+    mock.api.setlist.shows.mockResolvedValueOnce([show('a', '1985-09-03')])
+    const onSearch = vi.fn()
+    const onOpen = vi.fn()
+    render(
+      <ShowFinder
+        onOpen={onOpen}
+        onSearch={onSearch}
+        initial={{ band: 'Grateful Dead', date: '1985-09-03' }}
+        autoSearch
+      />
+    )
+    expect(await screen.findByRole('button', { name: /^Open / })).toBeInTheDocument()
+    expect(mock.api.setlist.findArtists).toHaveBeenCalledOnce()
+    expect(mock.api.setlist.shows).toHaveBeenCalledWith(GD.mbid, { date: '1985-09-03' })
+    expect(onSearch).toHaveBeenCalledOnce()
+    expect(onOpen).not.toHaveBeenCalled()
+  })
+
+  it('doesn’t search straight away with a date the box rejects', async () => {
+    render(
+      <ShowFinder onOpen={vi.fn()} onSearch={vi.fn()} initial={{ date: '85-9-3' }} autoSearch />
+    )
+    await act(async () => {})
+    expect(mock.api.setlist.findArtists).not.toHaveBeenCalled()
+    expect(screen.getByRole('button', { name: 'Find shows' })).toBeDisabled()
+  })
+})

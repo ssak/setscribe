@@ -1,0 +1,14 @@
+/* The folder's files, listed before a show is open. */
+
+.scroll {
+  overflow-x: auto;
+  margin-bottom: 1rem;
+}
+
+table.files td {
+  padding: 0.2rem 0.4rem;
+}
+
+tr.playing td {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}

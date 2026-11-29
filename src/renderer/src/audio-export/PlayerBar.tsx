@@ -18,9 +18,9 @@ interface Props {
 /**
  * The shared player: what's loaded, the browser's own controls (play, seek,
  * volume, time), buttons to skip 30 seconds, play the next file and stop, and
- * whether to go on to the next file automatically. The <audio> element is always rendered so
- * the play buttons in the grid can use it; the bar is shown once a file is
- * loaded.
+ * whether to go on to the next file automatically. The <audio> element is
+ * always rendered so the play buttons beside each file can use it; the bar is
+ * shown once a file is loaded, and stays in view while scrolling.
  *
  * @param props - The component's props.
  * @param props.file - The file loaded, if any.

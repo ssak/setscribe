@@ -1,8 +1,6 @@
-/* The folder's files, shown to the right of the track list. */
+/* The folder's files, shown to the left of the track list. */
 
 td.file {
-  border-left: 2px solid var(--border);
-  padding-left: 0.6rem;
   max-width: clamp(10rem, 24vw, 20rem);
   overflow-wrap: anywhere;
   font-size: 0.9rem;
@@ -21,6 +19,8 @@ td.file {
 }
 
 td.current {
+  border-right: 2px solid var(--border);
+  padding-right: 0.6rem;
   max-width: clamp(8rem, 18vw, 16rem);
   overflow-wrap: anywhere;
   font-size: 0.9rem;

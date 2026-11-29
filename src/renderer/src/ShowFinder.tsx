@@ -1,4 +1,4 @@
-import { useReducer, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useReducer, useRef, useState, type FormEvent } from 'react'
 import { parseDateQuery } from '../../shared/dates'
 import type { ArtistMatch, DateQuery, LookupResult, ShowSummary } from '../../shared/types'
 import { finderReducer, initialFinderState } from './finder-state'
@@ -46,6 +46,12 @@ interface Props {
   onOpen: (result: LookupResult) => void
   /** Called when a new search starts, so whatever show was open is closed. */
   onSearch: () => void
+  /** Values to start with (e.g. suggested by the chosen folder) instead of the defaults. */
+  initial?: { band?: string; date?: string }
+  /** Search straight away with the starting values (the user still chooses which show to open). */
+  autoSearch?: boolean
+  /** Says where the starting values came from, e.g. "Filled in from the folder…". */
+  note?: string
 }
 
 /**
@@ -57,11 +63,20 @@ interface Props {
  * @param props - The component's props.
  * @param props.onOpen - Called with the show the user opened.
  * @param props.onSearch - Called when a new search starts.
+ * @param props.initial - Band and date to start with.
+ * @param props.autoSearch - Search as soon as the finder appears.
+ * @param props.note - Where the starting values came from.
  * @returns The finder.
  */
-export function ShowFinder({ onOpen, onSearch }: Props): React.JSX.Element {
-  const [band, setBand] = useState<string>(DEFAULT_BAND.name)
-  const [dateText, setDateText] = useState('')
+export function ShowFinder({
+  onOpen,
+  onSearch,
+  initial,
+  autoSearch = false,
+  note
+}: Props): React.JSX.Element {
+  const [band, setBand] = useState<string>(initial?.band ?? DEFAULT_BAND.name)
+  const [dateText, setDateText] = useState(initial?.date ?? '')
   const [state, dispatch] = useReducer(finderReducer, initialFinderState)
   const { stage, openedId, openingId, openError, collapsed } = state
   /** The latest search's id; async work for an older search is dropped. */
@@ -138,11 +153,9 @@ export function ShowFinder({ onOpen, onSearch }: Props): React.JSX.Element {
    * Starts a new search: closes the open show, finds the band, and either
    * browses its shows or asks which band was meant.
    *
-   * @param e - The form's submit event.
    * @returns Resolves when results (or an error) are shown.
    */
-  async function search(e: FormEvent): Promise<void> {
-    e.preventDefault()
+  async function search(): Promise<void> {
     if (!query) return
     const searchId = ++latestSearch.current
     // A new search never carries over or opens a show: the user picks one.
@@ -203,11 +216,28 @@ export function ShowFinder({ onOpen, onSearch }: Props): React.JSX.Element {
     }
   }
 
+  // Search once on appearing when asked to (e.g. with values from a folder).
+  const searchOnMount = useRef(autoSearch)
+  useEffect(() => {
+    if (!searchOnMount.current) return
+    searchOnMount.current = false
+    void Promise.resolve().then(search)
+    // Only on the first render: later searches are the user's.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
   const listProps = { openedId, openingId }
 
   return (
     <div className="show-finder">
-      <form onSubmit={search} className={styles.lookup}>
+      {note && <p className="notice">{note}</p>}
+      <form
+        onSubmit={(e: FormEvent) => {
+          e.preventDefault()
+          void search()
+        }}
+        className={styles.lookup}
+      >
         <label>
           Band
           <input

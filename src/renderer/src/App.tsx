@@ -1,8 +1,16 @@
 import { useState } from 'react'
-import type { LookupResult } from '../../shared/types'
+import { describeHints, showHints, type ShowHints } from '../../shared/folder-hints'
+import type { AudioFolder, LookupResult } from '../../shared/types'
 import { albumFromLookup, albumProblems, describeTrackCount, type EditableAlbum } from './album'
 import { AlbumEditor } from './AlbumEditor'
 import { AudioExport } from './AudioExport'
+import { FolderBar, splitPath } from './audio-export/FolderBar'
+import { FolderFiles } from './audio-export/FolderFiles'
+import { nextPlayable } from './audio-export/pairing'
+import { PlayerBar } from './audio-export/PlayerBar'
+import { useAudioFolder } from './audio-export/useAudioFolder'
+import { useTrackPlayer } from './audio-export/useTrackPlayer'
+import { cleanError } from './errors'
 import { ProblemsNote } from './ProblemsNote'
 import { ShowFinder } from './ShowFinder'
 import { TextExport } from './TextExport'
@@ -11,10 +19,23 @@ import styles from './App.module.css'
 
 type ExportMode = 'text' | 'audio'
 
+const NO_FILES: AudioFolder['files'] = []
+
+/** How the show finder starts: fresh, or filled in from a folder. */
+interface FinderSetup {
+  /** Changes to restart the finder with these values. */
+  key: number
+  initial?: { band?: string; date?: string }
+  autoSearch: boolean
+  note?: string
+}
+
 /**
- * The whole page: the show finder, then, once a show is open, its title, the
- * choice of export, and the album editor with the chosen export (the audio
- * export shows the editor beside the folder's files), plus any title prompt.
+ * The whole page, in the order the work is done: choose the show's folder
+ * (its files can be played straight away), find the show on setlist.fm (the
+ * search is filled in from the folder and run), then edit the album with the
+ * folder's files on the left of the setlist's tracks, and write the tags (or
+ * save an Mp3tag text file instead).
  *
  * @returns The page.
  */
@@ -28,6 +49,15 @@ export default function App(): React.JSX.Element {
   const [mode, setMode] = useState<ExportMode>('audio')
   /** Changes for each opened show so the audio panel starts fresh. */
   const [lookupId, setLookupId] = useState(0)
+
+  const folders = useAudioFolder()
+  const files = folders.folder?.files ?? NO_FILES
+  const player = useTrackPlayer((name) => nextPlayable(files, name))
+  /** Changes for each folder opened, so the audio panel starts fresh. */
+  const [folderId, setFolderId] = useState(0)
+  const [folderError, setFolderError] = useState<string | null>(null)
+  const [writing, setWriting] = useState(false)
+  const [finder, setFinder] = useState<FinderSetup>({ key: 0, autoSearch: false })
 
   /**
    * Closes the open show (and any title prompt) when a new search starts; the
@@ -54,17 +84,102 @@ export default function App(): React.JSX.Element {
     setLookupId((n) => n + 1)
   }
 
+  /**
+   * Restarts the show finder with a folder's suggestion, so the search always
+   * matches the chosen folder. A folder that suggests nothing clears an earlier
+   * folder's suggestion but leaves a search the user typed alone.
+   * The search runs straight away unless a show is open, which stays open
+   * until the user searches (nothing opens by itself).
+   *
+   * @param hints - What the folder suggests.
+   */
+  function fillFinder(hints: ShowHints): void {
+    const known = Boolean(hints.band || hints.date)
+    const run = known && !album
+    const note = describeHints(hints)
+    setFinder((f) => {
+      // A search the user typed is kept; only a folder's old suggestion is cleared.
+      if (!known && !f.initial) return f
+      return {
+        key: f.key + 1,
+        initial: known ? { band: hints.band?.value, date: hints.date?.value } : undefined,
+        autoSearch: run,
+        note: note && !run ? `${note} Press Find shows to look it up.` : (note ?? undefined)
+      }
+    })
+  }
+
+  /**
+   * Opens a folder (from the picker or the recent menu). Its files are shown
+   * and the search is filled in from it (and run, unless a show is open). Nothing happens if the picker is
+   * cancelled; errors are shown.
+   *
+   * @param get - Fetches the folder, or null if the user cancelled.
+   * @returns Resolves when the folder is open (or the picker was cancelled).
+   */
+  async function chooseFolder(get: () => Promise<AudioFolder | null>): Promise<void> {
+    try {
+      const opened = await folders.open(get)
+      if (!opened) return
+      player.stop()
+      setFolderError(null)
+      setFolderId((n) => n + 1)
+      fillFinder(showHints(splitPath(opened.folder).name, opened.files))
+    } catch (err) {
+      setFolderError(cleanError(err))
+    }
+  }
+
   const problems = album ? albumProblems(album) : []
+  const playback = { file: player.file, playing: player.playing, onToggle: player.toggle }
 
   return (
     <main>
       <h1>Setlist tagger</h1>
       <p className="hint">
-        Find a show on setlist.fm, check and edit the details, then save them as an Mp3tag import
-        file or write them straight into your audio files (FLAC, MP3, AAC or ALAC).
+        Choose the folder with a show’s audio files, find the show on setlist.fm (the search is
+        filled in from the folder where it can be), line the setlist up with your files, then write
+        the tags (FLAC, MP3, AAC or ALAC), or save an Mp3tag import file instead.
       </p>
 
-      <ShowFinder onOpen={openShow} onSearch={closeShow} />
+      <section aria-label="Audio folder">
+        <FolderBar
+          folder={folders.folder}
+          recent={folders.recent}
+          disabled={writing}
+          onChoose={() => void chooseFolder(() => window.api.audio.pickFolder())}
+          onOpenRecent={(f) => void chooseFolder(() => window.api.audio.openRecent(f))}
+        />
+        {folderError && <p className="error">{folderError}</p>}
+        {folders.folder && files.length === 0 && (
+          <p className="error">There are no audio files (FLAC, MP3, AAC, M4A) in that folder.</p>
+        )}
+        <PlayerBar
+          file={player.file}
+          playing={player.playing}
+          error={player.error}
+          bindAudio={player.bindAudio}
+          events={player.events}
+          autoNext={player.autoNext}
+          hasNext={player.hasNext}
+          onAutoNext={player.setAutoNext}
+          onSkip={player.skip}
+          onNext={player.playNext}
+          onStop={player.stop}
+        />
+      </section>
+
+      <ShowFinder
+        key={finder.key}
+        initial={finder.initial}
+        autoSearch={finder.autoSearch}
+        note={finder.note}
+        onOpen={openShow}
+        onSearch={closeShow}
+      />
+
+      {/* Before a show is open, the folder's files are listed below the search. */}
+      {!album && files.length > 0 && <FolderFiles files={files} playback={playback} />}
 
       {result && album && (
         <section>
@@ -108,9 +223,20 @@ export default function App(): React.JSX.Element {
               </fieldset>
             </>
           ) : (
-            // Writing stays disabled (not unmounted) while there are problems,
-            // so a chosen folder isn't lost.
-            <AudioExport key={lookupId} album={album} onChange={setAlbum} problems={problems} />
+            // A new show or folder starts the panel fresh; writing stays
+            // disabled (not unmounted) while there are problems.
+            <AudioExport
+              key={`${lookupId}:${folderId}`}
+              album={album}
+              onChange={setAlbum}
+              problems={problems}
+              folder={folders.folder}
+              playback={playback}
+              onStopPlayback={player.stop}
+              onRefreshPlayback={player.refresh}
+              onRescan={folders.rescan}
+              onWritingChange={setWriting}
+            />
           )}
         </section>
       )}

@@ -121,6 +121,12 @@ table.compare details dd {
   margin-bottom: 0.75rem;
   border: 1px solid var(--border);
   border-radius: 8px;
+  /* Stays in view while scrolling through the files and tracks below. */
+  position: sticky;
+  top: 0.25rem;
+  z-index: 5;
+  background: Canvas;
+  box-shadow: 0 2px 6px rgb(0 0 0 / 15%);
 }
 .player[hidden] {
   display: none;

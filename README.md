@@ -34,19 +34,20 @@ export SETLISTFM_API_KEY=your-key   # see below
 npm run dev
 ```
 
-1. Enter a band (default **Grateful Dead**) and, optionally, a date in `yyyy-mm-dd` form, then click **Find shows**:
+1. **Choose the show's folder** at the top (the dialog starts beside the last folder you opened, and **Recent folders…** reopens one directly). Its files are listed at once; click a file's ▶ to listen. The player stays at the top of the window, plays the next file when one ends, and **+30 s** skips past crowd noise.
+2. **Find the show.** The search is filled in from the folder and run for you: the band from the files' artist tags or the folder name (`gd85-09-03…` → Grateful Dead), the date from the files' date tags or the folder name. A note says where each came from. You can also search without a folder, or change the values and click **Find shows**:
    - **No date:** browse every year the band played, then expand a year to see its shows in date order.
    - **A year (`1977`) or year and month (`1977-05`):** all matching shows, in date order.
    - **A full date (`1977-05-08`):** that day's show (or early and late shows).
 
-   Nothing opens until you click **Open** on a show, and each new search closes the show that was open.
+   Nothing opens until you click **Open** on a show, and each new search closes the show that was open. Choosing another folder always fills the search in from that folder. If a show is open, the search isn't run, so the show stays open until you click **Find shows**.
 
    If the band name is ambiguous ("grateful", "genesis"), you choose from a list of bands with setlist.fm's description of each.
 
-2. Check the album title. If the show doesn't fit `yyyy-mm-dd Venue - City, State`, you're asked for one.
-3. Edit anything in the editor if needed: album title, artist, album artist, date, and the track list (titles, disc numbers, adding and deleting tracks, and dragging tracks into the right order by their handle; ↑/↓ on a focused handle also moves a track).
-4. Choose an export:
-   - **Write to audio files** (the default): pick the show's folder (the dialog starts beside the last folder you opened, and **Recent folders…** reopens one directly), and the folder's files appear beside the tracks, in folder order. Track N is written to file N, so drag tracks, insert or duplicate rows, and tick **Not a song** for tuning or crowd files until each track sits beside its file; ⚠ marks files whose current title names a different song. When the files' titles match the setlist, **Line up by titles** does this in one click (and can be undone). Click a file's ▶ button to listen to it; the next file plays when one ends, and **+30 s** skips past crowd noise. Then check the comparison grid, tick the fields to write, and click **Write**.
+3. Check the album title. If the show doesn't fit `yyyy-mm-dd Venue - City, State`, you're asked for one.
+4. **Line the setlist up with your files.** Your files are on the left, in folder order, and setlist.fm's tracks on the right; the track in each row is written to the file in that row. Drag tracks, insert or duplicate rows, and tick **Not a song** for tuning or crowd files until each track sits beside its file; ⚠ marks files whose current title names a different song. When the files' titles match the setlist, **Line up by titles** does this in one click (and can be undone). Edit the album title, artist, album artist, date and track titles as needed.
+5. Choose an export:
+   - **Write to audio files** (the default): check the comparison grid, tick the fields to write, and click **Write**.
    - **Text file for Mp3tag**: copy the rows or save them as a `.txt` file.
 
 ---
@@ -127,6 +128,8 @@ Remember that the packaged app still needs `SETLISTFM_API_KEY` in its environmen
 
 ## Docker
 
+**Installing Docker (WSL):** run [`scripts/install-docker-wsl.sh`](scripts/install-docker-wsl.sh) as your normal user (it asks for your sudo password). It installs Docker Engine inside WSL from Docker's repository (after checking the signing key's fingerprint), starts it with systemd, sets rotating logs, and adds you to the `docker` group; `--dry-run` shows what it would do. Docker Engine in WSL is preferred over Docker Desktop here: the run script passes WSLg's display and sound through from your distro. Don't use both at once. Note that `docker` group members can get root on that Linux.
+
 A [`Dockerfile`](Dockerfile) builds and runs the app in containers, so nothing but Docker is needed on the machine. It's a desktop app, so the container shows its window on your display (WSLg on Windows 11, or X11 on Linux) and plays sound through PulseAudio.
 
 | Command                                                          | What it does                                                                                                               |
@@ -205,6 +208,10 @@ Electron runs two kinds of process, and this app keeps privileged work in the ma
   - **Otherwise you choose** from a list, with exact name matches first and setlist.fm's description of each band ("English rock band", "Grateful Dead tribute band"). "grateful" matches a tribute band called _Grateful_, so you're asked.
   - **Page 2 is checked too** when page 1 has no exact name match ("the band" finds _The Band_ there). **More bands…** loads further pages.
 - **Date:** typed as `yyyy`, `yyyy-mm` or `yyyy-mm-dd` (single-digit months and days are accepted); anything else is refused before searching.
+- **Filled in from the folder** ([`src/shared/folder-hints.ts`](src/shared/folder-hints.ts)), when a folder is chosen with no show open; the search then runs, but nothing opens by itself.
+  - **Band:** the files' `ARTIST` (else `ALBUMARTIST`) tag that most files share; otherwise the folder name, either a written-out name before the date ("Grateful Dead - 1985-09-03") or a known taper abbreviation (`gd`, `jgb`, `jg`, `ph`, `abb`, `wsp`, `dmb`, `sci`, `lf`, `rd`, `phil`, `nrps`, `dso`).
+  - **Date:** the files' `DATE` tag (`1985-09-03`, `1985/09/03`, `1985-09` or `1985`) or a date in the folder name (`gd85-09-03`, `1985.09.03`, `ph1997_11_22`), whichever is more specific (tags on a tie). Two-digit years up to this year's are 20xx, the rest 19xx.
+  - A folder chosen while a show is open fills in the search without running it, so the open show stays until **Find shows** is clicked. A folder that suggests nothing clears an earlier folder's suggestion but keeps a search you typed.
   - **Full date:** `/search/setlists?artistMbid=…&date=dd-MM-yyyy`, listed like any other search.
   - **Year or year and month:** every page of `/search/setlists?artistMbid=…&year=yyyy`, filtered to the month, oldest first.
   - **No date:** the first and last years come from the newest and oldest pages of `/artist/{mbid}/setlists` (two requests). Each year is then counted in the background with one request, and years with no shows are hidden (for the Grateful Dead, 1996–2014). Expanding a year lists its shows, oldest first.
@@ -242,7 +249,7 @@ The downloaded show becomes an editable album, and both exports use the edited v
 
 ### 5. Pairing audio files with tracks ([`src/renderer/src/audio-export/pairing.ts`](src/renderer/src/audio-export/pairing.ts))
 
-Pairing is by position: once a folder is chosen, its files are listed to the right of the track list in folder order (natural file-name order), and **track N is written to file N**. Nothing is guessed, so you always see exactly what goes where.
+Pairing is by position: your files are listed on the left of the track list in folder order (natural file-name order), and **track N is written to file N**. Nothing is guessed, so you always see exactly what goes where.
 
 - **Lining up by hand:** drag a track (or press ↑/↓ on its handle) to move it beside the right file. Insert rows for files that aren't songs and mark them _Not a song_; duplicate a song that's split across two files.
 - **Listening:** ▶ on a file's row plays it, and that row is highlighted. The player has **+30 s** (to skip crowd noise), **Next file**, and _Play next file automatically_ (on by default; unreadable files are skipped).
@@ -351,7 +358,7 @@ src/
     audio-export/            pairing.ts (pure pairing and write summary), lineup.ts (line up
                              by titles), useAudioFolder, useFieldSelection, useTrackPlayer,
                              FileCells (files beside tracks), FileDetails, FolderBar,
-                             PairingNotes, LineUpBar, SelectionBar, WriteBar, PlayerBar,
+                             FolderFiles, PairingNotes, LineUpBar, SelectionBar, WriteBar, PlayerBar,
                              CompareGrid, CompareCell
     icons.tsx                SVG icons (grip, insert above, duplicate)
     ProblemsNote.tsx         what to fix before exporting
@@ -366,6 +373,7 @@ src/
     album-title.ts           "yyyy-mm-dd Venue - City, State" rules
     mp3tag.ts                Mp3tag rows
     audio-match.ts           track numbers from tags and names; title similarity and alignment
+    folder-hints.ts          band and date to search for, from a folder's name and tags
     tag-fields.ts            the fields written, comparison helpers
     text.ts                  plural helpers
     defaults.ts              the default band
