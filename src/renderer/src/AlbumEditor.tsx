@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { renumber } from '../../shared/tag-fields'
 import type { AudioFileInfo } from '../../shared/types'
-import { FileCells, type FilePlayback } from './audio-export/FileCells'
+import { FileCell } from './audio-export/FileCell'
+import type { FilePlayback } from './audio-export/FileSummary'
 import {
   duplicateTrack,
   insertTrack,
@@ -192,7 +193,7 @@ export function AlbumEditor({ album, onChange, side }: Props): React.JSX.Element
                   isPlaying(side?.files.at(i)?.name) ? styles.playing : ''
                 ].join(' ')}
               >
-                {side && <FileCells file={side.files.at(i)} track={t} playback={side.playback} />}
+                {side && <FileCell file={side.files.at(i)} track={t} playback={side.playback} />}
                 <td className={styles.gripCell}>
                   <button
                     type="button"
@@ -279,7 +280,7 @@ export function AlbumEditor({ album, onChange, side }: Props): React.JSX.Element
                 key={f.name}
                 className={`${styles.extraFile} ${isPlaying(f.name) ? styles.playing : ''}`}
               >
-                <FileCells file={f} playback={side.playback} />
+                <FileCell file={f} playback={side.playback} />
                 <td colSpan={6} className="muted small">
                   No track for this file, so it won’t be tagged
                 </td>

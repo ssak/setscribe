@@ -4,46 +4,7 @@ table.files td {
   padding: 0.45rem 0.25rem;
 }
 
-.row {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.6rem;
-}
-
-button.play {
-  flex: none;
-  width: 1.75rem;
-  height: 1.75rem;
-  padding: 0;
-  border-radius: 999px;
-  margin-top: 0.1rem;
-}
-
-.text {
-  display: flex;
-  flex-direction: column;
-  gap: 0.1rem;
-  min-width: 0;
-}
-
-.title {
-  font-weight: 500;
-  overflow-wrap: anywhere;
-}
-
-.name {
-  font-family: ui-monospace, 'JetBrains Mono', 'Cascadia Code', monospace;
-  font-size: 0.75rem;
-  color: var(--muted);
-}
-
 tr.playing td {
   background: color-mix(in srgb, var(--hot) 10%, transparent);
   box-shadow: inset 3px 0 0 var(--hot);
-}
-
-tr.playing button.play {
-  background: var(--hot);
-  border-color: var(--hot);
-  color: #fff;
 }

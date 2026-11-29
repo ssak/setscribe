@@ -1,13 +1,6 @@
-/* The folder's file in the same position as a track, on its left. */
+/* A folder file at a glance: play button, name, current title, details. */
 
-td.file {
-  min-width: 12rem;
-  max-width: clamp(12rem, 26vw, 20rem);
-  border-right: 2px solid var(--border);
-  padding-right: 0.75rem;
-}
-
-.row {
+.summary {
   display: flex;
   align-items: flex-start;
   gap: 0.55rem;
@@ -20,6 +13,13 @@ button.play {
   padding: 0;
   border-radius: 999px;
   margin-top: 0.1rem;
+}
+
+/* The file in the player. */
+.loaded button.play {
+  background: var(--hot);
+  border-color: var(--hot);
+  color: #fff;
 }
 
 .text {
@@ -40,7 +40,7 @@ button.play {
   overflow-wrap: anywhere;
 }
 
-td.mismatch .current {
+.current.mismatch {
   color: var(--accent-text);
 }
 
