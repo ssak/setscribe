@@ -15,7 +15,7 @@ import { useFieldSelection } from './audio-export/useFieldSelection'
 import { WriteBar, type WriteState } from './audio-export/WriteBar'
 import { cleanError } from './errors'
 import { ProblemsNote } from './ProblemsNote'
-import styles from './audio-export/AudioExport.module.css'
+import styles from './AudioExport.module.css'
 
 const NO_FILES: AudioFolder['files'] = []
 

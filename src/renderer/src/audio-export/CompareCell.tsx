@@ -1,5 +1,5 @@
 import { TriStateCheckbox } from './TriStateCheckbox'
-import styles from './AudioExport.module.css'
+import styles from './CompareGrid.module.css'
 
 interface Props {
   file: string

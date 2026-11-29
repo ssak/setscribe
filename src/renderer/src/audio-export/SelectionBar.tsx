@@ -1,5 +1,5 @@
 import { TriStateCheckbox } from './TriStateCheckbox'
-import styles from './AudioExport.module.css'
+import styles from './CompareGrid.module.css'
 
 interface Props {
   /** How many cells can be selected, and how many are. */

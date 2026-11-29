@@ -2,7 +2,7 @@ import { plural } from '../../../shared/text'
 import type { AudioFileInfo } from '../../../shared/types'
 import type { EditableTrack } from '../album'
 import { titleMismatch } from './pairing'
-import styles from './AudioExport.module.css'
+import styles from './PairingNotes.module.css'
 
 interface Props {
   files: AudioFileInfo[]

@@ -1,0 +1,115 @@
+/* The comparison grid, its selection toolbar and cells. */
+
+tr.unpaired td {
+  color: var(--muted);
+}
+
+.toolbar {
+  flex-wrap: wrap;
+}
+
+.grid-scroll {
+  overflow: auto;
+  max-height: max(16rem, calc(100vh - 8rem));
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+
+table.compare thead th {
+  position: sticky;
+  top: 0;
+  background: var(--surface);
+  z-index: 2;
+}
+
+table.compare thead th.file-col {
+  z-index: 3;
+}
+
+table.compare {
+  width: max-content;
+  min-width: 100%;
+}
+
+table.compare th,
+table.compare td {
+  vertical-align: top;
+  max-width: clamp(10rem, 22vw, 20rem);
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+
+table.compare th :global(.checkbox) {
+  gap: 0.35rem;
+  white-space: nowrap;
+}
+
+table.compare .file-col {
+  position: sticky;
+  left: 0;
+  background: var(--surface);
+  min-width: clamp(11rem, 22vw, 18rem);
+  border-right: 1px solid var(--border);
+  z-index: 1;
+}
+
+table.compare td.changed {
+  background: var(--warn-bg);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+table.compare td.same .new {
+  color: var(--muted);
+}
+
+table.compare .cell {
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 0.35rem;
+  font-size: inherit;
+}
+
+table.compare .cell input {
+  min-width: 0;
+  margin-top: 0.15rem;
+}
+
+table.compare .old {
+  color: var(--muted);
+  font-size: 0.8rem;
+  margin-left: 1.4rem;
+  text-decoration: line-through;
+  text-decoration-color: color-mix(in srgb, var(--muted) 60%, transparent);
+}
+
+table.compare .cell-existing {
+  color: var(--muted);
+}
+
+table.compare details dl {
+  margin: 0.25rem 0 0;
+}
+
+table.compare details dl div {
+  display: flex;
+  gap: 0.4rem;
+}
+
+table.compare details dt {
+  font-weight: 600;
+}
+
+table.compare details dd {
+  margin: 0;
+  word-break: break-word;
+}
+
+.warn-text {
+  color: var(--error);
+}
+
+.target {
+  margin-top: 0.3rem;
+  font-weight: 600;
+}

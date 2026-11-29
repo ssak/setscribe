@@ -1,0 +1,30 @@
+/* What to know about the pairing: count and title mismatches. */
+
+.count-mismatch {
+  border-width: 2px;
+  border-left-width: 6px;
+}
+
+/* The pairing notes above the line-up, with the line-up offer inside. */
+.notes {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  margin-bottom: 1rem;
+}
+.notes :global(.warning) {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.notes :global(.warning p) {
+  margin: 0;
+}
+.notes :global(.warning .actions) {
+  margin: 0.25rem 0 0;
+}
+.notes :global(.actions .hint) {
+  margin: 0;
+  flex: 1 1 18rem;
+}

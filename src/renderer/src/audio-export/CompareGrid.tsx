@@ -6,7 +6,7 @@ import { FileDetails } from './FileDetails'
 import type { PairedRow, Row } from './pairing'
 import { TriStateCheckbox } from './TriStateCheckbox'
 import type { Cell, FieldSelection } from './useFieldSelection'
-import styles from './AudioExport.module.css'
+import styles from './CompareGrid.module.css'
 
 interface Props {
   rows: Row[]
