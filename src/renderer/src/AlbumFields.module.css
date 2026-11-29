@@ -1,0 +1,21 @@
+/* The album details: title, artist, album artist, date. */
+
+.fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin: 1rem 0;
+}
+
+.fields label {
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+
+.fields .wide {
+  flex-basis: 100%;
+}
+
+.fields input {
+  min-width: 0;
+}
