@@ -3,14 +3,14 @@
 // read files itself.
 
 /** The private URL scheme for audio files in the picked folder. */
-export const TRACK_SCHEME = 'setsage-audio'
+export const TRACK_SCHEME = 'setscribe-audio'
 
 /**
  * Builds the URL that plays a file from the picked folder.
  *
  * @param fileName - The file's name in the folder (no path).
  * @param version - Bumped after tags are written, so the player fetches the file again.
- * @returns e.g. "setsage-audio://folder/01%20Loser.flac?v=0".
+ * @returns e.g. "setscribe-audio://folder/01%20Loser.flac?v=0".
  */
 export function trackUrl(fileName: string, version = 0): string {
   return `${TRACK_SCHEME}://folder/${encodeURIComponent(fileName)}?v=${version}`

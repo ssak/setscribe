@@ -6,6 +6,9 @@ import { registerIpcHandlers } from './ipc'
 import { SetlistService } from './setlistfm'
 import { registerTrackProtocol, TRACK_SCHEME_PRIVILEGES } from './track-protocol'
 
+/** The app's earlier names, newest first; each named its user-data folder. */
+const LEGACY_NAMES = ['setsage', 'setwise', 'setlistapp']
+
 /**
  * Decides whether a link may be handed to the system's browser.
  *
@@ -94,8 +97,11 @@ protocol.registerSchemesAsPrivileged([TRACK_SCHEME_PRIVILEGES])
 app.whenReady().then(async () => {
   const userData = app.getPath('userData')
   const recentFile = join(userData, 'recent-folders.json')
-  // Keep the recent-folder list from when the app was called "setlistapp".
-  await copyLegacyFile(recentFile, join(dirname(userData), 'setlistapp', 'recent-folders.json'))
+  // Keep the recent-folder list from the app's earlier names, newest first
+  // (only the first one found is copied).
+  for (const name of LEGACY_NAMES) {
+    await copyLegacyFile(recentFile, join(dirname(userData), name, 'recent-folders.json'))
+  }
   const folders = new AudioFolderSession(new RecentFolders(recentFile))
   registerIpcHandlers({ setlist: new SetlistService(), folders })
   registerTrackProtocol(folders)

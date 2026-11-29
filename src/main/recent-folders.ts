@@ -23,9 +23,9 @@ async function isFolder(path: string): Promise<boolean> {
 }
 
 /**
- * Copies a file kept by an earlier version of the app (the app was called
- * "setlistapp", so its user-data folder had that name) to where it's kept now.
- * Does nothing if the new file already exists or the old one doesn't.
+ * Copies a file kept by an earlier version of the app (under an earlier name,
+ * so in a user-data folder of that name) to where it's kept now. Does nothing
+ * if the new file already exists or the old one doesn't.
  *
  * @param file - Where the file is kept now.
  * @param legacyFile - Where the earlier version kept it.

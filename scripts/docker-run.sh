@@ -1,18 +1,18 @@
 #!/bin/sh
-# Runs Setsage from its Docker image, with its window on this
+# Runs SetScribe from its Docker image, with its window on this
 # machine's display and sound through PulseAudio.
 #
 #   scripts/docker-run.sh [music folder]
 #
 # The music folder (default: the current folder) is mounted at /music, where
 # the app's folder dialog finds it; tags are written there as your user.
-# Settings and the recent-folder list are kept in the "setsage-config"
+# Settings and the recent-folder list are kept in the "setscribe-config"
 # volume. SETLISTFM_API_KEY must be set in your environment; it's passed to
 # the container by name, so it never appears on the command line.
 # Works with WSLg (Windows 11) and with X11 on Linux.
 set -eu
 
-IMAGE=${SETSAGE_IMAGE:-setsage:latest}
+IMAGE=${SETSCRIBE_IMAGE:-setscribe:latest}
 MUSIC=${1:-$PWD}
 
 if [ -z "${SETLISTFM_API_KEY:-}" ]; then
@@ -25,11 +25,11 @@ if [ ! -d "$MUSIC" ]; then
 fi
 MUSIC=$(cd "$MUSIC" && pwd)
 
-set -- --rm --init --name setsage \
+set -- --rm --init --name setscribe \
   --user "$(id -u):$(id -g)" \
   --shm-size 512m \
   -e SETLISTFM_API_KEY \
-  -v setsage-config:/config \
+  -v setscribe-config:/config \
   -v "$MUSIC:/music"
 
 if [ -d /mnt/wslg ]; then

@@ -1,16 +1,16 @@
 #!/bin/sh
-# Builds Setsage's Docker images.
+# Builds SetScribe's Docker images.
 #
-#   scripts/docker-build.sh          build the app image (setsage:latest)
-#   scripts/docker-build.sh --test   only typecheck, lint and test (setsage:test)
+#   scripts/docker-build.sh          build the app image (setscribe:latest)
+#   scripts/docker-build.sh --test   only typecheck, lint and test (setscribe:test)
 #   scripts/docker-build.sh --dist   build the Linux AppImage into dist/docker/
 #
-# SETSAGE_IMAGE overrides the app image's name. Needs Docker with BuildKit
+# SETSCRIBE_IMAGE overrides the app image's name. Needs Docker with BuildKit
 # (the default since Docker 23).
 set -eu
 cd "$(dirname "$0")/.."
 
-IMAGE=${SETSAGE_IMAGE:-setsage:latest}
+IMAGE=${SETSCRIBE_IMAGE:-setscribe:latest}
 
 case "${1:-}" in
   "" | --app)
@@ -18,7 +18,7 @@ case "${1:-}" in
     echo "Built $IMAGE. Run it with: scripts/docker-run.sh /path/to/music"
     ;;
   --test)
-    docker build --target test -t setsage:test .
+    docker build --target test -t setscribe:test .
     ;;
   --dist)
     docker build --target dist --output type=local,dest=dist/docker .

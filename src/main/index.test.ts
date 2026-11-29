@@ -124,9 +124,11 @@ describe('app startup', () => {
     // Recent folders are remembered in the app's user-data folder.
     expect(services.folders.recent.file).toBe('/fake/userData/recent-folders.json')
     // …after copying over the list saved under the app's old name.
-    expect(m.copyLegacyFile).toHaveBeenCalledWith(
-      '/fake/userData/recent-folders.json',
-      '/fake/setlistapp/recent-folders.json'
+    expect(m.copyLegacyFile.mock.calls).toEqual(
+      ['setsage', 'setwise', 'setlistapp'].map((name) => [
+        '/fake/userData/recent-folders.json',
+        `/fake/${name}/recent-folders.json`
+      ])
     )
     expect(m.downloadExtension).toHaveBeenCalledWith('react-devtools')
     expect(m.loadExtension).toHaveBeenCalledWith('/fake/extensions/react-devtools', {
@@ -144,12 +146,12 @@ describe('app startup', () => {
     await import('./index')
     expect(m.registerSchemes).toHaveBeenCalledWith([
       expect.objectContaining({
-        scheme: 'setsage-audio',
+        scheme: 'setscribe-audio',
         privileges: expect.objectContaining({ stream: true, secure: true })
       })
     ])
     await vi.waitFor(() =>
-      expect(m.handleProtocol).toHaveBeenCalledWith('setsage-audio', expect.any(Function))
+      expect(m.handleProtocol).toHaveBeenCalledWith('setscribe-audio', expect.any(Function))
     )
   })
 

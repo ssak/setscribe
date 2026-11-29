@@ -94,7 +94,7 @@ describe('serveTrack', () => {
 
   it('answers 404 without asking the session for a URL that isn’t a plain file name', async () => {
     const trackPath = vi.fn()
-    const res = await serveTrack(new Request('setsage-audio://folder/..%2Fsecret.flac'), {
+    const res = await serveTrack(new Request('setscribe-audio://folder/..%2Fsecret.flac'), {
       trackPath
     } as unknown as AudioFolderSession)
     expect(res.status).toBe(404)
@@ -117,13 +117,13 @@ describe('registerTrackProtocol', () => {
     const path = await dir.put('a.flac', file)
     registerTrackProtocol(folders({ 'a.flac': path }))
     const [scheme, handler] = handle.mock.calls[0]
-    expect(scheme).toBe('setsage-audio')
+    expect(scheme).toBe('setscribe-audio')
     expect((await handler(request('a.flac'))).status).toBe(200)
   })
 
   it('registers the scheme as able to stream media', () => {
     expect(TRACK_SCHEME_PRIVILEGES).toEqual({
-      scheme: 'setsage-audio',
+      scheme: 'setscribe-audio',
       privileges: { standard: true, secure: true, stream: true, supportFetchAPI: true }
     })
   })

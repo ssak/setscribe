@@ -91,7 +91,7 @@ export function StepHeader({ folder, show, tag, children }: Props): React.JSX.El
           <span />
         </span>
         <div>
-          <h1>Setsage</h1>
+          <h1>SetScribe</h1>
           <p className={styles.tagline}>Tag live shows from setlist.fm</p>
         </div>
       </div>

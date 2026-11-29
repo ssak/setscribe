@@ -14,7 +14,7 @@ describe('StepHeader', () => {
         tag={step('Tags', false)}
       />
     )
-    expect(screen.getByRole('heading', { level: 1, name: 'Setsage' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'SetScribe' })).toBeInTheDocument()
     const steps = within(screen.getByRole('list', { name: 'Progress' })).getAllByRole('listitem')
     expect(steps.map((s) => s.textContent)).toEqual([
       'FolderFolder detail',

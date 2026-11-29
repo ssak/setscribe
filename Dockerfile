@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 #
-# Setsage in Docker. Stages:
+# SetScribe in Docker. Stages:
 #   test     - installs dependencies, then typechecks, lints and runs the tests
 #   build    - builds the app and packages it for Linux (unpacked folder + AppImage)
 #   dist     - just the AppImage, for exporting with `docker build --output`
@@ -41,17 +41,17 @@ RUN apt-get update \
       libxrandr2 libatk-bridge2.0-0 libcups2 libpango-1.0-0 libcairo2 \
  && rm -rf /var/lib/apt/lists/*
 
-COPY --from=build /app/dist/linux-unpacked /opt/setsage
-COPY docker/entrypoint.sh /usr/local/bin/setsage
+COPY --from=build /app/dist/linux-unpacked /opt/setscribe
+COPY docker/entrypoint.sh /usr/local/bin/setscribe
 
 # Settings, the recent-folder list and the setlist.fm cache live in /config
 # (mount a volume there to keep them). It's world-writable so the container
 # can run as the host user's uid, which keeps tagged files owned by that user.
 RUN mkdir -p /config /music && chmod 1777 /config \
- && chmod 755 /usr/local/bin/setsage
+ && chmod 755 /usr/local/bin/setscribe
 ENV HOME=/config \
     XDG_CONFIG_HOME=/config \
     ELECTRON_DISABLE_SECURITY_WARNINGS=1
 WORKDIR /music
 USER 1000:1000
-ENTRYPOINT ["/usr/local/bin/setsage"]
+ENTRYPOINT ["/usr/local/bin/setscribe"]

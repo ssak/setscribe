@@ -6,7 +6,7 @@ import { useState } from 'react'
 export type Theme = 'dark' | 'light'
 
 /** The local storage key that holds the chosen theme. */
-export const THEME_KEY = 'setsage.theme'
+export const THEME_KEY = 'setscribe.theme'
 
 /**
  * Reads the remembered theme.
