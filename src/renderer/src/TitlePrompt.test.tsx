@@ -36,7 +36,9 @@ describe('TitlePrompt', () => {
       'No state.',
       'Unknown venue.'
     ])
-    expect(screen.getByLabelText('Album title')).toHaveValue('1972-04-07 Wembley - London')
+    expect(screen.getByRole('textbox', { name: 'Album title' })).toHaveValue(
+      '1972-04-07 Wembley - London'
+    )
   })
 
   it('shows just the format when there are no issues (plain edit)', () => {
@@ -48,7 +50,7 @@ describe('TitlePrompt', () => {
   it('confirms the trimmed title', async () => {
     const user = userEvent.setup()
     const { onConfirm } = setup()
-    const input = screen.getByLabelText('Album title')
+    const input = screen.getByRole('textbox', { name: 'Album title' })
     await user.clear(input)
     await user.type(input, '  1972-04-07 Wembley Empire Pool - London, England  ')
     await user.click(screen.getByRole('button', { name: 'Use this title' }))
@@ -58,14 +60,14 @@ describe('TitlePrompt', () => {
   it('confirms with the Enter key', async () => {
     const user = userEvent.setup()
     const { onConfirm } = setup()
-    await user.type(screen.getByLabelText('Album title'), '{Enter}')
+    await user.type(screen.getByRole('textbox', { name: 'Album title' }), '{Enter}')
     expect(onConfirm).toHaveBeenCalledWith('1972-04-07 Wembley - London')
   })
 
   it('will not confirm a blank title', async () => {
     const user = userEvent.setup()
     const { onConfirm } = setup()
-    const input = screen.getByLabelText('Album title')
+    const input = screen.getByRole('textbox', { name: 'Album title' })
     await user.clear(input)
     await user.type(input, '   ')
     expect(screen.getByRole('button', { name: 'Use this title' })).toBeDisabled()

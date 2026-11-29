@@ -1,6 +1,5 @@
-import { useEffect, useRef } from 'react'
 import { plural } from '../../../shared/text'
-import styles from '../TitlePrompt.module.css'
+import { Modal } from '../Modal'
 
 interface Props {
   /** Tracks in the setlist. */
@@ -29,25 +28,9 @@ export function CountMismatchPrompt({
   onConfirm,
   onCancel
 }: Props): React.JSX.Element {
-  const ref = useRef<HTMLDialogElement>(null)
-
-  useEffect(() => {
-    const dialog = ref.current
-    if (dialog && !dialog.open) dialog.showModal()
-  }, [])
-
   const extraFiles = fileCount - trackCount
   return (
-    <dialog
-      ref={ref}
-      className={styles.titlePrompt}
-      aria-labelledby="count-mismatch-title"
-      onCancel={(e) => {
-        e.preventDefault()
-        onCancel()
-      }}
-    >
-      <h2 id="count-mismatch-title">Track count doesn’t match</h2>
+    <Modal title="Track count doesn’t match" onCancel={onCancel}>
       <p>
         The setlist has {plural(trackCount, 'track')} but the folder has{' '}
         {plural(fileCount, 'audio file')}.
@@ -68,6 +51,6 @@ export function CountMismatchPrompt({
           Write anyway
         </button>
       </div>
-    </dialog>
+    </Modal>
   )
 }

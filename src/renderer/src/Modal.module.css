@@ -1,6 +1,6 @@
-/* The album-title dialog. */
+/* A modal dialog: the album-title prompt, the track-count warning. */
 
-dialog.title-prompt {
+dialog.modal {
   color: var(--text);
   background: var(--surface);
   border: 1px solid var(--border-strong);
@@ -10,16 +10,16 @@ dialog.title-prompt {
   width: min(560px, calc(100vw - 2rem));
 }
 
-dialog.title-prompt::backdrop {
+dialog.modal::backdrop {
   background: var(--backdrop);
   backdrop-filter: blur(3px);
 }
 
-dialog.title-prompt h2 {
+dialog.modal h2 {
   margin: 0 0 0.75rem;
 }
 
-dialog.title-prompt input {
+dialog.modal input {
   width: 100%;
   box-sizing: border-box;
 }

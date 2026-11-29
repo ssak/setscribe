@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
-import styles from './TitlePrompt.module.css'
+import { useState, type FormEvent } from 'react'
+import { Modal } from './Modal'
 
 interface Props {
   /** Prefilled value: the best-effort title. */
@@ -22,13 +22,7 @@ interface Props {
  * @returns The dialog.
  */
 export function TitlePrompt({ initial, issues, onConfirm, onCancel }: Props): React.JSX.Element {
-  const ref = useRef<HTMLDialogElement>(null)
   const [value, setValue] = useState(initial)
-
-  useEffect(() => {
-    const dialog = ref.current
-    if (dialog && !dialog.open) dialog.showModal()
-  }, [])
 
   /**
    * Confirms the title, unless it's blank.
@@ -41,16 +35,8 @@ export function TitlePrompt({ initial, issues, onConfirm, onCancel }: Props): Re
   }
 
   return (
-    <dialog
-      ref={ref}
-      className={styles.titlePrompt}
-      onCancel={(e) => {
-        e.preventDefault()
-        onCancel()
-      }}
-    >
+    <Modal title="Album title" onCancel={onCancel}>
       <form onSubmit={submit}>
-        <h2>Album title</h2>
         {issues.length > 0 ? (
           <>
             <p>
@@ -83,6 +69,6 @@ export function TitlePrompt({ initial, issues, onConfirm, onCancel }: Props): Re
           </button>
         </div>
       </form>
-    </dialog>
+    </Modal>
   )
 }
