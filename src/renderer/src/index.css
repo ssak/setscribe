@@ -426,5 +426,6 @@ input.invalid {
 
 /* Room under the page for the docked player while it's shown. */
 body:has(.player-dock:not([hidden])) {
+  --dock-space: 6.5rem;
   padding-bottom: 7.5rem;
 }

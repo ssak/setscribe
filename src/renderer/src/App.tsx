@@ -13,8 +13,9 @@ import { useAudioFolder } from './audio-export/useAudioFolder'
 import { useTrackPlayer } from './audio-export/useTrackPlayer'
 import { cleanError } from './errors'
 import { ProblemsNote } from './ProblemsNote'
-import { FolderIcon, SearchIcon, TagIcon } from './icons'
+import { FolderIcon, SearchIcon } from './icons'
 import { ShowFinder } from './ShowFinder'
+import { ShowHero } from './ShowHero'
 import { StepHeader } from './StepHeader'
 import { useTheme } from './theme'
 import { ThemeSwitch } from './ThemeSwitch'
@@ -23,6 +24,9 @@ import { TitlePrompt } from './TitlePrompt'
 import styles from './App.module.css'
 
 type ExportMode = 'text' | 'audio'
+
+/** What the main area shows: the search, or the open show. */
+type View = 'find' | 'show'
 
 const NO_FILES: AudioFolder['files'] = []
 
@@ -36,11 +40,12 @@ interface FinderSetup {
 }
 
 /**
- * The whole page, in the order the work is done: choose the show's folder
- * (its files can be played straight away), find the show on setlist.fm (the
- * search is filled in from the folder and run), then edit the album with the
- * folder's files on the left of the setlist's tracks, and write the tags (or
- * save an Mp3tag text file instead).
+ * The whole app: a header with the steps, a sidebar with the folder (its
+ * files can be played straight away), and a main area that shows either the
+ * search for the show on setlist.fm (filled in from the folder and run) or,
+ * once a show is open, the show with the setlist lined up beside the folder's
+ * files, ready to write the tags (or save an Mp3tag text file instead).
+ * "Change show" goes back to the search without closing the show.
  *
  * @returns The page.
  */
@@ -54,6 +59,8 @@ export default function App(): React.JSX.Element {
   const [mode, setMode] = useState<ExportMode>('audio')
   /** Changes for each opened show so the audio panel starts fresh. */
   const [lookupId, setLookupId] = useState(0)
+  /** Whether the open show or the search is in front. */
+  const [view, setView] = useState<View>('find')
 
   const [theme, setTheme] = useTheme()
   const folders = useAudioFolder()
@@ -88,6 +95,7 @@ export default function App(): React.JSX.Element {
     setAlbum(albumFromLookup(next, fits ? next.suggestedTitle : ''))
     setPromptOpen(!fits)
     setLookupId((n) => n + 1)
+    setView('show')
   }
 
   /**
@@ -135,9 +143,10 @@ export default function App(): React.JSX.Element {
   const playback = { file: player.file, playing: player.playing, onToggle: player.toggle }
 
   const folderName = folders.folder ? splitPath(folders.folder.folder).name : ''
+  const showing = Boolean(album) && view === 'show'
 
   return (
-    <main>
+    <div className={styles.app}>
       <StepHeader
         folder={{
           label: 'Folder',
@@ -162,125 +171,139 @@ export default function App(): React.JSX.Element {
         <ThemeSwitch theme={theme} onChange={setTheme} />
       </StepHeader>
 
-      <section aria-label="Audio folder" className="panel">
-        <h2 className="panel-title">
-          <FolderIcon /> Folder
-        </h2>
-        <FolderBar
-          folder={folders.folder}
-          recent={folders.recent}
-          disabled={writing}
-          onChoose={() => void chooseFolder(() => window.api.audio.pickFolder())}
-          onOpenRecent={(f) => void chooseFolder(() => window.api.audio.openRecent(f))}
-        />
-        {folderError && <p className="error">{folderError}</p>}
-        {folders.folder && files.length === 0 && (
-          <p className="error">There are no audio files (FLAC, MP3, AAC, M4A) in that folder.</p>
-        )}
-        <PlayerBar
-          file={player.file}
-          playing={player.playing}
-          error={player.error}
-          bindAudio={player.bindAudio}
-          events={player.events}
-          autoNext={player.autoNext}
-          hasNext={player.hasNext}
-          onAutoNext={player.setAutoNext}
-          onToggle={() => {
-            if (player.file) player.toggle(player.file)
-          }}
-          onSkip={player.skip}
-          onNext={player.playNext}
-          onStop={player.stop}
-        />
-      </section>
-
-      <section aria-label="Find the show" className="panel">
-        <h2 className="panel-title">
-          <SearchIcon /> Show
-        </h2>
-        <ShowFinder
-          key={finder.key}
-          initial={finder.initial}
-          autoSearch={finder.autoSearch}
-          note={finder.note}
-          onOpen={openShow}
-          onSearch={closeShow}
-        />
-      </section>
-
-      {/* Before a show is open, the folder's files are listed below the search. */}
-      {!album && files.length > 0 && (
-        <section aria-label="Files" className="panel">
-          <h2 className="panel-title">
-            <FolderIcon /> Files
-          </h2>
-          <FolderFiles files={files} playback={playback} />
-        </section>
-      )}
-
-      {result && album && (
-        <section className="panel">
-          <h2 className="panel-title">
-            <TagIcon /> Album
-          </h2>
-          <div className={styles.album}>
-            {album.albumTitle.trim() ? (
-              <h2>{album.albumTitle}</h2>
-            ) : (
-              <h2 className="muted">No album title yet</h2>
-            )}
-          </div>
-          <p className="hint">
-            {album.artist} · {describeTrackCount(album.tracks)}
-          </p>
-
-          <div className={styles.tabs} role="radiogroup" aria-label="Export as">
-            <label className={mode === 'audio' ? styles.selected : ''}>
-              <input
-                type="radio"
-                name="mode"
-                checked={mode === 'audio'}
-                onChange={() => setMode('audio')}
-              />
-              Write to audio files
-            </label>
-            <label className={mode === 'text' ? styles.selected : ''}>
-              <input
-                type="radio"
-                name="mode"
-                checked={mode === 'text'}
-                onChange={() => setMode('text')}
-              />
-              Text file for Mp3tag
-            </label>
-          </div>
-          {mode === 'text' ? (
-            <>
-              <AlbumEditor album={album} onChange={setAlbum} />
-              <ProblemsNote problems={problems} />
-              <fieldset className="plain" disabled={problems.length > 0}>
-                <TextExport request={album} />
-              </fieldset>
-            </>
-          ) : (
-            // A new show or folder starts the panel fresh; writing stays
-            // disabled (not unmounted) while there are problems.
-            <AudioExport
-              key={`${lookupId}:${folderId}`}
-              album={album}
-              onChange={setAlbum}
-              problems={problems}
+      <div className={styles.shell}>
+        <aside className={styles.sidebar} aria-label="Library">
+          <section aria-label="Audio folder" className={styles.sideSection}>
+            <h2 className="panel-title">
+              <FolderIcon /> Folder
+            </h2>
+            <FolderBar
               folder={folders.folder}
-              playback={playback}
-              onStopPlayback={player.stop}
-              onRefreshPlayback={player.refresh}
-              onRescan={folders.rescan}
-              onWritingChange={setWriting}
+              recent={folders.recent}
+              disabled={writing}
+              onChoose={() => void chooseFolder(() => window.api.audio.pickFolder())}
+              onOpenRecent={(f) => void chooseFolder(() => window.api.audio.openRecent(f))}
             />
+            {folderError && <p className="error">{folderError}</p>}
+            {folders.folder && files.length === 0 && (
+              <p className="error">
+                There are no audio files (FLAC, MP3, AAC, M4A) in that folder.
+              </p>
+            )}
+          </section>
+
+          {/* Before a show is open, the folder's files are listed here to play. */}
+          {!album && files.length > 0 && (
+            <section aria-label="Files" className={styles.sideSection}>
+              <h2 className="panel-title">
+                <FolderIcon /> Files
+              </h2>
+              <FolderFiles files={files} playback={playback} />
+            </section>
           )}
-        </section>
-      )}
+        </aside>
+
+        <main className={styles.content}>
+          {/* Kept mounted while a show is open, so "Change show" comes back to the same search. */}
+          <section aria-label="Find the show" hidden={showing}>
+            {album && (
+              <div className="actions">
+                <button type="button" onClick={() => setView('show')}>
+                  ← Back to {album.albumTitle.trim() || 'the open show'}
+                </button>
+              </div>
+            )}
+            <div className="panel">
+              <h2 className="panel-title">
+                <SearchIcon /> Find the show
+              </h2>
+              <ShowFinder
+                key={finder.key}
+                initial={finder.initial}
+                autoSearch={finder.autoSearch}
+                note={finder.note}
+                onOpen={openShow}
+                onSearch={closeShow}
+              />
+            </div>
+          </section>
+
+          {result && album && (
+            <section aria-label="Album" hidden={!showing} className={styles.album}>
+              <ShowHero
+                show={result.show}
+                artist={album.artist}
+                date={album.date}
+                title={album.albumTitle}
+                trackCount={describeTrackCount(album.tracks)}
+                onChangeShow={() => setView('find')}
+              />
+
+              <div className={styles.tabs} role="radiogroup" aria-label="Export as">
+                <label className={mode === 'audio' ? styles.selected : ''}>
+                  <input
+                    type="radio"
+                    name="mode"
+                    checked={mode === 'audio'}
+                    onChange={() => setMode('audio')}
+                  />
+                  Write to audio files
+                </label>
+                <label className={mode === 'text' ? styles.selected : ''}>
+                  <input
+                    type="radio"
+                    name="mode"
+                    checked={mode === 'text'}
+                    onChange={() => setMode('text')}
+                  />
+                  Text file for Mp3tag
+                </label>
+              </div>
+              {mode === 'text' ? (
+                <>
+                  <AlbumEditor album={album} onChange={setAlbum} />
+                  <ProblemsNote problems={problems} />
+                  <fieldset className="plain" disabled={problems.length > 0}>
+                    <TextExport request={album} />
+                  </fieldset>
+                </>
+              ) : (
+                // A new show or folder starts the panel fresh; writing stays
+                // disabled (not unmounted) while there are problems.
+                <AudioExport
+                  key={`${lookupId}:${folderId}`}
+                  album={album}
+                  onChange={setAlbum}
+                  problems={problems}
+                  folder={folders.folder}
+                  playback={playback}
+                  onStopPlayback={player.stop}
+                  onRefreshPlayback={player.refresh}
+                  onRescan={folders.rescan}
+                  onWritingChange={setWriting}
+                />
+              )}
+            </section>
+          )}
+        </main>
+      </div>
+
+      <PlayerBar
+        file={player.file}
+        playing={player.playing}
+        error={player.error}
+        bindAudio={player.bindAudio}
+        events={player.events}
+        autoNext={player.autoNext}
+        hasNext={player.hasNext}
+        onAutoNext={player.setAutoNext}
+        onToggle={() => {
+          if (player.file) player.toggle(player.file)
+        }}
+        onSkip={player.skip}
+        onNext={player.playNext}
+        onStop={player.stop}
+      />
 
       {promptOpen && result && album && (
         <TitlePrompt
@@ -293,6 +316,6 @@ export default function App(): React.JSX.Element {
           onCancel={() => setPromptOpen(false)}
         />
       )}
-    </main>
+    </div>
   )
 }

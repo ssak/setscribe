@@ -1,26 +1,68 @@
-/* The album heading and the export tabs. */
+/* The app's frame: header on top, the folder sidebar beside the main area. */
+
+.app {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Sidebar and main area; the sidebar stacks above on narrow windows. */
+.shell {
+  flex: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 1.25rem;
+  min-width: 0;
+}
+
+.sidebar {
+  flex: 1 1 18rem;
+  max-width: 100%;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+@media (min-width: 900px) {
+  .sidebar {
+    flex: 0 0 clamp(18rem, 28vw, 24rem);
+    position: sticky;
+    top: 1rem;
+    max-height: calc(100vh - 2rem - var(--dock-space, 0px));
+    overflow: auto;
+  }
+}
+
+.side-section {
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 1rem;
+  min-width: 0;
+}
+
+.content {
+  flex: 999 1 36rem;
+  min-width: 0;
+}
 
 .album {
   display: flex;
-  align-items: center;
-  gap: 0.75rem;
-}
-
-.album h2 {
-  margin: 0;
-  font-size: clamp(1.2rem, 2.4vw, 1.6rem);
-  font-weight: 700;
+  flex-direction: column;
+  gap: 1rem;
 }
 
 /* A pill switch; the chosen option is lit amber. */
 .tabs {
+  align-self: flex-start;
   display: inline-flex;
   gap: 2px;
   padding: 3px;
   border: 1px solid var(--border);
   border-radius: 999px;
   background: var(--surface-2);
-  margin: 1rem 0;
 }
 
 .tabs label {
@@ -58,4 +100,23 @@
 .tabs label:has(input:focus-visible) {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
+}
+
+/* The folder controls stack in the narrow sidebar. */
+.sidebar :global(.actions) {
+  flex-direction: column;
+  align-items: stretch;
+  margin-bottom: 0;
+}
+
+.sidebar select {
+  max-width: 100%;
+}
+
+.sidebar :global(.path) {
+  font-size: 0.8rem;
+}
+
+.side-section > :global(.panel-title) {
+  margin-bottom: 0.75rem;
 }

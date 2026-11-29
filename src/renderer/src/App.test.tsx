@@ -58,11 +58,16 @@ async function search(
   result: LookupResult
 ): Promise<void> {
   nextShow(result)
+  // With a show open, the search is behind "Change show".
+  const change = screen.queryByRole('button', { name: 'Change show' })
+  if (change) await user.click(change)
   const date = screen.getByLabelText('Date (optional)')
   await user.clear(date)
   await user.type(date, result.show.date)
   await user.click(screen.getByRole('button', { name: 'Find shows' }))
-  await screen.findByText(`${result.show.artist} · ${result.tracks.length} songs`)
+  expect(await screen.findByRole('region', { name: 'Open show' })).toHaveTextContent(
+    `${result.tracks.length} songs`
+  )
 }
 
 async function lookUp(result: LookupResult): Promise<ReturnType<typeof userEvent.setup>> {
@@ -82,6 +87,18 @@ describe('App: opening a show', () => {
   it('shows nothing below the finder until a show is open', () => {
     render(<App />)
     expect(screen.queryByLabelText('Album title')).not.toBeInTheDocument()
+  })
+  it('puts the search away once a show is open, and brings it back on Change show', async () => {
+    const user = await lookUp(fits)
+    expect(screen.queryByRole('button', { name: 'Find shows' })).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Change show' }))
+    expect(screen.getByRole('button', { name: 'Find shows' })).toBeVisible()
+    expect(screen.queryByRole('region', { name: 'Open show' })).toBeNull()
+
+    // The show stays open behind the search.
+    await user.click(screen.getByRole('button', { name: `← Back to ${fits.suggestedTitle}` }))
+    expect(screen.getByRole('region', { name: 'Open show' })).toBeVisible()
+    expect(screen.getByLabelText('Title of track 1')).toHaveValue('Minglewood')
   })
 })
 
@@ -110,6 +127,7 @@ describe('App: new searches', () => {
         songCount: 21
       }
     ])
+    await user.click(screen.getByRole('button', { name: 'Change show' }))
     const date = screen.getByLabelText('Date (optional)')
     await user.clear(date)
     await user.type(date, '1977-06')
@@ -129,6 +147,7 @@ describe('App: new searches', () => {
     await user.click(screen.getByRole('button', { name: 'Cancel' }))
     mock.api.setlist.findArtists.mockResolvedValueOnce({ exact: GD, candidates: [] })
     mock.api.setlist.shows.mockResolvedValueOnce([])
+    await user.click(screen.getByRole('button', { name: 'Change show' }))
     await user.click(screen.getByRole('button', { name: 'Find shows' }))
     expect(await screen.findByRole('alert')).toBeInTheDocument()
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
@@ -141,7 +160,7 @@ describe('App: album title', () => {
     await lookUp(fits)
     expect(screen.getByRole('heading', { name: fits.suggestedTitle })).toBeInTheDocument()
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-    expect(screen.getByText('Grateful Dead · 2 songs')).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Open show' })).toHaveTextContent('2 songs')
   })
 
   it('asks for the title when it doesn’t fit, prefilled with the suggestion', async () => {
@@ -270,6 +289,7 @@ describe('App: export choice', () => {
     expect(screen.getByRole('button', { name: 'Write 0 fields to 0 files' })).toBeDisabled()
 
     nextShow(fits)
+    await user.click(screen.getByRole('button', { name: 'Change show' }))
     await user.click(screen.getByRole('button', { name: 'Find shows' }))
     await waitFor(() => expect(mock.api.setlist.open).toHaveBeenCalledTimes(2))
     await screen.findByRole('table', { name: 'Compare tags' })
@@ -289,11 +309,11 @@ describe('App: editing the downloaded show', () => {
   it('updates the song count as tracks are added and deleted', async () => {
     const user = await lookUp(fits)
     await user.click(screen.getByRole('button', { name: 'Add track' }))
-    expect(screen.getByText('Grateful Dead · 3 songs')).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Open show' })).toHaveTextContent('3 songs')
     await user.click(screen.getByRole('button', { name: 'Delete track 1' }))
     await user.click(screen.getByRole('button', { name: 'Delete track 1' }))
     await user.click(screen.getByRole('button', { name: 'Delete track 1' }))
-    expect(screen.getByText('Grateful Dead · 0 songs')).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Open show' })).toHaveTextContent('0 songs')
     expect(screen.getByRole('status')).toHaveTextContent('Add at least one track.')
   })
 })
