@@ -130,7 +130,7 @@ export default function App(): React.JSX.Element {
 
   return (
     <main>
-      <h1>Setwise</h1>
+      <h1>Setsage</h1>
       <p className="hint">
         Choose the folder with a show’s audio files, find the show on setlist.fm (the search is
         filled in from the folder where it can be), line the setlist up with your files, then write

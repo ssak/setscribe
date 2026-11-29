@@ -1,5 +1,5 @@
 #!/bin/sh
-# Starts Setwise inside the container.
+# Starts Setsage inside the container.
 #
 # Chromium's own sandbox needs kernel features Docker doesn't grant by default,
 # so it's turned off here; the container is the isolation boundary instead.
@@ -15,4 +15,4 @@ if [ -z "${DISPLAY:-}" ] && [ -z "${WAYLAND_DISPLAY:-}" ]; then
   exit 1
 fi
 
-exec /opt/setwise/setwise --no-sandbox "$@"
+exec /opt/setsage/setsage --no-sandbox "$@"

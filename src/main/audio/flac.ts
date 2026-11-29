@@ -260,7 +260,7 @@ export async function writeFlacTags(path: string, tags: Record<string, string>):
   const existing = meta.blocks.find((b) => b.type === VORBIS_COMMENT)
   const current = existing
     ? parseVorbisComment(existing.data)
-    : { vendor: 'setwise', comments: [] }
+    : { vendor: 'setsage', comments: [] }
   const vorbis: Block = {
     type: VORBIS_COMMENT,
     data: buildVorbisComment({

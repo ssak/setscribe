@@ -1,7 +1,7 @@
 {
-  "name": "setwise",
+  "name": "setsage",
   "version": "0.1.0",
-  "description": "Setwise",
+  "description": "Setsage",
   "main": "./out/main/index.js",
   "private": true,
   "scripts": {

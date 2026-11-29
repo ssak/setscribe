@@ -188,7 +188,7 @@ describe('writeFlacTags', () => {
     await writeFlacTags(path, TAGS)
     const blocks = listBlocks(await readFile(path))
     expect(blocks.map((b) => b.type)).toEqual([STREAMINFO, VORBIS_COMMENT, PICTURE, PADDING])
-    expect((await readFlacTags(path))?.vendor).toBe('setwise')
+    expect((await readFlacTags(path))?.vendor).toBe('setsage')
   })
 
   it('collapses duplicate comment blocks into one', async () => {

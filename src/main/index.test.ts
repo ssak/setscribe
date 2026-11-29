@@ -132,12 +132,12 @@ describe('app startup', () => {
     await import('./index')
     expect(m.registerSchemes).toHaveBeenCalledWith([
       expect.objectContaining({
-        scheme: 'setwise-audio',
+        scheme: 'setsage-audio',
         privileges: expect.objectContaining({ stream: true, secure: true })
       })
     ])
     await vi.waitFor(() =>
-      expect(m.handleProtocol).toHaveBeenCalledWith('setwise-audio', expect.any(Function))
+      expect(m.handleProtocol).toHaveBeenCalledWith('setsage-audio', expect.any(Function))
     )
   })
 

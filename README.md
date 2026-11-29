@@ -1,4 +1,4 @@
-# Setwise
+# Setsage
 
 A desktop app that looks up a concert on [setlist.fm](https://www.setlist.fm) and uses the setlist to tag a recording of that show. It can:
 
@@ -62,10 +62,10 @@ The key is read from the **`SETLISTFM_API_KEY` environment variable** by the Ele
 | --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `npm run dev` / `npm run preview` | `export SETLISTFM_API_KEY=…` in the same shell, or `SETLISTFM_API_KEY=… npm run dev`                                                                             |
 | Packaged app on **Windows**       | `setx SETLISTFM_API_KEY "…"` once (or _System Properties → Environment Variables_), then start the app from the Start menu                                       |
-| Packaged app on **macOS**         | `launchctl setenv SETLISTFM_API_KEY "…"` (lasts until reboot), or start it from Terminal: `SETLISTFM_API_KEY=… /Applications/Setwise.app/Contents/MacOS/Setwise` |
-| Packaged **Linux** AppImage       | `SETLISTFM_API_KEY=… ./Setwise-0.1.0.AppImage`, or add the variable to your desktop session's environment                                                        |
+| Packaged app on **macOS**         | `launchctl setenv SETLISTFM_API_KEY "…"` (lasts until reboot), or start it from Terminal: `SETLISTFM_API_KEY=… /Applications/Setsage.app/Contents/MacOS/Setsage` |
+| Packaged **Linux** AppImage       | `SETLISTFM_API_KEY=… ./Setsage-0.1.0.AppImage`, or add the variable to your desktop session's environment                                                        |
 
-Never commit the key. Keep it in a file outside the repo (for example `~/.config/setwise.env`) and `source` it.
+Never commit the key. Keep it in a file outside the repo (for example `~/.config/setsage.env`) and `source` it.
 
 ---
 
@@ -108,7 +108,7 @@ Packaging uses [electron-builder](https://www.electron.build), configured in [`e
 
 | Command                                            | Produces                                                                                                                                        |
 | -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| `npm run package`                                  | An unpacked app folder for the current OS, e.g. `dist/linux-unpacked/setwise`. This is the quickest way to test a packaged build; no installer. |
+| `npm run package`                                  | An unpacked app folder for the current OS, e.g. `dist/linux-unpacked/setsage`. This is the quickest way to test a packaged build; no installer. |
 | `npm run dist`                                     | The installer for the current OS: **Windows** NSIS `.exe`, **macOS** `.dmg`, **Linux** `.AppImage`.                                             |
 | `npx electron-builder --win` / `--mac` / `--linux` | A specific platform (after `npm run build`).                                                                                                    |
 
@@ -134,8 +134,8 @@ A [`Dockerfile`](Dockerfile) builds and runs the app in containers, so nothing b
 
 | Command                                                          | What it does                                                                                                               |
 | ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `npm run docker:build` (`scripts/docker-build.sh`)               | Typechecks, lints and tests, then builds the app image `setwise:latest` (set `SETWISE_IMAGE` to name it differently).      |
-| `npm run docker:test` (`… --test`)                               | Only the typecheck, lint and tests, as image `setwise:test`. Useful in CI.                                                 |
+| `npm run docker:build` (`scripts/docker-build.sh`)               | Typechecks, lints and tests, then builds the app image `setsage:latest` (set `SETSAGE_IMAGE` to name it differently).      |
+| `npm run docker:test` (`… --test`)                               | Only the typecheck, lint and tests, as image `setsage:test`. Useful in CI.                                                 |
 | `npm run docker:dist` (`… --dist`)                               | Builds the Linux AppImage and copies it to `dist/docker/`.                                                                 |
 | `npm run docker:run -- /path/to/music` (`scripts/docker-run.sh`) | Runs the app. The folder (default: the current one) is mounted at `/music`; choose show folders under `/music` in the app. |
 
@@ -145,7 +145,7 @@ A [`Dockerfile`](Dockerfile) builds and runs the app in containers, so nothing b
 
 - **API key:** export `SETLISTFM_API_KEY` first. The run script passes it into the container by name, so the key isn't on the command line or in the image.
 - **Your files stay yours:** the container runs as your user and group id, so tagged files keep their owner.
-- **Settings and recent folders** persist in the `setwise-config` volume. Remove it with `docker volume rm setwise-config`. If you used the app when it was called setlistapp, copy the old volume once: `docker run --rm -v setlistapp-config:/from -v setwise-config:/to alpine cp -a /from/. /to/`.
+- **Settings and recent folders** persist in the `setsage-config` volume. Remove it with `docker volume rm setsage-config`. If you used the app when it was called setlistapp, copy the old volume once: `docker run --rm -v setlistapp-config:/from -v setsage-config:/to alpine cp -a /from/. /to/`.
 - **WSLg** is detected automatically: the script mounts `/mnt/wslg` and `/tmp/.X11-unix` for the display and sound.
 - **X11 on Linux:** allow the container to connect once per session with `xhost +SI:localuser:$(id -un)`. Sound works when PulseAudio (or PipeWire's Pulse server) is running for your user.
 - **Sandbox:** Chromium's own sandbox needs kernel privileges Docker doesn't grant, so the container runs Electron with `--no-sandbox`. The container is the isolation boundary instead. The page still runs with context isolation and a locked-down preload bridge.
@@ -242,7 +242,7 @@ The downloaded show becomes an editable album, and both exports use the edited v
 
 ### 4. Choosing the folder ([`src/main/recent-folders.ts`](src/main/recent-folders.ts))
 
-- The last 10 folders opened are remembered in `recent-folders.json` in the app's user-data folder (e.g. `~/.config/setwise` on Linux, `%APPDATA%\setwise` on Windows). Folders that no longer exist are left out of the menu. On first start, a list saved under the app's old name (`setlistapp`) is copied over.
+- The last 10 folders opened are remembered in `recent-folders.json` in the app's user-data folder (e.g. `~/.config/setsage` on Linux, `%APPDATA%\setsage` on Windows). Folders that no longer exist are left out of the menu. On first start, a list saved under the app's old name (`setlistapp`) is copied over.
 - **Recent folders…** reopens one without the dialog. The main process only opens folders that are in that list, so the page can't ask for an arbitrary path.
 - The folder dialog starts in the parent of the last folder opened, since shows usually sit side by side.
 - On Windows and macOS the folder is also added to the system's recent items. The Linux (GTK) dialog's own _Recent_ list doesn't include folders chosen this way, hence the app's own menu.
@@ -290,7 +290,7 @@ The comparison grid shows, for each file and field, the new value and the file's
 
 Each file in the comparison grid has a play button, and a player bar above the grid gives play/pause, seeking, volume, time, and Stop. One file plays at a time.
 
-- **How files reach the player:** the page is sandboxed and can't read files, so the main process serves them through a private URL scheme, `setwise-audio://folder/<file name>` ([`track-protocol.ts`](src/main/track-protocol.ts)). It serves only audio files directly in the folder you picked, rejects anything else, including other paths or files, with 404, and supports byte ranges so seeking works. The page's Content Security Policy allows that scheme for media only.
+- **How files reach the player:** the page is sandboxed and can't read files, so the main process serves them through a private URL scheme, `setsage-audio://folder/<file name>` ([`track-protocol.ts`](src/main/track-protocol.ts)). It serves only audio files directly in the folder you picked, rejects anything else, including other paths or files, with 404, and supports byte ranges so seeking works. The page's Content Security Policy allows that scheme for media only.
 - **Formats:** FLAC, MP3, AAC and AAC in M4A play. Apple Lossless (ALAC) can't be played by Electron's built-in Chromium; the player says so if you try.
 - **Writing while playing:** playback stops before tags are written (Windows can't replace a file that's open), and after writing the player fetches files afresh.
 
@@ -334,7 +334,7 @@ src/
     audio-folder.ts          AudioFolderSession: scan the picked folder, write tags into it
     recent-folders.ts        remembers recently opened folders (user-data JSON)
     text-export.ts           save the Mp3tag text file
-    track-protocol.ts        serves the picked folder's audio files to the player (setwise-audio://)
+    track-protocol.ts        serves the picked folder's audio files to the player (setsage-audio://)
     audio/
       index.ts               public API: listAudioFiles, detectFormat, readAudioTags, writeAudioTags
       types.ts               TagHandler interface every format implements
@@ -368,7 +368,7 @@ src/
   shared/                    pure logic and types used by both sides
     types.ts                 shared types
     ipc.ts                   the IPC contract: channels, arguments, results
-    track-url.ts             the player's setwise-audio:// URLs
+    track-url.ts             the player's setsage-audio:// URLs
     dates.ts                 the date box, setlist.fm dates
     album-title.ts           "yyyy-mm-dd Venue - City, State" rules
     mp3tag.ts                Mp3tag rows

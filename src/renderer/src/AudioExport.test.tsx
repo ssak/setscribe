@@ -563,7 +563,7 @@ describe('AudioExport: playing a track', () => {
     const user = await openFolder()
     await user.click(screen.getByRole('button', { name: 'Play 01.flac' }))
     const audio = document.querySelector('audio')!
-    expect(audio.getAttribute('src')).toBe('setwise-audio://folder/01.flac?v=0')
+    expect(audio.getAttribute('src')).toBe('setsage-audio://folder/01.flac?v=0')
     expect(screen.getByLabelText('Player')).toHaveTextContent('Playing: 01.flac')
     await user.click(screen.getByRole('button', { name: 'Pause 01.flac' }))
     expect(audio.paused).toBe(true)
@@ -584,7 +584,7 @@ describe('AudioExport: playing a track', () => {
     expect(audio.hasAttribute('src')).toBe(false)
     await screen.findByText(/Tagged/)
     await user.click(screen.getByRole('button', { name: 'Play 01.flac' }))
-    expect(audio.getAttribute('src')).toBe('setwise-audio://folder/01.flac?v=1')
+    expect(audio.getAttribute('src')).toBe('setsage-audio://folder/01.flac?v=1')
   })
 })
 
@@ -736,7 +736,7 @@ describe('AudioExport: listening', () => {
       audio.dispatchEvent(new Event('ended'))
     })
     // bad.flac can't be read, so extra.flac is next.
-    expect(audio.getAttribute('src')).toBe('setwise-audio://folder/extra.flac?v=0')
+    expect(audio.getAttribute('src')).toBe('setsage-audio://folder/extra.flac?v=0')
     expect(trackRow(3).nextElementSibling).toHaveClass('playing')
   })
 
@@ -746,7 +746,7 @@ describe('AudioExport: listening', () => {
     expect(screen.getByRole('button', { name: 'Skip ahead 30 seconds' })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Next file' }))
     expect(document.querySelector('audio')!.getAttribute('src')).toBe(
-      'setwise-audio://folder/gd77d1t02.flac?v=0'
+      'setsage-audio://folder/gd77d1t02.flac?v=0'
     )
     expect(trackRow(2)).toHaveClass('playing')
   })

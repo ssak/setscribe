@@ -349,7 +349,7 @@ describe('App: choosing the folder first', () => {
     expect(within(list).getAllByRole('row')).toHaveLength(3)
     await user.click(within(list).getByRole('button', { name: 'Play b.flac' }))
     expect(document.querySelector('audio')!.getAttribute('src')).toBe(
-      'setwise-audio://folder/b.flac?v=0'
+      'setsage-audio://folder/b.flac?v=0'
     )
     expect(within(list).getByText('b.flac').closest('tr')).toHaveClass('playing')
     // Nothing in the folder says which show it is, so nothing is searched.
