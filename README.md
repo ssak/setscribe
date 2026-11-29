@@ -34,20 +34,22 @@ export SETLISTFM_API_KEY=your-key   # see below
 npm run dev
 ```
 
-1. **Choose the show's folder** at the top (the dialog starts beside the last folder you opened, and **Recent folders…** reopens one directly). Its files are listed at once; click a file's ▶ to listen. The player stays at the top of the window, plays the next file when one ends, and **+30 s** skips past crowd noise.
+The header shows the three steps (**Folder**, **Show**, **Tags**) and how far you've got, with a dark/light theme switch at the end (remembered between runs).
+
+1. **Choose the show's folder** in the sidebar on the left (above the main area on narrow windows) with **Choose folder…**. The dialog starts beside the last folder you opened, and **Recent folders…** reopens one directly. Its files are listed in the sidebar at once; click a file's ▶ to listen. The player is docked at the bottom of the window, plays the next file when one ends, and **+30s** skips past crowd noise.
 2. **Find the show.** The search is filled in from the folder and run for you: the band from the files' artist tags or the folder name (`gd85-09-03…` → Grateful Dead), the date from the files' date tags or the folder name. A note says where each came from. You can also search without a folder, or change the values and click **Find shows**:
    - **No date:** browse every year the band played, then expand a year to see its shows in date order.
    - **A year (`1977`) or year and month (`1977-05`):** all matching shows, in date order.
    - **A full date (`1977-05-08`):** that day's show (or early and late shows).
 
-   If a search finds exactly one show, it opens straight away (**Choose another show** brings the list back); otherwise click **Open** on the one you want. Each new search closes the show that was open. Choosing another folder starts over: any open show is closed and the search is filled in from that folder and run.
+   If a search finds exactly one show, it opens straight away; otherwise click **Open** on the one you want. The open show replaces the search in the main area, headed by a ticket with its date, band, album title, venue and track count. **Change show** goes back to the search just as you left it, without closing the show (**← Back to …** returns to it). Each new search closes the show that was open. Choosing another folder starts over: any open show is closed and the search is filled in from that folder and run.
 
    If the band name is ambiguous ("grateful", "genesis"), you choose from a list of bands with setlist.fm's description of each.
 
 3. Check the album title. If the show doesn't fit `yyyy-mm-dd Venue - City, State`, you're asked for one.
 4. **Line the setlist up with your files.** Your files are on the left, in folder order, and setlist.fm's tracks on the right; the track in each row is written to the file in that row. Drag tracks, insert or duplicate rows, and tick **Not a song** for tuning or crowd files until each track sits beside its file; ⚠ marks files whose current title names a different song. When the files' titles match the setlist, **Line up by titles** does this in one click (and can be undone). Edit the album title, artist, album artist, date and track titles as needed.
-5. Choose an export:
-   - **Write to audio files** (the default): check the comparison grid, tick the fields to write, and click **Write**.
+5. Choose how to export with **Export as**:
+   - **Write to audio files** (the default): click **Write N fields to M files** in the write bar pinned above the player. To check each file's current and new values, or to write only some fields, open **Review changes** first.
    - **Text file for Mp3tag**: copy the rows or save them as a `.txt` file.
 
 ---
@@ -58,12 +60,12 @@ The app needs a free setlist.fm API key (free for non-commercial use). Apply at 
 
 The key is read from the **`SETLISTFM_API_KEY` environment variable** by the Electron main process. It never reaches the web page. There's no settings screen yet, so the variable has to be visible to the app when it starts:
 
-| How you start the app             | How to provide the key                                                                                                                                           |
-| --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `npm run dev` / `npm run preview` | `export SETLISTFM_API_KEY=…` in the same shell, or `SETLISTFM_API_KEY=… npm run dev`                                                                             |
-| Packaged app on **Windows**       | `setx SETLISTFM_API_KEY "…"` once (or _System Properties → Environment Variables_), then start the app from the Start menu                                       |
+| How you start the app             | How to provide the key                                                                                                                                               |
+| --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run dev` / `npm run preview` | `export SETLISTFM_API_KEY=…` in the same shell, or `SETLISTFM_API_KEY=… npm run dev`                                                                                 |
+| Packaged app on **Windows**       | `setx SETLISTFM_API_KEY "…"` once (or _System Properties → Environment Variables_), then start the app from the Start menu                                           |
 | Packaged app on **macOS**         | `launchctl setenv SETLISTFM_API_KEY "…"` (lasts until reboot), or start it from Terminal: `SETLISTFM_API_KEY=… /Applications/SetScribe.app/Contents/MacOS/SetScribe` |
-| Packaged **Linux** AppImage       | `SETLISTFM_API_KEY=… ./SetScribe-0.1.0.AppImage`, or add the variable to your desktop session's environment                                                        |
+| Packaged **Linux** AppImage       | `SETLISTFM_API_KEY=… ./SetScribe-0.1.0.AppImage`, or add the variable to your desktop session's environment                                                          |
 
 Never commit the key. Keep it in a file outside the repo (for example `~/.config/setscribe.env`) and `source` it.
 
@@ -106,11 +108,11 @@ You can also open Chromium DevTools in the running app with **Ctrl+Shift+I**. Th
 
 Packaging uses [electron-builder](https://www.electron.build), configured in [`electron-builder.yml`](electron-builder.yml). Output goes to `dist/`.
 
-| Command                                            | Produces                                                                                                                                        |
-| -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| Command                                            | Produces                                                                                                                                          |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `npm run package`                                  | An unpacked app folder for the current OS, e.g. `dist/linux-unpacked/setscribe`. This is the quickest way to test a packaged build; no installer. |
-| `npm run dist`                                     | The installer for the current OS: **Windows** NSIS `.exe`, **macOS** `.dmg`, **Linux** `.AppImage`.                                             |
-| `npx electron-builder --win` / `--mac` / `--linux` | A specific platform (after `npm run build`).                                                                                                    |
+| `npm run dist`                                     | The installer for the current OS: **Windows** NSIS `.exe`, **macOS** `.dmg`, **Linux** `.AppImage`.                                               |
+| `npx electron-builder --win` / `--mac` / `--linux` | A specific platform (after `npm run build`).                                                                                                      |
 
 What ends up in the package: the built `out/` folder, `package.json`, and the runtime `dependencies` (notably `node-taglib-sharp`), inside `resources/app.asar`. The unpacked Linux app is about 290 MB, mostly Electron itself.
 
@@ -134,8 +136,8 @@ A [`Dockerfile`](Dockerfile) builds and runs the app in containers, so nothing b
 
 | Command                                                          | What it does                                                                                                               |
 | ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `npm run docker:build` (`scripts/docker-build.sh`)               | Typechecks, lints and tests, then builds the app image `setscribe:latest` (set `SETSCRIBE_IMAGE` to name it differently).      |
-| `npm run docker:test` (`… --test`)                               | Only the typecheck, lint and tests, as image `setscribe:test`. Useful in CI.                                                 |
+| `npm run docker:build` (`scripts/docker-build.sh`)               | Typechecks, lints and tests, then builds the app image `setscribe:latest` (set `SETSCRIBE_IMAGE` to name it differently).  |
+| `npm run docker:test` (`… --test`)                               | Only the typecheck, lint and tests, as image `setscribe:test`. Useful in CI.                                               |
 | `npm run docker:dist` (`… --dist`)                               | Builds the Linux AppImage and copies it to `dist/docker/`.                                                                 |
 | `npm run docker:run -- /path/to/music` (`scripts/docker-run.sh`) | Runs the app. The folder (default: the current one) is mounted at `/music`; choose show folders under `/music` in the app. |
 
@@ -179,7 +181,8 @@ Electron runs two kinds of process, and this app keeps privileged work in the ma
 
 ```
 ┌──────────────── Renderer (React, sandboxed web page) ────────────────┐
-│ App → ShowFinder, AlbumEditor, TitlePrompt, TextExport, AudioExport   │
+│ App → StepHeader, folder sidebar, ShowFinder, AlbumPanel (ShowHero,   │
+│       AudioExport or TextExport), PlayerBar, TitlePrompt              │
 │ Calls window.api.* only                                               │
 └──────────────────────────────┬───────────────────────────────────────┘
         preload: contextBridge exposes window.api; every call goes
@@ -211,11 +214,11 @@ Electron runs two kinds of process, and this app keeps privileged work in the ma
 - **Filled in from the folder** ([`src/shared/folder-hints.ts`](src/shared/folder-hints.ts)), when a folder is chosen with no show open; the search then runs, but nothing opens by itself.
   - **Band:** the files' `ARTIST` (else `ALBUMARTIST`) tag that most files share; otherwise the folder name, either a written-out name before the date ("Grateful Dead - 1985-09-03") or a known taper abbreviation (`gd`, `jgb`, `jg`, `ph`, `abb`, `wsp`, `dmb`, `sci`, `lf`, `rd`, `phil`, `nrps`, `dso`).
   - **Date:** the files' `DATE` tag (`1985-09-03`, `1985/09/03`, `1985-09` or `1985`) or a date in the folder name (`gd85-09-03`, `1985.09.03`, `ph1997_11_22`), whichever is more specific (tags on a tie). Two-digit years up to this year's are 20xx, the rest 19xx.
-  - A folder chosen while a show is open fills in the search without running it, so the open show stays until **Find shows** is clicked. A folder that suggests nothing clears an earlier folder's suggestion but keeps a search you typed.
+  - Choosing a folder always starts over: any open show is closed, and the search is filled in only from the new folder (an earlier search is cleared). If the folder suggests nothing, the search starts empty and doesn't run.
   - **Full date:** `/search/setlists?artistMbid=…&date=dd-MM-yyyy`, listed like any other search.
   - **Year or year and month:** every page of `/search/setlists?artistMbid=…&year=yyyy`, filtered to the month, oldest first.
   - **No date:** the first and last years come from the newest and oldest pages of `/artist/{mbid}/setlists` (two requests). Each year is then counted in the background with one request, and years with no shows are hidden (for the Grateful Dead, 1996–2014). Expanding a year lists its shows, oldest first.
-- **Opening a show** only happens when you click **Open**, even when a search finds a single show. Each new search closes the open show (and any unsaved edits to it). Opening uses the copy already fetched for the list, otherwise `/setlist/{id}`.
+- **Opening a show:** a search that finds a single show opens it straight away; otherwise you click **Open**. The list then folds away behind **Choose another show**. Each new search closes the open show (and any unsaved edits to it). Opening uses the copy already fetched for the list, otherwise `/setlist/{id}`.
 - **Pacing:** setlist.fm allows about 2 requests a second, so requests are spaced at least 550 ms apart. Requests you're waiting for go ahead of background year counts, and a _429 Too Many Requests_ is retried once after a pause.
 - **Caching:** everything fetched is kept for the session, so browsing back and forth costs no extra requests.
 - **Track numbers:** songs are numbered continuously across sets (1…N).
@@ -228,9 +231,9 @@ Electron runs two kinds of process, and this app keeps privileged work in the ma
 - **Format:** `yyyy-mm-dd Venue - City, State`, e.g. `1977-05-08 Barton Hall, Cornell University - Ithaca, NY`.
 - **When you're asked instead:** if there's no state (common outside the US), no city, an "Unknown Venue", a venue name already containing " - ", or a date that isn't valid, the app asks you for the title. The suggestion it prefills falls back to the country where the state is missing.
 
-### 3. Editing ([`src/renderer/src/AlbumEditor.tsx`](src/renderer/src/AlbumEditor.tsx))
+### 3. Editing ([`AlbumFields.tsx`](src/renderer/src/AlbumFields.tsx), [`TrackTable.tsx`](src/renderer/src/TrackTable.tsx))
 
-The downloaded show becomes an editable album, and both exports use the edited version.
+The downloaded show becomes an editable album, and both exports use the edited version. When writing to audio files, the track list is also the line-up table, with your files in a column on its left.
 
 - **Album fields:** album title, artist, album artist (which follows artist while they're equal) and date.
 - **Track list:** edit titles and disc numbers, add and delete tracks, and reorder them by dragging a row's handle (mouse, touch or pen) or with ↑/↓ on the focused handle. A line shows where the track will land; Escape cancels a drag.
@@ -265,11 +268,11 @@ Pairing is by position: your files are listed on the left of the track list in f
   On gd85-09-03, for example, the first file is a tuning track, so every row is flagged until a "Tuning" track is added at the top (and the two _Cryptical Envelopment_ parts of _That's It for the Other One_ get tracks of their own).
 
 - **Track numbers shown:** each file's own number comes from the `TRACKNUMBER`/`DISCNUMBER` tags, or failing that the file name (`d1t03`, `1-03`, `03 Title`, `t03`). Combined numbers such as `TRACKNUMBER=302` (disc 3, track 2) are decoded. These are shown for reference only; the written numbers follow the track list.
-- **Count check:** a banner warns when the folder's file count differs from the setlist's track count.
+- **Count check:** a banner warns when the folder's file count differs from the setlist's track count, and **Write** then asks you to confirm (**Go back** / **Write anyway**), explaining which files or tracks will be left out.
 
 ### 6. Comparing and writing tags
 
-The comparison grid shows, for each file and field, the new value and the file's current value. Changed cells are highlighted and the old value is struck through.
+The write bar, pinned above the player, says how many fields go to how many files and how many values will change. Under **Review changes** (folded away until you open it), the comparison grid shows the new value and the file's current value for each file and field. Changed cells are highlighted and the old value is struck through.
 
 - **Fields written:** TITLE, TRACKNUMBER, TRACKTOTAL, DISCNUMBER, DISCTOTAL, ALBUM, ARTIST, ALBUMARTIST and DATE (`yyyy-mm-dd`, or as much as is known).
 - **Choosing fields:** every cell has a checkbox, with _select all_ per column, a global **Select all**, and **Select changed only**.
@@ -288,7 +291,7 @@ The comparison grid shows, for each file and field, the new value and the file's
 
 ### Playing a track
 
-Each file in the comparison grid has a play button, and a player bar above the grid gives play/pause, seeking, volume, time, and Stop. One file plays at a time.
+Each file has a ▶ button, both in the sidebar's file list (before a show is open) and in the line-up table, and the playing file's row is highlighted. The player bar docked at the bottom of the window has play/pause, a position slider with times, **+30s**, **Next file**, **Stop** and _Play next file automatically_. One file plays at a time.
 
 - **How files reach the player:** the page is sandboxed and can't read files, so the main process serves them through a private URL scheme, `setscribe-audio://folder/<file name>` ([`track-protocol.ts`](src/main/track-protocol.ts)). It serves only audio files directly in the folder you picked, rejects anything else, including other paths or files, with 404, and supports byte ranges so seeking works. The page's Content Security Policy allows that scheme for media only.
 - **Formats:** FLAC, MP3, AAC and AAC in M4A play. Apple Lossless (ALAC) can't be played by Electron's built-in Chromium; the player says so if you try.
@@ -348,19 +351,30 @@ src/
     test-utils/              fixtures (FLAC, MP3, AAC, MP4, ID3, setlist.fm) and temp folders
   preload/                   window.api bridge: typed calls through the IPC contract
   renderer/src/              React UI (each component's styles in its .module.css)
-    App.tsx                  finder, title prompt, editor, export tabs
+    App.tsx                  layout: header, folder sidebar, search or open show, player
+    StepHeader.tsx           app name and the Folder / Show / Tags steps (describeSteps)
+    ThemeSwitch.tsx          dark/light switch (theme.ts remembers the choice)
+    useOpenShow.ts           the open show, its edits, the title prompt, search vs. show view
     ShowFinder.tsx           search form, band picker, browsing (state in finder-state.ts)
     YearBrowser.tsx          years with show counts, expandable
     ShowList.tsx             shows in date order with Open buttons
-    AlbumEditor.tsx          editable album and track list
+    AlbumPanel.tsx           the open show: ShowHero, Export as, and the chosen export
+    ShowHero.tsx             the show's ticket heading, with Change show
+    AlbumEditor.tsx          AlbumFields (title, artist, album artist, date) + TrackTable
+    TrackTable.tsx           the track list, with your files beside it when writing to files
     useTrackDrag.ts          drag (and ↑/↓) to reorder the track list
+    album.ts                 the editable album, its problems and track count
     AudioExport.tsx          the audio export, built from audio-export/:
     audio-export/            pairing.ts (pure pairing and write summary), lineup.ts (line up
                              by titles), useAudioFolder, useFieldSelection, useTrackPlayer,
-                             FileCells (files beside tracks), FileDetails, FolderBar,
-                             FolderFiles, PairingNotes, LineUpBar, SelectionBar, WriteBar, PlayerBar,
-                             CompareGrid, CompareCell
-    icons.tsx                SVG icons (grip, insert above, duplicate)
+                             FileSummary and FileCell (a file with its ▶), FileDetails,
+                             FolderBar, FolderFiles, PairingNotes, LineUpBar,
+                             CountMismatchPrompt, SelectionBar, TriStateCheckbox, WriteBar,
+                             PlayerBar, CompareGrid, CompareCell
+    Modal.tsx                dialog used by the title prompt and the count warning
+    SegmentedControl.tsx     pill switch used for Export as and the theme
+    icons.tsx                SVG icons
+    errors.ts                plain messages from IPC errors
     ProblemsNote.tsx         what to fix before exporting
     TextExport.tsx           Mp3tag rows: preview, copy, save
     TitlePrompt.tsx          album-title dialog
@@ -387,7 +401,7 @@ scripts/                     docker-build.sh, docker-run.sh
 
 ## Testing
 
-There are about 700 Vitest unit tests, with every function covered. Coverage is reported by `npm run coverage`.
+There are about 900 Vitest unit tests, with every function covered. `npm run coverage` reports coverage and fails below 99% of lines, statements and functions or 97% of branches.
 
 - **Shared logic and the main process** run in Node. The audio tests build small but valid FLAC, MP3, ADTS-AAC and M4A files (AAC and ALAC, with the movie header first or last, 64-bit offsets, and existing tags). They write to them, read the tags back, and check that the audio bytes and chunk offsets are intact and that failures leave files unchanged.
 - **Electron** (dialogs, IPC, `net.fetch`) is mocked, and the setlist.fm client takes its fetch function as an option, so tests need no network or API key.

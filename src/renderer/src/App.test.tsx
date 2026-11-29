@@ -226,16 +226,16 @@ describe('App: export choice', () => {
   it('defaults to writing audio files and can switch to the text export', async () => {
     const user = await lookUp(fits)
     expect(screen.getByRole('radio', { name: 'Write to audio files' })).toBeChecked()
-    expect(screen.getByText(/^Choose the show’s folder at the top/)).toBeInTheDocument()
+    expect(screen.getByText(/^Choose the show’s folder in the Folder panel/)).toBeInTheDocument()
 
     await user.click(screen.getByText('Text file for Mp3tag'))
     expect(screen.getByRole('button', { name: 'Save as .txt…' })).toBeInTheDocument()
-    expect(screen.queryByText(/^Choose the show’s folder at the top/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/^Choose the show’s folder in the Folder panel/)).not.toBeInTheDocument()
     // The folder is chosen at the top either way.
     expect(screen.getByRole('button', { name: 'Choose folder…' })).toBeInTheDocument()
 
     await user.click(screen.getByText('Write to audio files'))
-    expect(screen.getByText(/^Choose the show’s folder at the top/)).toBeInTheDocument()
+    expect(screen.getByText(/^Choose the show’s folder in the Folder panel/)).toBeInTheDocument()
   })
 
   it('passes the edited album to the export', async () => {

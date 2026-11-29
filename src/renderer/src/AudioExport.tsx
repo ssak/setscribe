@@ -170,7 +170,9 @@ export function AudioExport({
   return (
     <>
       {!folder && (
-        <p className="hint">Choose the show’s folder at the top to write tags into its files.</p>
+        <p className="hint">
+          Choose the show’s folder in the Folder panel to write tags into its files.
+        </p>
       )}
       {hasFiles && (
         <PairingNotes

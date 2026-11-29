@@ -160,7 +160,7 @@ const row = (file: string): HTMLElement => within(grid()).getByText(file).closes
 describe('AudioExport: without a folder', () => {
   it('asks for a folder, and shows the editor on its own', () => {
     view()
-    expect(screen.getByText(/^Choose the show’s folder at the top/)).toBeInTheDocument()
+    expect(screen.getByText(/^Choose the show’s folder in the Folder panel/)).toBeInTheDocument()
     expect(screen.getByLabelText('Title of track 1')).toHaveValue('Minglewood')
     expect(screen.queryByRole('table', { name: 'Compare tags' })).not.toBeInTheDocument()
     expect(screen.queryByText('Your file')).not.toBeInTheDocument()
@@ -168,7 +168,7 @@ describe('AudioExport: without a folder', () => {
 
   it('shows the editor without file columns for a folder with no audio files', () => {
     view(album, [], { folder: '/empty', files: [] })
-    expect(screen.queryByText('Choose the show’s folder at the top')).toBeNull()
+    expect(screen.queryByText('Choose the show’s folder in the Folder panel')).toBeNull()
     expect(screen.queryByText('Your file')).toBeNull()
   })
 })
