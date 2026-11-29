@@ -9,6 +9,12 @@ afterEach(async () => {
   }
 })
 
+// jsdom can't scroll (it logs "Not implemented" instead); dragging a track to
+// the window's edge scrolls, so stand in with a no-op. Tests can spy on it.
+if (typeof window !== 'undefined') {
+  window.scrollBy = () => undefined
+}
+
 // jsdom doesn't implement modal dialogs; enough of a stand-in for the tests.
 if (typeof HTMLDialogElement !== 'undefined') {
   const proto = HTMLDialogElement.prototype

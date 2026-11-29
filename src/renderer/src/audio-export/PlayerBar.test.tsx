@@ -80,4 +80,18 @@ describe('PlayerBar', () => {
     expect(audio.currentTime).toBe(120)
     expect(screen.getByLabelText('Player')).toHaveTextContent('2:00')
   })
+
+  it('goes back to the start, with no length, when the file is unloaded', () => {
+    const { audio } = setup(true)
+    Object.defineProperty(audio, 'duration', { configurable: true, value: 200 })
+    fireEvent.durationChange(audio)
+    Object.defineProperty(audio, 'currentTime', { configurable: true, writable: true, value: 65 })
+    fireEvent.timeUpdate(audio)
+    expect(screen.getByLabelText('Player')).toHaveTextContent('1:05')
+
+    fireEvent.emptied(audio)
+    expect(screen.getByLabelText('Player')).toHaveTextContent('0:00')
+    expect(screen.getByLabelText('Player')).toHaveTextContent('–:––')
+    expect(screen.getByRole('slider', { name: 'Position' })).toBeDisabled()
+  })
 })
