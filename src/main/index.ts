@@ -21,7 +21,7 @@ export function isExternalWebUrl(url: string): boolean {
 }
 
 /**
- * Creates the app window: 1100×760 (minimum 640×480), context-isolated, with
+ * Creates the app window: 1100×760 (minimum 640×480), dark, context-isolated, with
  * the preload bridge. It's shown once ready; links open in the system browser
  * (web links only); in development it loads the Vite dev server, otherwise the
  * built page.
@@ -33,6 +33,8 @@ function createWindow(): void {
     minWidth: 640,
     minHeight: 480,
     show: false,
+    // Matches the page's dark theme (--bg), so there's no white flash.
+    backgroundColor: '#0e0f13',
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
       contextIsolation: true,

@@ -6,6 +6,9 @@
   font-weight: 600;
   padding: 0 0.35rem;
   margin-right: 0.4rem;
-  border: 1px solid var(--border);
+  letter-spacing: 0.04em;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
   border-radius: 4px;
 }

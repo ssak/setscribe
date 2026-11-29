@@ -18,7 +18,7 @@ tr.unpaired td {
 table.compare thead th {
   position: sticky;
   top: 0;
-  background: Canvas;
+  background: var(--surface);
   z-index: 2;
 }
 
@@ -47,7 +47,7 @@ table.compare th :global(.checkbox) {
 table.compare .file-col {
   position: sticky;
   left: 0;
-  background: Canvas;
+  background: var(--surface);
   min-width: clamp(11rem, 22vw, 18rem);
   border-right: 1px solid var(--border);
   z-index: 1;
@@ -125,7 +125,7 @@ table.compare details dd {
   position: sticky;
   top: 0.25rem;
   z-index: 5;
-  background: Canvas;
+  background: var(--surface);
   box-shadow: 0 2px 6px rgb(0 0 0 / 15%);
 }
 .player[hidden] {

@@ -1,28 +1,76 @@
 /* Shared styles: theme colours, page layout, form controls and small
    utility classes used across components. Component-specific styles live in
-   each component's .module.css file. */
+   each component's .module.css file.
+
+   The theme is "dark stage": a dark venue with warm amber stage light, and
+   magenta for whatever is playing. It's dark whatever the system setting;
+   data-theme="light" on <html> switches to the light variant. */
+
+@import '@fontsource-variable/inter/wght.css';
+@import '@fontsource-variable/space-grotesk/wght.css';
 
 :root {
-  color-scheme: light dark;
-  font-family: system-ui, sans-serif;
-  --muted: #6b6b6b;
-  --border: #d0d0d0;
-  --error: #b3261e;
-  --accent: #2f5fd0;
-  --ok: #1e7d32;
-  --warn-bg: #fff4d6;
-  --warn-border: #e0b84a;
+  color-scheme: dark;
+  --font-body: 'Inter Variable', system-ui, sans-serif;
+  --font-display: 'Space Grotesk Variable', 'Inter Variable', system-ui, sans-serif;
+
+  --bg: #0e0f13;
+  --surface: #171922;
+  --surface-2: #1f2230;
+  --text: #e9e7ef;
+  --muted: #9a98a8;
+  --border: #2e3142;
+  --border-strong: #454a61;
+  --accent: #ffb547;
+  --accent-strong: #ffc76e;
+  --accent-ink: #1a1206;
+  --hot: #ff4fa3;
+  --error: #ff7a85;
+  --ok: #6ee7a8;
+  --warn-bg: color-mix(in srgb, var(--accent) 14%, transparent);
+  --warn-border: color-mix(in srgb, var(--accent) 55%, transparent);
+
+  --radius: 10px;
+  --radius-sm: 6px;
+  --shadow: 0 1px 0 rgb(255 255 255 / 4%) inset, 0 8px 24px rgb(0 0 0 / 35%);
+  --glow: 0 0 0 1px color-mix(in srgb, var(--accent) 50%, transparent),
+    0 0 18px color-mix(in srgb, var(--accent) 35%, transparent);
+  --glow-hot: 0 0 0 1px color-mix(in srgb, var(--hot) 55%, transparent),
+    0 0 22px color-mix(in srgb, var(--hot) 35%, transparent);
+  --ease: 150ms ease;
+
+  font-family: var(--font-body);
+  color: var(--text);
+  background: var(--bg);
+  accent-color: var(--accent);
 }
 
-@media (prefers-color-scheme: dark) {
+:root[data-theme='light'] {
+  color-scheme: light;
+  --bg: #f6f4ef;
+  --surface: #ffffff;
+  --surface-2: #f0ede6;
+  --text: #1b1a22;
+  --muted: #6b6878;
+  --border: #dedad0;
+  --border-strong: #c5c0b3;
+  --accent: #d98a12;
+  --accent-strong: #c27a0b;
+  --accent-ink: #ffffff;
+  --hot: #d6337f;
+  --error: #b3261e;
+  --ok: #1e7d32;
+  --shadow: 0 1px 2px rgb(0 0 0 / 6%), 0 8px 24px rgb(0 0 0 / 6%);
+}
+
+@media (prefers-reduced-motion: reduce) {
   :root {
-    --muted: #a0a0a0;
-    --border: #444;
-    --error: #ff8a80;
-    --accent: #8ab4f8;
-    --ok: #81c995;
-    --warn-bg: #3a3020;
-    --warn-border: #8a6d2a;
+    --ease: 0s;
+  }
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
   }
 }
 
@@ -35,6 +83,20 @@ body {
 body {
   padding: clamp(0.75rem, 2.5vw, 2rem);
   box-sizing: border-box;
+  min-height: 100vh;
+  background:
+    radial-gradient(
+      ellipse 80% 50% at 50% -10%,
+      color-mix(in srgb, var(--accent) 9%, transparent),
+      transparent 70%
+    ),
+    var(--bg);
+  background-attachment: fixed;
+  -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+  background: color-mix(in srgb, var(--accent) 40%, transparent);
 }
 
 main {
@@ -42,13 +104,25 @@ main {
   min-width: 0;
 }
 
+h1,
+h2,
+h3 {
+  font-family: var(--font-display);
+  letter-spacing: -0.01em;
+}
+
 h1 {
   margin-top: 0;
 }
 
 h2 {
-  font-size: 1.1rem;
+  font-size: 1.15rem;
+  font-weight: 600;
   margin: 2rem 0 0.75rem;
+}
+
+a {
+  color: var(--accent);
 }
 
 .hint {
@@ -73,40 +147,141 @@ label {
 }
 
 input,
-select {
+select,
+textarea {
   font: inherit;
-  padding: 0.4rem 0.5rem;
+  color: inherit;
+  padding: 0.45rem 0.6rem;
+  background: var(--surface-2);
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   min-width: min(14rem, 100%);
   max-width: 100%;
   box-sizing: border-box;
+  transition:
+    border-color var(--ease),
+    box-shadow var(--ease),
+    background var(--ease);
+}
+
+input:hover,
+select:hover,
+textarea:hover {
+  border-color: var(--border-strong);
+}
+
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent);
+}
+
+input[type='checkbox'],
+input[type='radio'] {
+  min-width: 0;
+  width: 1rem;
+  height: 1rem;
+  box-shadow: none;
 }
 
 button {
   font: inherit;
+  font-weight: 500;
+  color: inherit;
   padding: 0.45rem 0.9rem;
-  border-radius: 6px;
-  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: var(--surface-2);
   cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  transition:
+    background var(--ease),
+    border-color var(--ease),
+    box-shadow var(--ease),
+    transform var(--ease);
+}
+
+button:hover:not(:disabled) {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, var(--surface-2));
+}
+
+button:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 button.primary {
-  background: var(--accent);
+  background: linear-gradient(180deg, var(--accent-strong), var(--accent));
   border-color: var(--accent);
-  color: Canvas;
+  color: var(--accent-ink);
+  font-weight: 600;
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--accent) 30%, transparent);
+}
+
+button.primary:hover:not(:disabled) {
+  background: var(--accent-strong);
+  box-shadow: var(--glow);
 }
 
 button:disabled {
-  opacity: 0.6;
+  opacity: 0.45;
   cursor: default;
+}
+
+button.icon {
+  padding: 0.4rem;
+  border-radius: 999px;
 }
 
 .actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.5rem;
   align-items: center;
   margin-bottom: 1rem;
+}
+
+/* A raised section of the page. */
+.panel {
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: clamp(0.9rem, 2vw, 1.4rem);
+  margin-bottom: 1.25rem;
+  min-width: 0;
+}
+
+.panel > h2:first-child,
+.panel > :first-child h2 {
+  margin-top: 0;
+}
+
+.panel-title {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0 0 0.9rem;
+  font-family: var(--font-display);
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.panel-title svg {
+  color: var(--accent);
 }
 
 table {
@@ -117,14 +292,29 @@ table {
 th,
 td {
   text-align: left;
-  padding: 0.35rem 0.6rem;
+  padding: 0.4rem 0.6rem;
   border-bottom: 1px solid var(--border);
 }
 
 th {
   font-weight: 600;
-  font-size: 0.85rem;
+  font-size: 0.75rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
   color: var(--muted);
+}
+
+tbody tr {
+  transition: background var(--ease);
+}
+
+/* Zero specificity, so row states (playing, changed…) always win. */
+:where(tbody tr:nth-child(even)) td {
+  background: rgb(255 255 255 / 1.5%);
+}
+
+:where(tbody tr:hover) td {
+  background: color-mix(in srgb, var(--accent) 5%, transparent);
 }
 
 .num {
@@ -133,7 +323,9 @@ th {
   font-variant-numeric: tabular-nums;
 }
 
-code {
+code,
+pre {
+  font-family: ui-monospace, 'JetBrains Mono', 'Cascadia Code', monospace;
   font-size: 0.9em;
 }
 
@@ -157,7 +349,7 @@ code {
 .warning {
   background: var(--warn-bg);
   border: 1px solid var(--warn-border);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   padding: 0.75rem 1rem;
   margin-bottom: 1rem;
 }
@@ -207,4 +399,10 @@ fieldset.plain {
 
 input.invalid {
   border-color: var(--error);
+}
+
+/* Thin, dark scrollbars to match the theme. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
 }

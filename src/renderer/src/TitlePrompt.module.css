@@ -1,14 +1,18 @@
 /* The album-title dialog. */
 
 dialog.title-prompt {
-  border: 1px solid var(--border);
-  border-radius: 10px;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  box-shadow: 0 24px 60px rgb(0 0 0 / 55%), var(--glow);
   padding: 1.25rem 1.5rem;
   width: min(560px, calc(100vw - 2rem));
 }
 
 dialog.title-prompt::backdrop {
-  background: rgb(0 0 0 / 0.4);
+  background: rgb(5 5 10 / 0.65);
+  backdrop-filter: blur(3px);
 }
 
 dialog.title-prompt h2 {

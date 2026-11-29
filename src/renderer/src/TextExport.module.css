@@ -4,7 +4,8 @@ pre.preview {
   max-height: max(12rem, 45vh);
   overflow: auto;
   padding: 0.75rem;
+  background: var(--surface-2);
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   font-size: 0.85rem;
 }

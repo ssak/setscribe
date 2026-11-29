@@ -33,7 +33,7 @@
 
 .tabs label.selected {
   background: var(--accent);
-  color: Canvas;
+  color: var(--accent-ink);
 }
 
 .tabs input {

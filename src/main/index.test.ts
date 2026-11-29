@@ -148,7 +148,8 @@ describe('app startup', () => {
       height: 760,
       minWidth: 640,
       minHeight: 480,
-      show: false
+      show: false,
+      backgroundColor: '#0e0f13'
     })
     const prefs = win.options.webPreferences as Record<string, unknown>
     expect(prefs.contextIsolation).toBe(true)
