@@ -7,7 +7,7 @@
   padding: 0 0.35rem;
   margin-right: 0.4rem;
   letter-spacing: 0.04em;
-  color: var(--accent);
+  color: var(--accent-text);
   background: color-mix(in srgb, var(--accent) 10%, transparent);
   border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
   border-radius: 4px;
