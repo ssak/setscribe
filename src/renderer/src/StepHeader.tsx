@@ -1,3 +1,4 @@
+import { plural } from '../../shared/text'
 import { CheckIcon, FolderIcon, SearchIcon, TagIcon } from './icons'
 import styles from './StepHeader.module.css'
 
@@ -18,6 +19,50 @@ interface Props {
 }
 
 const ICONS = [FolderIcon, SearchIcon, TagIcon]
+
+/**
+ * Describes the three steps from where the work is up to.
+ *
+ * @param state - What's done so far.
+ * @param state.folderName - The chosen folder's name, if any.
+ * @param state.fileCount - Audio files in it.
+ * @param state.show - The open show's artist and date, if one is open.
+ * @param state.problemCount - What must be fixed before writing (with a show open).
+ * @returns The folder, show and tags steps.
+ */
+export function describeSteps({
+  folderName,
+  fileCount,
+  show,
+  problemCount
+}: {
+  folderName: string
+  fileCount: number
+  show: { artist: string; date: string } | null
+  problemCount: number
+}): Pick<Props, 'folder' | 'show' | 'tag'> {
+  return {
+    folder: {
+      label: 'Folder',
+      detail: folderName || 'Choose the show’s files',
+      done: fileCount > 0
+    },
+    show: {
+      label: 'Show',
+      detail: show ? `${show.artist} · ${show.date}` : 'Find it on setlist.fm',
+      done: show !== null
+    },
+    tag: {
+      label: 'Tags',
+      detail: !show
+        ? 'Line up and write'
+        : problemCount > 0
+          ? `${plural(problemCount, 'thing')} to fix`
+          : 'Ready to write',
+      done: show !== null && problemCount === 0
+    }
+  }
+}
 
 /**
  * The app's header: its name, and the three steps (folder, show, tags) with
