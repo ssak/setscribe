@@ -10,5 +10,9 @@ table.files td {
 }
 
 tr.playing td {
-  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  background: color-mix(in srgb, var(--hot) 10%, transparent);
+}
+
+tr.playing td:first-child {
+  box-shadow: inset 3px 0 0 var(--hot);
 }

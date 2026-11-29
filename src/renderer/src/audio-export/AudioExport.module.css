@@ -12,7 +12,8 @@ tr.unpaired td {
   overflow: auto;
   max-height: max(16rem, calc(100vh - 8rem));
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
 }
 
 table.compare thead th {
@@ -55,6 +56,7 @@ table.compare .file-col {
 
 table.compare td.changed {
   background: var(--warn-bg);
+  box-shadow: inset 3px 0 0 var(--accent);
 }
 
 table.compare td.same .new {
@@ -112,44 +114,213 @@ table.compare details dd {
   color: var(--error);
 }
 
+/* The player, docked at the bottom of the window. It glows magenta while
+   something plays. */
 .player {
+  position: fixed;
+  left: 50%;
+  bottom: 0.75rem;
+  transform: translateX(-50%);
+  width: min(1100px, calc(100vw - 1.5rem));
+  box-sizing: border-box;
+  z-index: 20;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.5rem 0.75rem;
-  padding: 0.5rem 0.75rem;
-  margin-bottom: 0.75rem;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  /* Stays in view while scrolling through the files and tracks below. */
-  position: sticky;
-  top: 0.25rem;
-  z-index: 5;
-  background: var(--surface);
-  box-shadow: 0 2px 6px rgb(0 0 0 / 15%);
+  gap: 0.5rem 1rem;
+  padding: 0.6rem 1rem 0.6rem 0.6rem;
+  border: 1px solid var(--border-strong);
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--surface) 82%, transparent);
+  backdrop-filter: blur(14px) saturate(1.3);
+  box-shadow: 0 18px 50px rgb(0 0 0 / 50%);
+  transition:
+    box-shadow 300ms ease,
+    border-color 300ms ease;
 }
 .player[hidden] {
   display: none;
 }
+.player.live {
+  border-color: color-mix(in srgb, var(--hot) 45%, transparent);
+  box-shadow:
+    0 18px 50px rgb(0 0 0 / 50%),
+    var(--glow-hot);
+}
 .player audio {
+  display: none;
+}
+
+button.play-pause {
+  flex: none;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  border-radius: 999px;
+  border: 0;
+  background: linear-gradient(180deg, var(--accent-strong), var(--accent));
+  color: var(--accent-ink);
+  box-shadow: 0 4px 16px color-mix(in srgb, var(--accent) 40%, transparent);
+}
+button.play-pause:hover:not(:disabled) {
+  background: var(--accent-strong);
+  box-shadow: var(--glow);
+}
+button.play-pause svg {
+  width: 14px;
+  height: 14px;
+}
+
+.track {
   flex: 1 1 18rem;
   min-width: 0;
-  height: 2rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
 }
+
+.now-playing {
+  display: flex;
+  align-items: baseline;
+  gap: 0.25rem;
+  min-width: 0;
+  font-size: 0.85rem;
+}
+.state {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex: none;
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.live .state {
+  color: var(--hot);
+}
+.file-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+}
+
+/* Three bouncing bars beside "Playing". */
+.eq {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 0.7rem;
+}
+.eq span {
+  width: 3px;
+  height: 100%;
+  border-radius: 1px;
+  background: var(--hot);
+  transform-origin: bottom;
+  animation: eq 0.9s ease-in-out infinite alternate;
+}
+.eq span:nth-child(2) {
+  animation-delay: -0.3s;
+}
+.eq span:nth-child(3) {
+  animation-delay: -0.6s;
+}
+@keyframes eq {
+  from {
+    transform: scaleY(0.25);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+
+.scrub {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+.time {
+  flex: none;
+  min-width: 2.8rem;
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+.time:last-child {
+  text-align: right;
+}
+
+/* The position slider: an amber fill up to the playhead. */
+.scrub input[type='range'] {
+  flex: 1;
+  min-width: 0;
+  width: auto;
+  height: 1rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  appearance: none;
+  cursor: pointer;
+}
+.scrub input[type='range']:disabled {
+  cursor: default;
+}
+.scrub input[type='range']::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 999px;
+  background: linear-gradient(
+    90deg,
+    var(--accent) var(--progress, 0%),
+    var(--border-strong) var(--progress, 0%)
+  );
+}
+.scrub input[type='range']::-webkit-slider-thumb {
+  appearance: none;
+  width: 12px;
+  height: 12px;
+  margin-top: -4px;
+  border-radius: 999px;
+  background: var(--accent-strong);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent);
+  transition: transform var(--ease);
+}
+.scrub input[type='range']:hover::-webkit-slider-thumb {
+  transform: scale(1.25);
+}
+.scrub input[type='range']:disabled::-webkit-slider-thumb {
+  background: var(--border-strong);
+  box-shadow: none;
+}
+
 .player-buttons {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.4rem 0.6rem;
+  gap: 0.4rem 0.5rem;
 }
-.player p {
+.player-buttons button.icon {
+  position: relative;
+  width: 2.2rem;
+  height: 2.2rem;
+}
+.skip-label {
+  position: absolute;
+  font-size: 0.5rem;
+  font-weight: 700;
+}
+.player-buttons :global(.checkbox) {
+  margin-left: 0.25rem;
+  color: var(--muted);
+}
+.player-error {
   flex-basis: 100%;
   margin: 0;
-}
-.now-playing {
-  font-size: 0.9rem;
-  min-width: 0;
-  overflow-wrap: anywhere;
 }
 .target {
   margin-top: 0.3rem;

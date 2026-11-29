@@ -408,3 +408,8 @@ input.invalid {
   scrollbar-width: thin;
   scrollbar-color: var(--border-strong) transparent;
 }
+
+/* Room under the page for the docked player while it's shown. */
+body:has(.player-dock:not([hidden])) {
+  padding-bottom: 7.5rem;
+}

@@ -181,6 +181,9 @@ export default function App(): React.JSX.Element {
           autoNext={player.autoNext}
           hasNext={player.hasNext}
           onAutoNext={player.setAutoNext}
+          onToggle={() => {
+            if (player.file) player.toggle(player.file)
+          }}
           onSkip={player.skip}
           onNext={player.playNext}
           onStop={player.stop}

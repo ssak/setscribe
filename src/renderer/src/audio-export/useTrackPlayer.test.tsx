@@ -29,6 +29,9 @@ function Harness({ onPlayer }: { onPlayer: (p: TrackPlayer) => void }): React.JS
       autoNext={player.autoNext}
       hasNext={player.hasNext}
       onAutoNext={player.setAutoNext}
+      onToggle={() => {
+        if (player.file) player.toggle(player.file)
+      }}
       onSkip={player.skip}
       onNext={player.playNext}
       onStop={player.stop}
@@ -235,6 +238,9 @@ describe('useTrackPlayer: moving through the folder', () => {
           autoNext={player.autoNext}
           hasNext={player.hasNext}
           onAutoNext={player.setAutoNext}
+          onToggle={() => {
+            if (player.file) player.toggle(player.file)
+          }}
           onSkip={player.skip}
           onNext={player.playNext}
           onStop={player.stop}

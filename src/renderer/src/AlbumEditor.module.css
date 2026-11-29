@@ -24,11 +24,27 @@ table.tracks td {
   padding: 0.2rem 0.4rem;
 }
 
+/* Track fields read like a setlist until hovered or focused. */
 table.tracks input {
   min-width: 0;
   width: 100%;
   box-sizing: border-box;
   padding: 0.3rem 0.4rem;
+  background: transparent;
+  border-color: transparent;
+}
+
+table.tracks input:hover {
+  background: var(--surface-2);
+  border-color: var(--border);
+}
+
+table.tracks input:focus-visible {
+  background: var(--surface-2);
+}
+
+table.tracks input.invalid {
+  border-color: var(--error);
 }
 
 table.tracks input.disc {
@@ -125,5 +141,9 @@ tr.not-song input:not([type='checkbox']):not(.disc) {
 }
 
 tr.playing td {
-  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  background: color-mix(in srgb, var(--hot) 10%, transparent);
+}
+
+tr.playing td:first-child {
+  box-shadow: inset 3px 0 0 var(--hot);
 }
