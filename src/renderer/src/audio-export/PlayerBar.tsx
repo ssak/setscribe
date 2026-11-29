@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { ForwardIcon, NextIcon, StopIcon } from '../icons'
+import { NextIcon, StopIcon } from '../icons'
 import styles from './AudioExport.module.css'
 import { PlayIcon } from './PlayIcon'
 import type { TrackPlayer } from './useTrackPlayer'
@@ -145,13 +145,12 @@ export function PlayerBar({
       <div className={styles.playerButtons}>
         <button
           type="button"
-          className="icon"
+          className={styles.skip}
           aria-label="Skip ahead 30 seconds"
           title="Skip ahead 30 seconds"
           onClick={() => onSkip(30)}
         >
-          <ForwardIcon />
-          <span className={styles.skipLabel}>30</span>
+          +30s
         </button>
         <button
           type="button"

@@ -184,18 +184,3 @@ export function StopIcon(props: LineIconProps): React.JSX.Element {
     </LineIcon>
   )
 }
-
-/**
- * Jump ahead: a clockwise arrow.
- *
- * @param props - See {@link LineIconProps}.
- * @returns The icon.
- */
-export function ForwardIcon(props: LineIconProps): React.JSX.Element {
-  return (
-    <LineIcon {...props}>
-      <path d="M20 12a8 8 0 1 1-2.3-5.7" />
-      <path d="M20 4v5h-5" />
-    </LineIcon>
-  )
-}

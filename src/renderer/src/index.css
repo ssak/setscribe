@@ -166,6 +166,11 @@ textarea {
     background var(--ease);
 }
 
+select {
+  max-width: min(24rem, 100%);
+  text-overflow: ellipsis;
+}
+
 input:hover,
 select:hover,
 textarea:hover {
