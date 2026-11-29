@@ -5,7 +5,7 @@ A desktop app that looks up a concert on [setlist.fm](https://www.setlist.fm) an
 - **Export an Mp3tag import file**: a text file of `date|album|title|track|disc` rows for Mp3tag's _Text file → Tag_ import.
 - **Write tags straight into audio files**: FLAC, MP3, AAC, and AAC or ALAC in M4A. It compares each file's existing tags with the new values field by field and writes only the fields you tick.
 
-It's built for live-recording collections (Grateful Dead tapes in particular). Those folders often have a tuning track, songs split across several files, odd track numbering and typo-ridden titles, and the matching logic is designed around that.
+It's built for live-recording collections (Grateful Dead tapes in particular). Those folders often have a tuning track, songs split across several files, odd track numbering and typo-ridden titles. So the setlist is shown beside the folder's files, row by row, and you line the two up before anything is written.
 
 Built with Electron 45, React 19, TypeScript 6 and electron-vite, with tag writing for MP3/AAC/M4A by [node-taglib-sharp](https://github.com/benrr101/node-taglib-sharp). It's a port and extension of the original Python script, [`legacy/setlist.py`](legacy/setlist.py).
 
@@ -43,9 +43,9 @@ npm run dev
    If the band name is ambiguous ("grateful", "genesis"), you choose from a list of bands with setlist.fm's description of each.
 
 2. Check the album title. If the show doesn't fit `yyyy-mm-dd Venue - City, State`, you're asked for one.
-3. Edit anything in the editor if needed: album title, artist, album artist, date, and the track list (titles, disc numbers, adding, deleting and reordering tracks).
+3. Edit anything in the editor if needed: album title, artist, album artist, date, and the track list (titles, disc numbers, adding and deleting tracks, and dragging tracks into the right order by their handle; ↑/↓ on a focused handle also moves a track).
 4. Choose an export:
-   - **Write to audio files** (the default): pick the show's folder, check the file-to-song pairing and the comparison grid, tick the fields to write, then click **Write**. Click a file's ▶ button to listen to it, to check what it really is before pairing.
+   - **Write to audio files** (the default): pick the show's folder (the dialog starts beside the last folder you opened, and **Recent folders…** reopens one directly), and the folder's files appear beside the tracks, in folder order. Track N is written to file N, so drag tracks (or add ones such as "Tuning") until each sits beside its file; ⚠ marks files whose current title names a different song. Click a file's ▶ button to listen to it. Then check the comparison grid, tick the fields to write, and click **Write**.
    - **Text file for Mp3tag**: copy the rows or save them as a `.txt` file.
 
 ---
@@ -137,7 +137,7 @@ What _can_ run on a server:
 - **Building installers on a build server or CI:** `npm ci && npm test && npm run dist` on runners for each OS (Windows, macOS, Linux), keeping the files under `dist/` as build artifacts. The tests don't need network access or an API key.
 - **Tagging files that live on a NAS or file server:** run the desktop app on a workstation that has the share mounted, and choose the folder on the share. Writes are safe over network shares (see [Safety](#safety)). The app does need write permission on the folder, because it creates a temporary file there.
 
-Running it headless (for example as a scheduled job on a server) isn't supported. Electron needs a display, and choosing pairings and fields is a manual step. The core logic is in plain TypeScript modules that don't depend on the UI (`src/main/audio/`, `src/main/setlistfm.ts`, `src/shared/`), so a command-line or service front end could be built on them. The `setlist.py` script shows that shape.
+Running it headless (for example as a scheduled job on a server) isn't supported. Electron needs a display, and lining tracks up with files and choosing fields are manual steps. The core logic is in plain TypeScript modules that don't depend on the UI (`src/main/audio/`, `src/main/setlistfm.ts`, `src/shared/`), so a command-line or service front end could be built on them. The `setlist.py` script shows that shape.
 
 ---
 
@@ -199,35 +199,37 @@ Electron runs two kinds of process, and this app keeps privileged work in the ma
 The downloaded show becomes an editable album, and both exports use the edited version.
 
 - **Album fields:** album title, artist, album artist (which follows artist while they're equal) and date.
-- **Track list:** edit titles and disc numbers, add, delete and reorder tracks.
+- **Track list:** edit titles and disc numbers, add and delete tracks, and reorder them by dragging a row's handle (mouse, touch or pen) or with ↑/↓ on the focused handle. A line shows where the track will land; Escape cancels a drag.
 - **Numbering:** track numbers always follow list order.
-- **Stable ids:** each track has an id that never changes, so file pairings survive edits.
+- **Stable ids:** each track has an id that never changes, so React keeps rows (and focus) steady while you edit and reorder.
 - **Exports wait for a complete album:** they're disabled while there's no album title, no tracks, or an untitled track. They're disabled rather than hidden, so a chosen folder isn't lost.
 
-### 4. Pairing audio files with songs ([`src/shared/audio-match.ts`](src/shared/audio-match.ts))
+### 4. Choosing the folder ([`src/main/recent-folders.ts`](src/main/recent-folders.ts))
 
-A folder's files rarely line up one-to-one with a setlist. Pairing tries the strongest evidence first and never pairs out of order:
+- The last 10 folders opened are remembered in `recent-folders.json` in the app's user-data folder (e.g. `~/.config/setlistapp` on Linux, `%APPDATA%\setlistapp` on Windows). Folders that no longer exist are left out of the menu.
+- **Recent folders…** reopens one without the dialog. The main process only opens folders that are in that list, so the page can't ask for an arbitrary path.
+- The folder dialog starts in the parent of the last folder opened, since shows usually sit side by side.
+- On Windows and macOS the folder is also added to the system's recent items. The Linux (GTK) dialog's own _Recent_ list doesn't include folders chosen this way, hence the app's own menu.
 
-1. **Existing titles, in order.** Files and songs are aligned like a diff: the pairing keeps both lists in order and maximises total title similarity.
-   - _Similarity_ ignores case, punctuation, accents and filler words.
-   - It accepts subsets: "You Ain't Woman Enough" matches "…(to Take My Man)".
-   - It tolerates one typo per word of five or more letters: "Unclde" matches "Uncle".
-   - Matches scoring below 0.6 are ignored.
-   - Between two confident matches, leftover files and songs are paired in order _only if their counts are equal_. Files titled tuning, crowd, banter and the like are never filled in this way.
+### 5. Pairing audio files with tracks ([`src/renderer/src/audio-export/pairing.ts`](src/renderer/src/audio-export/pairing.ts))
 
-   This places tuning tracks and songs split across files correctly. On gd85-09-03, for example, all 19 songs pair correctly, and the tuning track plus the two _Cryptical Envelopment_ parts of _That's It for the Other One_ are left for you.
+Pairing is by position: once a folder is chosen, its files are listed to the right of the track list in folder order (natural file-name order), and **track N is written to file N**. Nothing is guessed, so you always see exactly what goes where.
 
-2. **Track numbers,** used if titles confidently place fewer than half the songs (for example missing titles, or "Track 01").
-   - The number comes from the `TRACKNUMBER`/`DISCNUMBER` tags, or failing that the file name (`d1t03`, `1-03`, `03 Title`, `t03`).
-   - Combined disc/track numbers such as `TRACKNUMBER=302` (disc 3, track 2, as used by many tapers and Roon) are decoded.
-   - Per-disc numbering (d1t01…, d2t01…) is made continuous.
-   - If the file names alone pair more files than the tags do, the names win.
-3. **You decide the rest.** Each file has a song picker, with _Reset to automatic matching_ to undo your changes.
-   - Anything doubtful is left as _don't tag_.
-   - Writing is blocked while two files point to the same song.
-   - A banner warns when the folder's file count differs from the setlist's track count.
+- **Lining up:** drag a track (or press ↑/↓ on its handle) to move it beside the right file. Add tracks for files that aren't songs, such as tuning or crowd noise, or for a song split across two files.
+- **Extra files** (more files than tracks) are listed below the tracks and aren't tagged. **Extra tracks** show "No file in this position".
+- **Unreadable files** keep their place in the order but aren't written.
+- **Title check** ([`src/shared/audio-match.ts`](src/shared/audio-match.ts)): each file's current title is compared with the track beside it, and ⚠ marks the files where they differ. A banner counts them.
+  - _Similarity_ ignores case, punctuation, accents and filler words.
+  - It accepts subsets: "You Ain't Woman Enough" matches "…(to Take My Man)".
+  - It tolerates one typo per word of five or more letters: "Unclde" matches "Uncle".
+  - Titles scoring below 0.6 count as different songs.
 
-### 5. Comparing and writing tags
+  On gd85-09-03, for example, the first file is a tuning track, so every row is flagged until a "Tuning" track is added at the top (and the two _Cryptical Envelopment_ parts of _That's It for the Other One_ get tracks of their own).
+
+- **Track numbers shown:** each file's own number comes from the `TRACKNUMBER`/`DISCNUMBER` tags, or failing that the file name (`d1t03`, `1-03`, `03 Title`, `t03`). Combined numbers such as `TRACKNUMBER=302` (disc 3, track 2) are decoded. These are shown for reference only; the written numbers follow the track list.
+- **Count check:** a banner warns when the folder's file count differs from the setlist's track count.
+
+### 6. Comparing and writing tags
 
 The comparison grid shows, for each file and field, the new value and the file's current value. Changed cells are highlighted and the old value is struck through.
 
@@ -292,6 +294,7 @@ src/
       convert.ts             setlist.fm data → tracks, show details, summaries
       api-types.ts           setlist.fm response shapes
     audio-folder.ts          AudioFolderSession: scan the picked folder, write tags into it
+    recent-folders.ts        remembers recently opened folders (user-data JSON)
     text-export.ts           save the Mp3tag text file
     track-protocol.ts        serves the picked folder's audio files to the player (setlist-audio://)
     audio/
@@ -312,10 +315,13 @@ src/
     YearBrowser.tsx          years with show counts, expandable
     ShowList.tsx             shows in date order with Open buttons
     AlbumEditor.tsx          editable album and track list
+    useTrackDrag.ts          drag (and ↑/↓) to reorder the track list
     AudioExport.tsx          the audio export, built from audio-export/:
-    audio-export/            usePairing, useFieldSelection, useTrackPlayer, pairing.ts,
-                             FolderBar, PairingNotes, SelectionBar, WriteBar, PlayerBar,
-                             CompareGrid, CompareCell
+    audio-export/            pairing.ts (pure pairing and write summary), useAudioFolder,
+                             useFieldSelection, useTrackPlayer, FileCells (files beside
+                             tracks), FileDetails, FolderBar, PairingNotes, SelectionBar,
+                             WriteBar, PlayerBar, CompareGrid, CompareCell
+    ProblemsNote.tsx         what to fix before exporting
     TextExport.tsx           Mp3tag rows: preview, copy, save
     TitlePrompt.tsx          album-title dialog
     index.css                shared styles: theme, layout, form controls, utility classes
@@ -326,7 +332,7 @@ src/
     dates.ts                 the date box, setlist.fm dates
     album-title.ts           "yyyy-mm-dd Venue - City, State" rules
     mp3tag.ts                Mp3tag rows
-    audio-match.ts           pairing files with songs (titles, numbers, file names)
+    audio-match.ts           track numbers from tags and names; title similarity
     tag-fields.ts            the fields written, comparison helpers
     text.ts                  plural helpers
     defaults.ts              the default band
@@ -349,14 +355,14 @@ Tests sit next to the code they cover (`*.test.ts` / `*.test.tsx`). Shared helpe
 
 ## Troubleshooting
 
-| Symptom                                                           | Cause / fix                                                                                                                                     |
-| ----------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| "Set the SETLISTFM_API_KEY environment variable…"                 | The app was started without the key. See [the API key section](#the-setlistfm-api-key).                                                         |
-| "setlist.fm rejected the API key"                                 | The key is wrong or revoked; check it on setlist.fm.                                                                                            |
-| "Couldn't reach setlist.fm…" / "…didn't answer within 15 seconds" | You're offline, or a firewall or proxy is blocking `api.setlist.fm`.                                                                            |
-| "No shows found for … in/on …"                                    | setlist.fm has no show for that band and date. Check the date, or leave it empty to browse the band's years.                                    |
-| `npm run dev`: "Electron uninstall"                               | Electron's binary didn't download: `node node_modules/electron/install.js`.                                                                     |
-| WSL: `libnspr4.so: cannot open shared object file`                | `sudo apt install -y libnss3 libnspr4 libasound2t64`                                                                                            |
-| Files pair with the wrong songs                                   | Check the pairing column before writing, and use the song pickers. Matching uses titles first; files with no titles fall back to track numbers. |
-| A write fails with "…didn't save correctly"                       | The read-back check caught a value the format couldn't store (e.g. track number 0). The original file is unchanged.                             |
-| A write fails with `EBUSY` / `EPERM`                              | Another program (a player, Roon, Mp3tag) has the file open, or the folder is read-only. Close it and try again.                                 |
+| Symptom                                                           | Cause / fix                                                                                                         |
+| ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| "Set the SETLISTFM_API_KEY environment variable…"                 | The app was started without the key. See [the API key section](#the-setlistfm-api-key).                             |
+| "setlist.fm rejected the API key"                                 | The key is wrong or revoked; check it on setlist.fm.                                                                |
+| "Couldn't reach setlist.fm…" / "…didn't answer within 15 seconds" | You're offline, or a firewall or proxy is blocking `api.setlist.fm`.                                                |
+| "No shows found for … in/on …"                                    | setlist.fm has no show for that band and date. Check the date, or leave it empty to browse the band's years.        |
+| `npm run dev`: "Electron uninstall"                               | Electron's binary didn't download: `node node_modules/electron/install.js`.                                         |
+| WSL: `libnspr4.so: cannot open shared object file`                | `sudo apt install -y libnss3 libnspr4 libasound2t64`                                                                |
+| Files pair with the wrong songs                                   | Track N goes into file N. Drag tracks until each sits beside its file; ⚠ marks files whose current title differs.   |
+| A write fails with "…didn't save correctly"                       | The read-back check caught a value the format couldn't store (e.g. track number 0). The original file is unchanged. |
+| A write fails with `EBUSY` / `EPERM`                              | Another program (a player, Roon, Mp3tag) has the file open, or the folder is read-only. Close it and try again.     |

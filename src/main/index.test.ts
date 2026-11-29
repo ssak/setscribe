@@ -29,6 +29,7 @@ const m = vi.hoisted(() => {
     FakeWindow,
     app: {
       isPackaged: false,
+      getPath: vi.fn((name: string) => `/fake/${name}`),
       whenReady: vi.fn(() => Promise.resolve()),
       on: vi.fn((event: string, fn: () => void) => appHandlers.set(event, fn)),
       quit: vi.fn()
@@ -104,6 +105,8 @@ describe('app startup', () => {
     // Modules are reloaded per test, so compare class names rather than identities.
     expect(services.setlist.constructor.name).toBe('SetlistService')
     expect(services.folders.constructor.name).toBe('AudioFolderSession')
+    // Recent folders are remembered in the app's user-data folder.
+    expect(services.folders.recent.file).toBe('/fake/userData/recent-folders.json')
     expect(m.installExtension).toHaveBeenCalledWith('react-devtools', {
       loadExtensionOptions: { allowFileAccess: true }
     })

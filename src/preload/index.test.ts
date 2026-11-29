@@ -53,7 +53,14 @@ describe('preload bridge', () => {
       'shows',
       'yearRange'
     ])
-    expect(Object.keys(api.audio).sort()).toEqual(['onProgress', 'pickFolder', 'rescan', 'write'])
+    expect(Object.keys(api.audio).sort()).toEqual([
+      'onProgress',
+      'openRecent',
+      'pickFolder',
+      'recentFolders',
+      'rescan',
+      'write'
+    ])
   })
 
   it.each([
@@ -85,6 +92,8 @@ describe('preload bridge', () => {
     ['setlist.open', () => api.setlist.open('id1', 'GD'), 'setlist:open', ['id1', 'GD']],
     ['setlist.saveText', () => api.setlist.saveText(request), 'setlist:save-text', [request]],
     ['audio.pickFolder', () => api.audio.pickFolder(), 'audio:pick-folder', []],
+    ['audio.recentFolders', () => api.audio.recentFolders(), 'audio:recent-folders', []],
+    ['audio.openRecent', () => api.audio.openRecent('/m/s'), 'audio:open-recent', ['/m/s']],
     ['audio.rescan', () => api.audio.rescan(), 'audio:rescan', []],
     [
       'audio.write',

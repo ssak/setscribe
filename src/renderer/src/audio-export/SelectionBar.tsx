@@ -8,11 +8,10 @@ interface Props {
   disabled: boolean
   onSelectAll: (on: boolean) => void
   onSelectChanged: () => void
-  onResetPairing: () => void
 }
 
 /**
- * Bulk selection and pairing controls above the grid.
+ * Bulk selection controls above the grid.
  *
  * @param props - The component's props.
  * @param props.total - Number of selectable cells.
@@ -20,7 +19,6 @@ interface Props {
  * @param props.disabled - Whether the controls are locked (while writing).
  * @param props.onSelectAll - Called to tick (true) or untick (false) everything.
  * @param props.onSelectChanged - Called to tick only values that would change.
- * @param props.onResetPairing - Called to go back to the automatic pairing.
  * @returns The bar.
  */
 export function SelectionBar({
@@ -28,8 +26,7 @@ export function SelectionBar({
   selected,
   disabled,
   onSelectAll,
-  onSelectChanged,
-  onResetPairing
+  onSelectChanged
 }: Props): React.JSX.Element {
   return (
     <div className={`actions ${styles.toolbar}`}>
@@ -45,9 +42,6 @@ export function SelectionBar({
       </label>
       <button onClick={onSelectChanged} disabled={disabled || total === 0}>
         Select changed only
-      </button>
-      <button onClick={onResetPairing} disabled={disabled}>
-        Reset to automatic matching
       </button>
     </div>
   )

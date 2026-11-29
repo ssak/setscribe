@@ -1,7 +1,7 @@
 // The audio folder the user picked: scanning it, and writing tags into it.
 
-import { join } from 'node:path'
-import { dialog, type BrowserWindow } from 'electron'
+import { dirname, join } from 'node:path'
+import { app, dialog, type BrowserWindow } from 'electron'
 import { parseNumbersFromName, parseTrackTags } from '../shared/audio-match'
 import type { WriteProgress } from '../shared/ipc'
 import type {
@@ -11,6 +11,7 @@ import type {
   AudioWriteResult
 } from '../shared/types'
 import { detectFormat, listAudioFiles, readAudioTags, writeAudioTags } from './audio'
+import { RecentFolders } from './recent-folders'
 
 /**
  * Reads every audio file in a folder: its format (from content, else
@@ -63,30 +64,79 @@ export async function scanFolder(folder: string): Promise<AudioFolder> {
 }
 
 /**
- * The folder picked in the folder dialog. Only that folder may be written to,
- * and only audio files found in it.
+ * The folder picked in the folder dialog (or reopened from the recent list).
+ * Only that folder may be written to, and only audio files found in it.
  */
 export class AudioFolderSession {
   private folder: string | null = null
 
   /**
-   * Shows a folder picker and scans the chosen folder, which becomes the one
-   * this session may write to.
+   * @param recent - Where recently opened folders are remembered (in memory only by default).
+   */
+  constructor(private readonly recent: RecentFolders = new RecentFolders(null)) {}
+
+  /**
+   * Shows a folder picker, starting beside the last folder opened, and scans
+   * the chosen folder, which becomes the one this session may write to.
    *
    * @param win - Window to attach the dialog to (null: no parent).
    * @returns The scanned folder, or null if the user cancelled.
    */
   async pick(win: BrowserWindow | null): Promise<AudioFolder | null> {
+    const [last] = await this.recent.list()
     const options: Electron.OpenDialogOptions = {
       title: 'Choose the folder with this show’s audio files',
-      properties: ['openDirectory']
+      properties: ['openDirectory'],
+      // Shows usually sit side by side, so start in the last show's parent folder.
+      ...(last ? { defaultPath: dirname(last) } : {})
     }
     const { canceled, filePaths } = win
       ? await dialog.showOpenDialog(win, options)
       : await dialog.showOpenDialog(options)
     if (canceled || !filePaths[0]) return null
-    this.folder = filePaths[0]
-    return scanFolder(this.folder)
+    return this.use(filePaths[0])
+  }
+
+  /**
+   * Opens a folder from the recent list without the dialog. Only folders the
+   * user has picked before are allowed.
+   *
+   * @param folder - Absolute path, as listed by {@link recentFolders}.
+   * @returns The scanned folder.
+   * @throws If the folder isn't in the recent list, or no longer exists.
+   */
+  async openRecent(folder: string): Promise<AudioFolder> {
+    const status = await this.recent.status(folder)
+    if (status === 'unknown') {
+      throw new Error('That folder isn’t in the recent list. Choose it with “Choose folder…”.')
+    }
+    if (status === 'gone') throw new Error(`The folder “${folder}” can’t be found any more.`)
+    return this.use(folder)
+  }
+
+  /**
+   * Lists recently opened folders that still exist.
+   *
+   * @returns Folder paths, newest first.
+   */
+  recentFolders(): Promise<string[]> {
+    return this.recent.list()
+  }
+
+  /**
+   * Makes a folder the chosen one, remembers it, and scans it.
+   *
+   * @param folder - Absolute path.
+   * @returns The scanned folder.
+   * @throws If the folder can't be listed.
+   */
+  private async use(folder: string): Promise<AudioFolder> {
+    this.folder = folder
+    const scanned = await scanFolder(folder)
+    await this.recent.add(folder)
+    // Also lists it in the system's recent items where supported (Windows, macOS).
+    app.addRecentDocument?.(folder)
+    return scanned
   }
 
   /**

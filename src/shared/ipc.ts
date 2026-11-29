@@ -23,6 +23,8 @@ export interface IpcChannels {
   'setlist:open': (id: string, artist: string) => LookupResult
   'setlist:save-text': (album: Album) => string | null
   'audio:pick-folder': () => AudioFolder | null
+  'audio:recent-folders': () => string[]
+  'audio:open-recent': (folder: string) => AudioFolder
   'audio:rescan': () => AudioFolder | null
   'audio:write': (request: AudioWriteRequest) => AudioWriteResult[]
 }

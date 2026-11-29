@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -37,7 +37,10 @@ const m = vi.hoisted(() => ({
 }))
 
 vi.mock('electron', () => ({
-  app: { getPath: (name: string) => (name === 'documents' ? m.documents : '/tmp') },
+  app: {
+    getPath: (name: string) => (name === 'documents' ? m.documents : '/tmp'),
+    addRecentDocument: vi.fn()
+  },
   BrowserWindow: { fromWebContents: () => m.window },
   dialog: { showSaveDialog: m.showSaveDialog, showOpenDialog: m.showOpenDialog },
   ipcMain: { handle: (channel: string, fn: Handler) => m.handlers.set(channel, fn) }
@@ -107,7 +110,9 @@ async function pickFolder(): Promise<{ folder: string; files: unknown[] }> {
 describe('registerIpcHandlers', () => {
   it('registers every IPC channel', () => {
     expect([...m.handlers.keys()].sort()).toEqual([
+      'audio:open-recent',
       'audio:pick-folder',
+      'audio:recent-folders',
       'audio:rescan',
       'audio:write',
       'setlist:count-year',
@@ -222,6 +227,50 @@ describe('setlist:save-text', () => {
   ])('rejects %s', async (_label, req, message) => {
     await expect(invoke('setlist:save-text', req)).rejects.toThrow(message)
     expect(m.showSaveDialog).not.toHaveBeenCalled()
+  })
+})
+
+describe('recent folders', () => {
+  it('lists folders picked before, and starts the next picker beside the last one', async () => {
+    expect(await invoke('audio:recent-folders')).toEqual([])
+    expect(m.showOpenDialog.mock.calls.length).toBe(0)
+    await pickFolder()
+    expect(m.showOpenDialog.mock.calls[0][1].defaultPath).toBeUndefined()
+    expect(await invoke('audio:recent-folders')).toEqual([dir])
+    await pickFolder()
+    expect(m.showOpenDialog.mock.calls[1][1].defaultPath).toBe(join(dir, '..'))
+  })
+
+  it('reopens a recent folder without the picker, which can then be written to', async () => {
+    await writeFile(join(dir, '01.flac'), makeFlac().file)
+    await pickFolder()
+    m.showOpenDialog.mockClear()
+    const opened = (await invoke('audio:open-recent', dir)) as { folder: string; files: unknown[] }
+    expect(opened.folder).toBe(dir)
+    expect(opened.files).toHaveLength(1)
+    expect(m.showOpenDialog).not.toHaveBeenCalled()
+    await expect(
+      invoke('audio:write', { folder: dir, files: [{ file: '01.flac', tags: { TITLE: 'T' } }] })
+    ).resolves.toEqual([{ file: '01.flac', ok: true }])
+  })
+
+  it('says when a recent folder has since been removed', async () => {
+    const show = join(dir, 'show')
+    await mkdir(show)
+    m.showOpenDialog.mockResolvedValueOnce({ canceled: false, filePaths: [show] })
+    await invoke('audio:pick-folder')
+    await rm(show, { recursive: true })
+    expect(await invoke('audio:recent-folders')).toEqual([])
+    await expect(invoke('audio:open-recent', show)).rejects.toThrow(
+      `The folder “${show}” can’t be found any more.`
+    )
+  })
+
+  it('refuses to open a folder that wasn’t picked before', async () => {
+    await expect(invoke('audio:open-recent', tmpdir())).rejects.toThrow(
+      'That folder isn’t in the recent list'
+    )
+    await expect(invoke('audio:open-recent', '')).rejects.toThrow()
   })
 })
 

@@ -5,7 +5,7 @@ import { makeFlac } from './test-utils/flac-fixture'
 import { useTempDir } from './test-utils/temp-dir'
 
 const showOpenDialog = vi.hoisted(() => vi.fn())
-vi.mock('electron', () => ({ dialog: { showOpenDialog } }))
+vi.mock('electron', () => ({ app: { addRecentDocument: vi.fn() }, dialog: { showOpenDialog } }))
 
 const { AudioFolderSession } = await import('./audio-folder')
 const dir = useTempDir()

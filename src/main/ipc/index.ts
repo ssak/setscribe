@@ -35,6 +35,8 @@ export function registerIpcHandlers({ setlist, folders }: Services): void {
   handle('setlist:open', (_e, id, artist) => setlist.open(id, artist))
   handle('setlist:save-text', (e, album) => saveTextFile(windowOf(e), album))
   handle('audio:pick-folder', (e) => folders.pick(windowOf(e)))
+  handle('audio:recent-folders', () => folders.recentFolders())
+  handle('audio:open-recent', (_e, folder) => folders.openRecent(folder))
   handle('audio:rescan', () => folders.rescan())
   handle('audio:write', (e, request) =>
     folders.write(request, (progress) => e.sender.send(WRITE_PROGRESS, progress))

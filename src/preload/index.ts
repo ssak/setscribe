@@ -100,6 +100,19 @@ const api = {
      */
     pickFolder: (): Promise<AudioFolder | null> => call('audio:pick-folder'),
     /**
+     * Lists folders opened recently (newest first) that still exist.
+     *
+     * @returns Folder paths.
+     */
+    recentFolders: (): Promise<string[]> => call('audio:recent-folders'),
+    /**
+     * Reopens a recently opened folder without the folder picker.
+     *
+     * @param folder - A path from {@link recentFolders}.
+     * @returns The folder's files, as for pickFolder.
+     */
+    openRecent: (folder: string): Promise<AudioFolder> => call('audio:open-recent', folder),
+    /**
      * Reads the chosen folder again (e.g. after writing).
      *
      * @returns The folder's files, or null if no folder has been chosen.

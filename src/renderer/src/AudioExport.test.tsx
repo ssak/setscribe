@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { useState } from 'react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AudioFileInfo } from '../../shared/types'
 import type { AudioFolder } from '../../shared/types'
 import type { EditableAlbum } from './album'
@@ -37,8 +38,8 @@ const files: AudioFileInfo[] = [
     }
   },
   { name: 'gd77d1t02.flac', trackNumber: 2, discNumber: 1, numberSource: 'filename', tags: {} },
-  { name: 'extra.flac', title: 'Crowd', tags: { TITLE: ['Crowd'] } },
-  { name: 'bad.flac', trackNumber: 3, numberSource: 'filename', error: 'Not a FLAC file' }
+  { name: 'bad.flac', trackNumber: 3, numberSource: 'filename', error: 'Not a FLAC file' },
+  { name: 'extra.flac', title: 'Crowd', tags: { TITLE: ['Crowd'] } }
 ]
 const folder: AudioFolder = { folder: '/music/gd77-05-08', files }
 
@@ -47,22 +48,46 @@ beforeEach(() => {
   mock = mockApi()
 })
 
+/**
+ * Renders the panel with a fixed album (rerender to change it).
+ *
+ * @param a - The album.
+ * @param problems - Problems blocking the export.
+ * @returns The render result.
+ */
+function view(a: EditableAlbum = album, problems: string[] = []): ReturnType<typeof render> {
+  return render(<AudioExport album={a} onChange={vi.fn()} problems={problems} />)
+}
+
+/**
+ * Renders the panel with the album in real state, so editor changes apply.
+ *
+ * @returns Nothing.
+ */
+function Harness(): React.JSX.Element {
+  const [a, setA] = useState(album)
+  return <AudioExport album={a} onChange={setA} problems={[]} />
+}
+
 async function openFolder(
   f: AudioFolder = folder,
   a: EditableAlbum = album
 ): Promise<ReturnType<typeof userEvent.setup> & { rerender: (a: EditableAlbum) => void }> {
   const user = userEvent.setup()
   mock.api.audio.pickFolder.mockResolvedValueOnce(f)
-  const { rerender } = render(<AudioExport album={a} />)
+  const { rerender } = view(a)
   await user.click(screen.getByRole('button', { name: 'Choose folder…' }))
-  await screen.findByRole('table')
+  await screen.findByRole('table', { name: 'Compare tags' })
   return Object.assign(user, {
-    rerender: (next: EditableAlbum) => rerender(<AudioExport album={next} />)
+    rerender: (next: EditableAlbum) =>
+      rerender(<AudioExport album={next} onChange={vi.fn()} problems={[]} />)
   })
 }
 
-const select = (file: string): HTMLSelectElement =>
-  screen.getByRole('combobox', { name: `Song for ${file}` })
+const grid = (): HTMLElement => screen.getByRole('table', { name: 'Compare tags' })
+/** The track list row for track N. */
+const trackRow = (n: number): HTMLElement =>
+  screen.getByLabelText(`Title of track ${n}`).closest('tr')!
 const box = (field: string, file: string): HTMLInputElement =>
   screen.getByRole('checkbox', { name: `Write ${field} for ${file}` })
 const cell = (field: string, file: string): HTMLElement => box(field, file).closest('td')!
@@ -70,29 +95,31 @@ const columnBox = (field: string): HTMLInputElement =>
   screen.getByRole('checkbox', { name: `Select all ${field}` })
 const selectAll = (): HTMLInputElement => screen.getByRole('checkbox', { name: 'Select all' })
 const writeButton = (): HTMLElement => screen.getByRole('button', { name: /^Write \d+ fields? to/ })
-const row = (file: string): HTMLElement => screen.getByText(file).closest('tr')!
+/** The compare grid row for a file. */
+const row = (file: string): HTMLElement => within(grid()).getByText(file).closest('tr')!
 
 // ---------------------------------------------------------------------------
 
 describe('AudioExport: choosing a folder', () => {
   it('starts with just the folder button', () => {
-    render(<AudioExport album={album} />)
+    view()
     expect(screen.getByRole('button', { name: 'Choose folder…' })).toBeInTheDocument()
-    expect(screen.queryByRole('table')).not.toBeInTheDocument()
+    expect(screen.queryByRole('table', { name: 'Compare tags' })).not.toBeInTheDocument()
+    expect(screen.queryByText('File it’s written to')).not.toBeInTheDocument()
   })
 
   it('does nothing when the picker is cancelled', async () => {
     const user = userEvent.setup()
     mock.api.audio.pickFolder.mockResolvedValueOnce(null)
-    render(<AudioExport album={album} />)
+    view()
     await user.click(screen.getByRole('button', { name: 'Choose folder…' }))
-    expect(screen.queryByRole('table')).not.toBeInTheDocument()
+    expect(screen.queryByRole('table', { name: 'Compare tags' })).not.toBeInTheDocument()
   })
 
   it('shows an error from the picker', async () => {
     const user = userEvent.setup()
     mock.api.audio.pickFolder.mockRejectedValueOnce(new Error('EACCES'))
-    render(<AudioExport album={album} />)
+    view()
     await user.click(screen.getByRole('button', { name: 'Choose folder…' }))
     expect(await screen.findByText('EACCES')).toBeInTheDocument()
   })
@@ -100,12 +127,85 @@ describe('AudioExport: choosing a folder', () => {
   it('says when the folder has no audio files', async () => {
     const user = userEvent.setup()
     mock.api.audio.pickFolder.mockResolvedValueOnce({ folder: '/empty', files: [] })
-    render(<AudioExport album={album} />)
+    view()
     await user.click(screen.getByRole('button', { name: 'Choose folder…' }))
     expect(
       await screen.findByText('There are no audio files (FLAC, MP3, AAC, M4A) in that folder.')
     ).toBeInTheDocument()
     expect(screen.getByText('/empty')).toBeInTheDocument()
+  })
+})
+
+describe('AudioExport: recent folders', () => {
+  const recentMenu = (): HTMLSelectElement =>
+    screen.getByRole('combobox', { name: 'Recent folders' })
+
+  it('offers no menu until a folder has been opened', async () => {
+    view()
+    await act(async () => {})
+    expect(mock.api.audio.recentFolders).toHaveBeenCalledOnce()
+    expect(screen.queryByRole('combobox', { name: 'Recent folders' })).toBeNull()
+  })
+
+  it('lists folders opened before, by name and location', async () => {
+    mock.api.audio.recentFolders.mockResolvedValue(['/music/gd77-05-08', '/music/gd85-09-03'])
+    view()
+    await screen.findByRole('combobox', { name: 'Recent folders' })
+    expect(
+      within(recentMenu())
+        .getAllByRole('option')
+        .map((o) => o.textContent)
+    ).toEqual(['Recent folders…', 'gd77-05-08  —  /music', 'gd85-09-03  —  /music'])
+  })
+
+  it('reopens a recent folder without the picker', async () => {
+    const user = userEvent.setup()
+    mock.api.audio.recentFolders.mockResolvedValue(['/music/gd77-05-08'])
+    mock.api.audio.openRecent.mockResolvedValueOnce(folder)
+    view()
+    await user.selectOptions(
+      await screen.findByRole('combobox', { name: 'Recent folders' }),
+      '/music/gd77-05-08'
+    )
+    await screen.findByRole('table', { name: 'Compare tags' })
+    expect(mock.api.audio.openRecent).toHaveBeenCalledWith('/music/gd77-05-08')
+    expect(mock.api.audio.pickFolder).not.toHaveBeenCalled()
+    expect(writeButton()).toHaveTextContent('Write 18 fields to 2 files')
+    // The open folder isn't offered again.
+    expect(screen.queryByRole('combobox', { name: 'Recent folders' })).toBeNull()
+  })
+
+  it('refreshes the menu after a folder is chosen', async () => {
+    mock.api.audio.recentFolders
+      .mockResolvedValueOnce([])
+      .mockResolvedValue(['/music/gd77-05-08', '/music/older'])
+    await openFolder()
+    await screen.findByRole('combobox', { name: 'Recent folders' })
+    expect(within(recentMenu()).getAllByRole('option')).toHaveLength(2)
+  })
+
+  it('shows why a recent folder couldn’t be opened', async () => {
+    const user = userEvent.setup()
+    mock.api.audio.recentFolders.mockResolvedValue(['/music/gone'])
+    mock.api.audio.openRecent.mockRejectedValueOnce(
+      new Error('The folder “/music/gone” can’t be found any more.')
+    )
+    view()
+    await user.selectOptions(
+      await screen.findByRole('combobox', { name: 'Recent folders' }),
+      '/music/gone'
+    )
+    expect(
+      await screen.findByText('The folder “/music/gone” can’t be found any more.')
+    ).toBeInTheDocument()
+  })
+
+  it('carries on without the menu if the list can’t be read', async () => {
+    mock.api.audio.recentFolders.mockRejectedValue(new Error('nope'))
+    view()
+    await act(async () => {})
+    expect(screen.getByRole('button', { name: 'Choose folder…' })).toBeEnabled()
+    expect(screen.queryByText('nope')).toBeNull()
   })
 })
 
@@ -121,7 +221,7 @@ describe('AudioExport: track count check', () => {
     expect(mismatch()).toHaveTextContent(
       'Track count doesn’t match: the setlist has 3 tracks but the folder has 4 audio files (1 can’t be read).'
     )
-    expect(mismatch()).toHaveTextContent('Add the missing tracks above, or set the extra files')
+    expect(mismatch()).toHaveTextContent('Add tracks for the extra files')
   })
 
   it('alerts when the folder has fewer files than tracks', async () => {
@@ -129,7 +229,7 @@ describe('AudioExport: track count check', () => {
     expect(mismatch()).toHaveTextContent(
       'the setlist has 3 tracks but the folder has 1 audio file.'
     )
-    expect(mismatch()).toHaveTextContent('Delete the extra tracks above')
+    expect(mismatch()).toHaveTextContent('Delete the extra tracks')
   })
 
   it('does not alert when the counts match', async () => {
@@ -148,7 +248,7 @@ describe('AudioExport: track count check', () => {
   })
 
   it('does not check before a folder is chosen', () => {
-    render(<AudioExport album={album} />)
+    view()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 })
@@ -185,128 +285,125 @@ describe('AudioExport: file formats', () => {
   })
 })
 
-describe('AudioExport: matching by existing titles', () => {
-  it('places a tuning track using the titles and says how it matched', async () => {
-    await openFolder({
-      folder: '/f',
-      files: [
-        { name: 't01.flac', title: 'tuning', trackNumber: 1, tags: { TITLE: ['tuning'] } },
-        ...album.tracks.map((t) => ({
-          name: `t0${t.track + 1}.flac`,
-          title: t.title,
-          trackNumber: t.track + 1,
-          tags: { TITLE: [t.title] }
-        }))
-      ]
-    })
-    expect(
-      screen.getByText(
-        /^3 of 4 files matched in order, using the files’ existing titles to place tuning tracks and split songs/
-      )
-    ).toBeInTheDocument()
-    expect(select('t01.flac')).toHaveValue('')
-    expect(select('t02.flac')).toHaveValue('1')
-    expect(select('t04.flac')).toHaveValue('3')
+describe('AudioExport: tracks beside their files', () => {
+  it('shows each track beside the file in the same position', async () => {
+    await openFolder()
+    expect(screen.getByRole('columnheader', { name: 'File it’s written to' })).toBeInTheDocument()
+    expect(within(trackRow(1)).getByText('01.flac')).toBeInTheDocument()
+    expect(within(trackRow(2)).getByText('gd77d1t02.flac')).toBeInTheDocument()
+    expect(within(trackRow(3)).getByText('bad.flac')).toBeInTheDocument()
+    expect(within(trackRow(3)).getByText('Can’t read: Not a FLAC file')).toBeInTheDocument()
+    expect(screen.getByText(/^Each track is written to the file beside it/)).toBeInTheDocument()
   })
-})
 
-describe('AudioExport: matching by file name', () => {
-  it('says when the file names were used because the tags didn’t line up', async () => {
+  it('shows each file’s number, codec and current title beside its track', async () => {
+    await openFolder()
+    expect(within(trackRow(1)).getByText('t1 (tag)')).toBeInTheDocument()
+    expect(within(trackRow(2)).getByText('d1 t2 (name)')).toBeInTheDocument()
+    expect(within(trackRow(1)).getByText('Wrong title')).toBeInTheDocument()
+    expect(within(trackRow(2)).getAllByRole('cell').at(-1)).toHaveTextContent('—')
+  })
+
+  it('lists extra files below the tracks, untagged', async () => {
+    await openFolder()
+    const extra = screen.getByText('No track for this file, so it won’t be tagged').closest('tr')!
+    expect(within(extra).getByText('extra.flac')).toBeInTheDocument()
+    expect(within(row('extra.flac')).getByText('Not tagged (no track for it)')).toBeInTheDocument()
+  })
+
+  it('says when a track has no file in its position', async () => {
+    await openFolder({ folder: '/f', files: [{ name: '1.flac', tags: {} }] })
+    expect(within(trackRow(2)).getByText('No file in this position')).toBeInTheDocument()
+    expect(within(trackRow(3)).getByText('No file in this position')).toBeInTheDocument()
+  })
+
+  it('flags a file whose current title names a different song', async () => {
+    await openFolder()
+    const titleCell = within(trackRow(1)).getByText('Wrong title').closest('td')!
+    expect(titleCell).toHaveClass('mismatch')
+    expect(titleCell).toHaveTextContent('⚠')
+    expect(within(trackRow(2)).queryByText('⚠')).toBeNull()
+    expect(screen.getByRole('status', { name: 'Title mismatches' })).toHaveTextContent(
+      '1 file’s current title doesn’t match the track beside it (marked ⚠).'
+    )
+  })
+
+  it('doesn’t flag files whose titles match', async () => {
     await openFolder({
       folder: '/f',
       files: album.tracks.map((t) => ({
-        name: `d1t0${t.track}.flac`,
-        trackNumber: 9000 + t.track,
-        numberSource: 'tag' as const
+        name: `${t.track}.flac`,
+        title: t.title.toUpperCase(),
+        tags: { TITLE: [t.title.toUpperCase()] }
       }))
     })
-    expect(
-      screen.getByText(
-        /^All 3 files matched by track number \(using the file names; the files’ track-number tags didn’t line up with the setlist\)/
-      )
-    ).toBeInTheDocument()
-    expect(select('d1t01.flac')).toHaveValue('1')
+    expect(screen.queryByRole('status', { name: 'Title mismatches' })).toBeNull()
+    expect(screen.queryByText('⚠')).toBeNull()
   })
-})
 
-describe('AudioExport: pairing', () => {
-  it('pairs files with songs by track number and shows where the number came from', async () => {
+  it('counts several mismatched titles', async () => {
+    await openFolder({
+      folder: '/f',
+      files: [...album.tracks].reverse().map((t) => ({
+        name: `${t.track}.flac`,
+        title: t.title,
+        tags: { TITLE: [t.title] }
+      }))
+    })
+    expect(screen.getByRole('status', { name: 'Title mismatches' })).toHaveTextContent(
+      '2 files’ current titles don’t match the tracks beside them'
+    )
+  })
+
+  it('pairs a file with the track dragged or moved beside it', async () => {
+    const user = userEvent.setup()
+    mock.api.audio.pickFolder.mockResolvedValueOnce(folder)
+    render(<Harness />)
+    await user.click(screen.getByRole('button', { name: 'Choose folder…' }))
+    await screen.findByRole('table', { name: 'Compare tags' })
+    screen.getByRole('button', { name: 'Reorder track 2' }).focus()
+    await user.keyboard('{ArrowUp}')
+    expect(screen.getByLabelText('Title of track 1')).toHaveValue('Loser')
+    expect(within(trackRow(1)).getByText('01.flac')).toBeInTheDocument()
+    expect(within(cell('Title', '01.flac')).getByText('Loser')).toBeInTheDocument()
+    expect(within(cell('Title', 'gd77d1t02.flac')).getByText('Minglewood')).toBeInTheDocument()
+  })
+
+  it('pairs files by position whatever their track numbers say', async () => {
+    await openFolder({
+      folder: '/f',
+      files: [
+        { name: 'b.flac', trackNumber: 2, tags: {} },
+        { name: 'a.flac', trackNumber: 1, tags: {} }
+      ]
+    })
+    expect(within(row('b.flac')).getByText('→ 1. Minglewood')).toBeInTheDocument()
+    expect(within(row('a.flac')).getByText('→ 2. Loser')).toBeInTheDocument()
+  })
+
+  it('shows the track each file gets in the comparison grid', async () => {
     await openFolder()
-    expect(select('01.flac')).toHaveValue('1')
-    expect(select('gd77d1t02.flac')).toHaveValue('2')
-    expect(select('extra.flac')).toHaveValue('')
+    expect(within(row('01.flac')).getByText('→ 1. Minglewood')).toBeInTheDocument()
+    expect(within(row('gd77d1t02.flac')).getByText('→ 2. Loser')).toBeInTheDocument()
+    expect(within(row('bad.flac')).getByText('(not written)')).toBeInTheDocument()
+    expect(row('bad.flac')).toHaveClass('unpaired')
     expect(within(row('01.flac')).getByText('t1 (tag)')).toBeInTheDocument()
-    expect(within(row('gd77d1t02.flac')).getByText('d1 t2 (name)')).toBeInTheDocument()
     expect(screen.getByText('/music/gd77-05-08')).toBeInTheDocument()
   })
 
-  it('summarises the automatic matches and lists songs no file has', async () => {
+  it('no longer offers per-file song pickers or automatic matching', async () => {
     await openFolder()
-    expect(screen.getByText(/^2 of 4 files matched by track number/)).toBeInTheDocument()
-    expect(screen.getByRole('alert', { name: 'Pairing problems' })).toHaveTextContent(
-      '1 song not paired with any file: 3. Scarlet Begonias'
-    )
+    expect(screen.queryByRole('combobox')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Reset to automatic matching' })).toBeNull()
   })
+})
 
-  it('says all files matched when they line up exactly', async () => {
-    await openFolder({
-      folder: '/f',
-      files: album.tracks.map((t) => ({ name: `${t.track}.flac`, trackNumber: t.track }))
-    })
-    expect(screen.getByText(/^All 3 files matched by track number/)).toBeInTheDocument()
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
-  })
-
-  it('disables the song picker for files that can’t be read', async () => {
-    await openFolder()
-    expect(select('bad.flac')).toBeDisabled()
-    expect(screen.getByText('Can’t read: Not a FLAC file')).toBeInTheDocument()
-  })
-
-  it('lists every song, with its disc, in each picker', async () => {
-    await openFolder()
-    const options = within(select('extra.flac'))
-      .getAllByRole('option')
-      .map((o) => o.textContent)
-    expect(options).toEqual([
-      '— don’t tag —',
-      '1. Minglewood (disc 1)',
-      '2. Loser (disc 1)',
-      '3. Scarlet Begonias (disc 2)'
-    ])
-  })
-
-  it('lets the user pair an unmatched file, which then shows new values to write', async () => {
-    const user = await openFolder()
-    expect(screen.queryByRole('checkbox', { name: 'Write Title for extra.flac' })).toBeNull()
-    await user.selectOptions(select('extra.flac'), '3')
-    expect(within(cell('Title', 'extra.flac')).getByText('Scarlet Begonias')).toBeInTheDocument()
-    expect(box('Title', 'extra.flac')).toBeChecked()
-    expect(writeButton()).toHaveTextContent('Write 27 fields to 3 files')
-  })
-
-  it('lets the user leave a file untagged', async () => {
-    const user = await openFolder()
-    await user.selectOptions(select('01.flac'), '')
-    expect(row('01.flac')).toHaveClass('unpaired')
-    expect(writeButton()).toHaveTextContent('Write 9 fields to 1 file')
-  })
-
-  it('blocks writing when two files are set to the same song', async () => {
-    const user = await openFolder()
-    await user.selectOptions(select('extra.flac'), '1')
-    expect(screen.getByRole('alert', { name: 'Pairing problems' })).toHaveTextContent(
-      /More than one file is set to the same song \(\s*#1\s*\)/
-    )
-    expect(select('extra.flac')).toHaveClass('invalid')
-    expect(writeButton()).toBeDisabled()
-  })
-
-  it('can reset to the automatic pairing', async () => {
-    const user = await openFolder()
-    await user.selectOptions(select('01.flac'), '3')
-    await user.click(screen.getByRole('button', { name: 'Reset to automatic matching' }))
-    expect(select('01.flac')).toHaveValue('1')
+describe('AudioExport: problems in the album', () => {
+  it('lists them and disables writing, but keeps the editor usable', () => {
+    view(album, ['Track 2 has no title.'])
+    expect(screen.getByRole('status')).toHaveTextContent('Track 2 has no title.')
+    expect(screen.getByRole('button', { name: 'Choose folder…' })).toBeDisabled()
+    expect(screen.getByLabelText('Title of track 2')).toBeEnabled()
   })
 })
 
@@ -383,14 +480,16 @@ describe('AudioExport: comparing existing and new values', () => {
     expect(within(cell('Album', '01.flac')).getByText('Edited title')).toBeInTheDocument()
   })
 
-  it('unpairs a file whose song was deleted from the album', async () => {
+  it('moves the later tracks up a file when a track is deleted', async () => {
     const user = await openFolder()
     user.rerender({ ...album, tracks: [album.tracks[0], { ...album.tracks[2], track: 2 }] })
-    expect(select('gd77d1t02.flac')).toHaveValue('')
-    expect(row('gd77d1t02.flac')).toHaveClass('unpaired')
+    expect(
+      within(cell('Title', 'gd77d1t02.flac')).getByText('Scarlet Begonias')
+    ).toBeInTheDocument()
+    expect(within(row('bad.flac')).getByText('Not tagged (no track for it)')).toBeInTheDocument()
   })
 
-  it('keeps a file with its song when tracks are reordered, using the new number', async () => {
+  it('writes reordered tracks into the files beside them, with their new numbers', async () => {
     const user = await openFolder()
     const [a, b, c] = album.tracks
     user.rerender({
@@ -401,8 +500,9 @@ describe('AudioExport: comparing existing and new values', () => {
         { ...c, track: 3 }
       ]
     })
-    expect(within(cell('Title', '01.flac')).getByText('Minglewood')).toBeInTheDocument()
-    expect(within(cell('Track', '01.flac')).getByText('2')).toBeInTheDocument()
+    expect(within(cell('Title', '01.flac')).getByText('Loser')).toBeInTheDocument()
+    expect(within(cell('Track', '01.flac')).getByText('1')).toBeInTheDocument()
+    expect(within(cell('Title', 'gd77d1t02.flac')).getByText('Minglewood')).toBeInTheDocument()
   })
 })
 
@@ -593,7 +693,7 @@ describe('AudioExport: writing', () => {
   })
 
   it('stops listening for progress when it unmounts', () => {
-    const { unmount } = render(<AudioExport album={album} />)
+    const { unmount } = view()
     expect(mock.progressListeners()).toBe(1)
     unmount()
     expect(mock.progressListeners()).toBe(0)

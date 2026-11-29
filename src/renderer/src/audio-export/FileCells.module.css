@@ -1,0 +1,35 @@
+/* The folder's files, shown to the right of the track list. */
+
+td.file {
+  border-left: 2px solid var(--border);
+  padding-left: 0.6rem;
+  max-width: clamp(10rem, 24vw, 20rem);
+  overflow-wrap: anywhere;
+  font-size: 0.9rem;
+}
+
+.name {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.4rem;
+}
+
+.play {
+  padding: 0.1rem 0.5rem;
+  font-size: 0.85rem;
+  flex: none;
+}
+
+td.current {
+  max-width: clamp(8rem, 18vw, 16rem);
+  overflow-wrap: anywhere;
+  font-size: 0.9rem;
+}
+
+td.mismatch {
+  background: var(--warn-bg);
+}
+
+.flag {
+  color: var(--error);
+}

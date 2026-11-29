@@ -3,6 +3,7 @@ import type { LookupResult } from '../../shared/types'
 import { albumFromLookup, albumProblems, type EditableAlbum } from './album'
 import { AlbumEditor } from './AlbumEditor'
 import { AudioExport } from './AudioExport'
+import { ProblemsNote } from './ProblemsNote'
 import { ShowFinder } from './ShowFinder'
 import { TextExport } from './TextExport'
 import { TitlePrompt } from './TitlePrompt'
@@ -11,8 +12,9 @@ import styles from './App.module.css'
 type ExportMode = 'text' | 'audio'
 
 /**
- * The whole page: the show finder, then, once a show is open, its title,
- * the album editor, any title prompt, and the two exports.
+ * The whole page: the show finder, then, once a show is open, its title, the
+ * choice of export, and the album editor with the chosen export (the audio
+ * export shows the editor beside the folder's files), plus any title prompt.
  *
  * @returns The page.
  */
@@ -77,16 +79,6 @@ export default function App(): React.JSX.Element {
             {album.artist} · {album.tracks.length} songs
           </p>
 
-          <AlbumEditor album={album} onChange={setAlbum} />
-
-          {problems.length > 0 && (
-            <div className="warning" role="status">
-              {problems.map((p) => (
-                <p key={p}>{p}</p>
-              ))}
-            </div>
-          )}
-
           <div className={styles.tabs} role="radiogroup" aria-label="Export as">
             <label className={mode === 'audio' ? styles.selected : ''}>
               <input
@@ -107,14 +99,19 @@ export default function App(): React.JSX.Element {
               Text file for Mp3tag
             </label>
           </div>
-          {/* Disabled (not unmounted) while there are problems, so a chosen folder isn't lost. */}
-          <fieldset className="plain" disabled={problems.length > 0}>
-            {mode === 'text' ? (
-              <TextExport request={album} />
-            ) : (
-              <AudioExport key={lookupId} album={album} />
-            )}
-          </fieldset>
+          {mode === 'text' ? (
+            <>
+              <AlbumEditor album={album} onChange={setAlbum} />
+              <ProblemsNote problems={problems} />
+              <fieldset className="plain" disabled={problems.length > 0}>
+                <TextExport request={album} />
+              </fieldset>
+            </>
+          ) : (
+            // Writing stays disabled (not unmounted) while there are problems,
+            // so a chosen folder isn't lost.
+            <AudioExport key={lookupId} album={album} onChange={setAlbum} problems={problems} />
+          )}
         </section>
       )}
 

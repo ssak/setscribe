@@ -1,6 +1,7 @@
 import { join } from 'node:path'
 import { app, BrowserWindow, protocol, shell } from 'electron'
 import { AudioFolderSession } from './audio-folder'
+import { RecentFolders } from './recent-folders'
 import { registerIpcHandlers } from './ipc'
 import { SetlistService } from './setlistfm'
 import { registerTrackProtocol, TRACK_SCHEME_PRIVILEGES } from './track-protocol'
@@ -79,7 +80,9 @@ async function installDevTools(): Promise<void> {
 protocol.registerSchemesAsPrivileged([TRACK_SCHEME_PRIVILEGES])
 
 app.whenReady().then(async () => {
-  const folders = new AudioFolderSession()
+  const folders = new AudioFolderSession(
+    new RecentFolders(join(app.getPath('userData'), 'recent-folders.json'))
+  )
   registerIpcHandlers({ setlist: new SetlistService(), folders })
   registerTrackProtocol(folders)
 

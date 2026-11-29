@@ -1,72 +1,62 @@
-// Pure helpers for pairing a folder's files with the album's tracks and
-// working out what to write.
+// Pure helpers for pairing a folder's files with the album's tracks (by
+// position: track N goes into file N) and working out what to write.
 
-import { autoMatchWithSource, type AutoMatch } from '../../../shared/audio-match'
+import { TITLE_MATCH_THRESHOLD, titleSimilarity } from '../../../shared/audio-match'
 import { TAG_FIELDS, tagsForTrack, existingValue, type TagKey } from '../../../shared/tag-fields'
-import type { Assignment, AudioFileInfo } from '../../../shared/types'
+import type { AudioFileInfo } from '../../../shared/types'
 import type { EditableAlbum, EditableTrack } from '../album'
 
-/** One file in the grid, with the song it's paired with and the values to write. */
+/** One file with the track beside it and, if it can be written, the values to write. */
 export interface Row {
   file: AudioFileInfo
+  /** The track in the same position, if there is one. */
   track?: EditableTrack
+  /** Undefined when there's no track for the file or the file can't be read. */
   newTags?: Record<TagKey, string>
 }
 
-/** A row that's paired with a song. */
+/** A row that will be written. */
 export type PairedRow = Required<Row>
 
-/** The automatic pairing, by track id, and how it was made. */
-export interface AutoPairing {
-  /** File name → track id, or null. */
-  assignment: Assignment
-  source: AutoMatch['source']
-  /** How many files it paired. */
-  count: number
-}
-
 /**
- * Makes the default pairing for the album's current tracks, by track id (so
- * it survives reordering).
+ * Pairs files with tracks by position: the first track with the first file,
+ * and so on. Extra files get no track; a file that can't be read keeps its
+ * place but isn't written.
  *
- * @param files - The folder's files.
- * @param tracks - The album's tracks.
- * @returns The pairing by track id, how it was made, and how many files it paired.
- */
-export function autoPair(files: AudioFileInfo[], tracks: EditableTrack[]): AutoPairing {
-  const { assignment, source } = autoMatchWithSource(files, tracks)
-  const byId: Assignment = Object.fromEntries(
-    Object.entries(assignment).map(([name, n]) => [
-      name,
-      n === null ? null : (tracks.find((t) => t.track === n)?.id ?? null)
-    ])
-  )
-  return {
-    assignment: byId,
-    source,
-    count: Object.values(byId).filter((id) => id !== null).length
-  }
-}
-
-/**
- * Builds the grid's rows: each file with its paired track and new values.
- *
- * @param files - The folder's files.
- * @param assignment - File name → track id, or null.
+ * @param files - The folder's files, in folder order.
  * @param album - The (edited) album.
  * @returns One row per file, in folder order.
  */
-export function buildRows(
-  files: AudioFileInfo[],
-  assignment: Assignment,
-  album: EditableAlbum
-): Row[] {
-  const byId = new Map(album.tracks.map((t) => [t.id, t]))
-  return files.map((file) => {
-    const id = assignment[file.name]
-    const track = id == null ? undefined : byId.get(id)
-    return { file, track, newTags: track ? tagsForTrack(album, track) : undefined }
+export function buildRows(files: AudioFileInfo[], album: EditableAlbum): Row[] {
+  return files.map((file, i) => {
+    const track = album.tracks.at(i)
+    if (!track) return { file }
+    return { file, track, newTags: file.error ? undefined : tagsForTrack(album, track) }
   })
+}
+
+/**
+ * Checks whether a file's current title names a different song from the
+ * track beside it, which suggests the tracks are out of order.
+ *
+ * @param file - The file.
+ * @param track - The track in the same position.
+ * @returns True if the file has a title and it doesn't resemble the track's.
+ */
+export function titleMismatch(file: AudioFileInfo, track: EditableTrack | undefined): boolean {
+  if (!track || !file.title?.trim() || file.error) return false
+  return titleSimilarity(file.title, track.title) < TITLE_MATCH_THRESHOLD
+}
+
+/**
+ * Describes the track number a file was found to have.
+ *
+ * @param f - The file.
+ * @returns e.g. "d1 t3" or "t3", or "—" if it has none.
+ */
+export function describeNumber(f: AudioFileInfo): string {
+  if (f.trackNumber === undefined) return '—'
+  return `${f.discNumber !== undefined ? `d${f.discNumber} ` : ''}t${f.trackNumber}`
 }
 
 /**
@@ -78,6 +68,49 @@ export function buildRows(
  */
 export function differs(row: PairedRow, key: TagKey): boolean {
   return (existingValue(row.file.tags, key) ?? '') !== row.newTags[key]
+}
+
+/**
+ * Lists every field of the given files, e.g. to select them all.
+ *
+ * @param files - File names.
+ * @returns One cell per file and field.
+ */
+export function cellsFor(files: string[]): { file: string; key: TagKey }[] {
+  return files.flatMap((file) => TAG_FIELDS.map(({ key }) => ({ file, key })))
+}
+
+/** What the Write button would do. */
+export interface WriteSummary {
+  /** Files with at least one field selected, and those fields' values. */
+  files: { file: string; tags: Record<string, string> }[]
+  /** Selected fields across those files. */
+  fieldCount: number
+  /** Selected fields whose value would change. */
+  changedCount: number
+}
+
+/**
+ * Sums up what writing the selected fields would do.
+ *
+ * @param paired - The rows that will be written.
+ * @param isSelected - Whether a file's field is ticked.
+ * @returns The files and fields to write, and how many values would change.
+ */
+export function writeSummary(
+  paired: PairedRow[],
+  isSelected: (file: string, key: TagKey) => boolean
+): WriteSummary {
+  const files = filesToWrite(paired, isSelected)
+  return {
+    files,
+    fieldCount: files.reduce((n, w) => n + Object.keys(w.tags).length, 0),
+    changedCount: paired.reduce(
+      (n, r) =>
+        n + TAG_FIELDS.filter(({ key }) => isSelected(r.file.name, key) && differs(r, key)).length,
+      0
+    )
+  }
 }
 
 /**

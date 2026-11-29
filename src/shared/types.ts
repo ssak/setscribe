@@ -129,8 +129,5 @@ export interface AudioFileInfo {
   error?: string
 }
 
-/** file name → a song (by track number, or by id in the UI), or null for "don't tag this file". */
-export type Assignment = Record<string, number | null>
-
 /** A file's existing Vorbis comments: upper-cased key → values (a key may repeat). */
 export type ExistingTags = Record<string, string[]>

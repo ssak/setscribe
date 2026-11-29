@@ -29,6 +29,8 @@ export function mockApi(): {
     },
     audio: {
       pickFolder: vi.fn(),
+      recentFolders: vi.fn().mockResolvedValue([]),
+      openRecent: vi.fn(),
       rescan: vi.fn().mockResolvedValue(null),
       write: vi.fn(),
       onProgress: vi.fn((cb: (p: Progress) => void) => {

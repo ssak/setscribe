@@ -53,12 +53,6 @@ table.compare .file-col {
   z-index: 1;
 }
 
-table.compare .file-col select {
-  margin-top: 0.3rem;
-  width: 100%;
-  min-width: 0;
-}
-
 table.compare td.changed {
   background: var(--warn-bg);
 }
@@ -114,16 +108,6 @@ table.compare details dd {
   border-left-width: 6px;
 }
 
-.codec {
-  display: inline-block;
-  font-size: 0.75rem;
-  font-weight: 600;
-  padding: 0 0.35rem;
-  margin-right: 0.4rem;
-  border: 1px solid var(--border);
-  border-radius: 4px;
-}
-
 .warn-text {
   color: var(--error);
 }
@@ -155,8 +139,7 @@ table.compare details dd {
   min-width: 0;
   overflow-wrap: anywhere;
 }
-.play {
-  padding: 0.1rem 0.5rem;
-  margin-right: 0.4rem;
-  font-size: 0.85rem;
+.target {
+  margin-top: 0.3rem;
+  font-weight: 600;
 }

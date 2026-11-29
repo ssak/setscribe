@@ -88,6 +88,8 @@ export const CHANNEL_ARGS: { [C in Channel]: z.ZodType } = {
   'setlist:open': z.tuple([setlistId, z.string().max(200)]),
   'setlist:save-text': z.tuple([album]),
   'audio:pick-folder': z.tuple([]),
+  'audio:recent-folders': z.tuple([]),
+  'audio:open-recent': z.tuple([z.string().min(1).max(4096)]),
   'audio:rescan': z.tuple([]),
   'audio:write': z.tuple([writeRequest])
 }
