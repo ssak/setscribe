@@ -14,6 +14,7 @@ import { SelectionBar } from './audio-export/SelectionBar'
 import { useFieldSelection } from './audio-export/useFieldSelection'
 import { WriteBar, type WriteState } from './audio-export/WriteBar'
 import { cleanError } from './errors'
+import { HelpTip } from './HelpTip'
 import { ProblemsNote } from './ProblemsNote'
 import styles from './AudioExport.module.css'
 
@@ -202,7 +203,10 @@ export function AudioExport({
         <fieldset className="plain" disabled={blocked}>
           <details className={styles.review}>
             <summary>
-              <span className={styles.reviewTitle}>Review changes</span>
+              <span className={styles.reviewTitle}>
+                Review changes
+                <HelpTip topic="writing" />
+              </span>
               <span className="muted small">
                 Each file’s current and new values, and which fields to write
               </span>

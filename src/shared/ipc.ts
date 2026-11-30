@@ -4,6 +4,7 @@
 
 import type {
   Album,
+  ApiKeyStatus,
   ArtistSearch,
   AudioFolder,
   AudioWriteRequest,
@@ -27,6 +28,9 @@ export interface IpcChannels {
   'audio:open-recent': (folder: string) => AudioFolder
   'audio:rescan': () => AudioFolder | null
   'audio:write': (request: AudioWriteRequest) => AudioWriteResult[]
+  'key:status': () => ApiKeyStatus
+  'key:save': (key: string) => ApiKeyStatus
+  'key:remove': () => ApiKeyStatus
 }
 
 export type Channel = keyof IpcChannels
@@ -46,3 +50,6 @@ export interface WriteProgress {
   done: number
   total: number
 }
+
+/** Event channel the main process uses to ask the page for an API key (see KeyNeededReason). */
+export const KEY_NEEDED = 'key:needed'

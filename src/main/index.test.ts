@@ -14,7 +14,7 @@ const m = vi.hoisted(() => {
     show = vi.fn()
     loadURL = vi.fn()
     loadFile = vi.fn()
-    webContents = { setWindowOpenHandler: vi.fn() }
+    webContents = { setWindowOpenHandler: vi.fn(), send: vi.fn() }
     constructor(public options: Record<string, unknown>) {
       windows.push(this)
     }
@@ -41,7 +41,14 @@ const m = vi.hoisted(() => {
     downloadExtension: vi.fn(),
     getAllExtensions: vi.fn(),
     loadExtension: vi.fn(),
-    copyLegacyFile: vi.fn(() => Promise.resolve())
+    copyLegacyFile: vi.fn(() => Promise.resolve()),
+    verifyApiKey: vi.fn(),
+    loadKey: vi.fn(),
+    safeStorage: {
+      isEncryptionAvailable: vi.fn(() => false),
+      encryptString: vi.fn(),
+      decryptString: vi.fn()
+    }
   }
 })
 
@@ -49,6 +56,7 @@ vi.mock('electron', () => ({
   app: m.app,
   BrowserWindow: m.FakeWindow,
   shell: { openExternal: m.openExternal },
+  safeStorage: m.safeStorage,
   protocol: { registerSchemesAsPrivileged: m.registerSchemes, handle: m.handleProtocol },
   session: {
     defaultSession: {
@@ -61,6 +69,16 @@ vi.mock('./recent-folders', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./recent-folders')>()),
   copyLegacyFile: m.copyLegacyFile
 }))
+vi.mock('./api-key', async (importOriginal) => {
+  const real = await importOriginal<typeof import('./api-key')>()
+  // No file reading: startup stays as quick as the other (mocked) steps.
+  class ApiKeyStore extends real.ApiKeyStore {
+    async load(): Promise<void> {
+      m.loadKey()
+    }
+  }
+  return { ...real, ApiKeyStore, verifyApiKey: m.verifyApiKey }
+})
 vi.mock('electron-devtools-installer', () => ({
   REACT_DEVELOPER_TOOLS: { id: 'react-devtools' }
 }))
@@ -113,6 +131,32 @@ describe('isExternalWebUrl', () => {
   })
 })
 
+describe('API key', () => {
+  it('askForKey asks every open window', async () => {
+    // Let startup finish (it opens a window), then use fresh ones.
+    await start()
+    const { askForKey } = await import('./index')
+    m.windows.length = 0
+    const a = new m.FakeWindow({})
+    const b = new m.FakeWindow({})
+    askForKey('rejected')
+    expect(a.webContents.send).toHaveBeenCalledWith('key:needed', 'rejected')
+    expect(b.webContents.send).toHaveBeenCalledWith('key:needed', 'rejected')
+  })
+
+  it('verifyKey checks the key with a client of its own', async () => {
+    await start()
+    const { verifyKey } = await import('./index')
+    m.verifyApiKey.mockImplementationOnce(async (client) => {
+      const c = client as { apiKey: () => string; keyRejected: () => string }
+      expect(c.apiKey()).toBe('abc-123')
+      expect(c.keyRejected()).toBe('Check you copied the whole key.')
+    })
+    await verifyKey('abc-123')
+    expect(m.verifyApiKey).toHaveBeenCalledOnce()
+  })
+})
+
 describe('app startup', () => {
   it('registers the IPC handlers and loads React DevTools before opening the window', async () => {
     await start()
@@ -121,6 +165,11 @@ describe('app startup', () => {
     // Modules are reloaded per test, so compare class names rather than identities.
     expect(services.setlist.constructor.name).toBe('SetlistService')
     expect(services.folders.constructor.name).toBe('AudioFolderSession')
+    // A key entered in the app is saved in the user-data folder.
+    expect(services.keys.constructor.name).toBe('ApiKeyStore')
+    expect(services.keys.file).toBe('/fake/userData/api-key.json')
+    expect(m.loadKey).toHaveBeenCalled()
+    expect(services.verifyKey).toBeTypeOf('function')
     // Recent folders are remembered in the app's user-data folder.
     expect(services.folders.recent.file).toBe('/fake/userData/recent-folders.json')
     // …after copying over the list saved under the app's old name.

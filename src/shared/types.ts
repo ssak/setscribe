@@ -131,3 +131,14 @@ export interface AudioFileInfo {
 
 /** A file's existing Vorbis comments: upper-cased key → values (a key may repeat). */
 export type ExistingTags = Record<string, string[]>
+
+/** Where the setlist.fm API key in use comes from. */
+export interface ApiKeyStatus {
+  /** The SETLISTFM_API_KEY environment variable, a key saved in the app, or none. */
+  source: 'environment' | 'saved' | null
+  /** Whether a saved key is encrypted with the system's protection (false when none is saved). */
+  encrypted: boolean
+}
+
+/** Why the page should ask for an API key: there's none, or setlist.fm rejected the saved one. */
+export type KeyNeededReason = 'missing' | 'rejected'

@@ -44,7 +44,7 @@ describe('preload bridge', () => {
   })
 
   it('exposes only the documented methods', () => {
-    expect(Object.keys(api).sort()).toEqual(['audio', 'setlist'])
+    expect(Object.keys(api).sort()).toEqual(['audio', 'key', 'setlist'])
     expect(Object.keys(api.setlist).sort()).toEqual([
       'countYear',
       'findArtists',
@@ -61,6 +61,7 @@ describe('preload bridge', () => {
       'rescan',
       'write'
     ])
+    expect(Object.keys(api.key).sort()).toEqual(['onNeeded', 'remove', 'save', 'status'])
   })
 
   it.each([
@@ -100,7 +101,10 @@ describe('preload bridge', () => {
       () => api.audio.write({ folder: '/f', files: [{ file: 'a.flac', tags: { TITLE: 'T' } }] }),
       'audio:write',
       [{ folder: '/f', files: [{ file: 'a.flac', tags: { TITLE: 'T' } }] }]
-    ]
+    ],
+    ['key.status', () => api.key.status(), 'key:status', []],
+    ['key.save', () => api.key.save('abc'), 'key:save', ['abc']],
+    ['key.remove', () => api.key.remove(), 'key:remove', []]
   ])('%s invokes %s', async (_name, call, channel, args) => {
     await expect(call()).resolves.toBe('reply')
     expect(m.invoke).toHaveBeenCalledWith(channel, ...(args as unknown[]))
@@ -117,6 +121,19 @@ describe('preload bridge', () => {
 
     unsubscribe()
     expect(m.removeListener).toHaveBeenCalledWith('audio:progress', handler)
+  })
+
+  it('key.onNeeded forwards key requests and can unsubscribe', () => {
+    const cb = vi.fn()
+    const unsubscribe = api.key.onNeeded(cb)
+    const [channel, handler] = m.on.mock.calls[0]
+    expect(channel).toBe('key:needed')
+
+    handler({ sender: 'ignored' }, 'rejected')
+    expect(cb).toHaveBeenCalledWith('rejected')
+
+    unsubscribe()
+    expect(m.removeListener).toHaveBeenCalledWith('key:needed', handler)
   })
 
   it('turns a failed result into an Error with the handler’s message', async () => {

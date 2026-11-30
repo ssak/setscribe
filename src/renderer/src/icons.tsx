@@ -236,3 +236,50 @@ export function PlayIcon({ playing }: { playing: boolean }): React.JSX.Element {
     </svg>
   )
 }
+
+/**
+ * A key: the setlist.fm API key.
+ *
+ * @param props - See {@link LineIconProps}.
+ * @returns The icon.
+ */
+export function KeyIcon(props: LineIconProps): React.JSX.Element {
+  return (
+    <LineIcon {...props}>
+      <circle cx="7.5" cy="15.5" r="4.5" />
+      <path d="M10.7 12.3 L21 2 M15.5 7.5 l3 3 M18.5 4.5 l2.5 2.5" />
+    </LineIcon>
+  )
+}
+
+/**
+ * A question mark in a circle: help.
+ *
+ * @param props - See {@link LineIconProps}.
+ * @returns The icon.
+ */
+export function HelpIcon(props: LineIconProps): React.JSX.Element {
+  return (
+    <LineIcon {...props}>
+      <circle cx="12" cy="12" r="9.5" />
+      <path d="M9.3 9.2a2.8 2.8 0 0 1 5.4 1c0 1.9-2.7 2.5-2.7 4" />
+      <circle cx="12" cy="17.3" r="0.6" fill="currentColor" />
+    </LineIcon>
+  )
+}
+
+/**
+ * An "i" in a circle: a tip that opens help.
+ *
+ * @param props - See {@link LineIconProps}.
+ * @returns The icon.
+ */
+export function InfoIcon(props: LineIconProps): React.JSX.Element {
+  return (
+    <LineIcon {...props}>
+      <circle cx="12" cy="12" r="9.5" />
+      <path d="M12 11v6" />
+      <circle cx="12" cy="7.6" r="0.6" fill="currentColor" />
+    </LineIcon>
+  )
+}

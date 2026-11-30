@@ -6,6 +6,8 @@ interface Props {
   title: string
   /** Called on Escape (the dialog's own cancel), so the owner can close it. */
   onCancel: () => void
+  /** Extra class for the dialog (e.g. a wider size). */
+  className?: string
   children: React.ReactNode
 }
 
@@ -17,10 +19,11 @@ interface Props {
  * @param props - The component's props.
  * @param props.title - The heading.
  * @param props.onCancel - Called on Escape.
+ * @param props.className - Extra class for the dialog.
  * @param props.children - The content (text, fields, buttons).
  * @returns The dialog.
  */
-export function Modal({ title, onCancel, children }: Props): React.JSX.Element {
+export function Modal({ title, onCancel, className, children }: Props): React.JSX.Element {
   const ref = useRef<HTMLDialogElement>(null)
   const titleId = useId()
 
@@ -32,7 +35,7 @@ export function Modal({ title, onCancel, children }: Props): React.JSX.Element {
   return (
     <dialog
       ref={ref}
-      className={styles.modal}
+      className={className ? `${styles.modal} ${className}` : styles.modal}
       aria-labelledby={titleId}
       onCancel={(e) => {
         e.preventDefault()

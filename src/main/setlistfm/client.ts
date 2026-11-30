@@ -14,6 +14,11 @@ export interface ClientOptions {
   fetch?: FetchLike
   /** Where the API key comes from. Default: the SETLISTFM_API_KEY environment variable. */
   apiKey?: () => string
+  /**
+   * Called when setlist.fm rejects the key (401/403); returns advice for the
+   * error message. Default: check SETLISTFM_API_KEY.
+   */
+  keyRejected?: () => string
   /** Minimum time between requests, in ms. Default 550 (setlist.fm allows about 2 a second). */
   gapMs?: number
   /** How long to wait before retrying a 429 without a Retry-After header, in ms. Default 2000. */
@@ -42,14 +47,18 @@ export function keyFromEnvironment(): string {
  * @param status - HTTP status code.
  * @param statusText - HTTP status text.
  * @param path - Request path, included for reference.
+ * @param keyAdvice - What to do about a rejected key (401/403).
  * @returns An Error explaining a bad key (401/403), rate limiting (429), a setlist.fm outage (5xx), or a generic failure.
  */
-export function httpError(status: number, statusText: string, path: string): Error {
+export function httpError(
+  status: number,
+  statusText: string,
+  path: string,
+  keyAdvice = 'Check SETLISTFM_API_KEY is set to a valid key.'
+): Error {
   const detail = `(${status} ${statusText}, ${path})`
   if (status === 401 || status === 403) {
-    return new Error(
-      `setlist.fm rejected the API key. Check SETLISTFM_API_KEY is set to a valid key. ${detail}`
-    )
+    return new Error(`setlist.fm rejected the API key. ${keyAdvice} ${detail}`)
   }
   if (status === 429) {
     return new Error(
@@ -66,6 +75,7 @@ export function httpError(status: number, statusText: string, path: string): Err
 export class SetlistClient {
   private readonly fetch: FetchLike
   private readonly apiKey: () => string
+  private readonly keyRejected?: () => string
   private readonly pacer: Pacer
   private readonly retryAfterMs: number
   readonly timeoutMs: number
@@ -76,6 +86,7 @@ export class SetlistClient {
   constructor(options: ClientOptions = {}) {
     this.fetch = options.fetch ?? ((url, init) => net.fetch(url, init))
     this.apiKey = options.apiKey ?? keyFromEnvironment
+    this.keyRejected = options.keyRejected
     this.pacer = new Pacer(options.gapMs ?? 550)
     this.retryAfterMs = options.retryAfterMs ?? 2_000
     this.timeoutMs = options.timeoutMs ?? 15_000
@@ -152,7 +163,11 @@ export class SetlistClient {
       await sleep(Number.isFinite(after) && after > 0 ? after * 1000 : this.retryAfterMs)
       return this.send<T>(path, params, priority, true)
     }
-    if (!res.ok) throw httpError(res.status, res.statusText, url.pathname)
+    if (!res.ok) {
+      const rejected = res.status === 401 || res.status === 403
+      const advice = rejected ? this.keyRejected?.() : undefined
+      throw httpError(res.status, res.statusText, url.pathname, advice)
+    }
     try {
       return (await res.json()) as T
     } catch {

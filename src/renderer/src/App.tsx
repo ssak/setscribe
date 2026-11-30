@@ -1,8 +1,9 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { describeHints, showHints, type ShowHints } from '../../shared/folder-hints'
-import type { AudioFolder } from '../../shared/types'
+import type { ApiKeyStatus, AudioFolder } from '../../shared/types'
 import { albumProblems } from './album'
 import { AlbumPanel, type ExportMode } from './AlbumPanel'
+import { ApiKeyPrompt, type KeyPromptReason } from './ApiKeyPrompt'
 import { FolderBar, splitPath } from './audio-export/FolderBar'
 import { FolderFiles } from './audio-export/FolderFiles'
 import { nextPlayable } from './audio-export/pairing'
@@ -10,7 +11,10 @@ import { PlayerBar } from './audio-export/PlayerBar'
 import { useAudioFolder } from './audio-export/useAudioFolder'
 import { useTrackPlayer } from './audio-export/useTrackPlayer'
 import { cleanError } from './errors'
-import { FolderIcon, SearchIcon } from './icons'
+import { HelpContext, type HelpTopic } from './help'
+import { HelpDialog } from './HelpDialog'
+import { HelpTip } from './HelpTip'
+import { FolderIcon, HelpIcon, KeyIcon, SearchIcon } from './icons'
 import { ShowFinder } from './ShowFinder'
 import { describeSteps, StepHeader } from './StepHeader'
 import { useTheme } from './theme'
@@ -53,6 +57,38 @@ export default function App(): React.JSX.Element {
   const [folderError, setFolderError] = useState<string | null>(null)
   const [writing, setWriting] = useState(false)
   const [finder, setFinder] = useState<FinderSetup>({ key: 0, autoSearch: false })
+  const [keyStatus, setKeyStatus] = useState<ApiKeyStatus | null>(null)
+  const [keyPrompt, setKeyPrompt] = useState<KeyPromptReason | null>(null)
+  /** Help, when open: at a section, or at the top. */
+  const [help, setHelp] = useState<{ topic?: HelpTopic } | null>(null)
+
+  // F1 opens help, as in most desktop apps.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent): void => {
+      if (e.key !== 'F1') return
+      e.preventDefault()
+      setHelp((open) => open ?? {})
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+
+  // Ask for a setlist.fm API key at the start if there's none, and whenever
+  // the main process needs one (none, or the saved one was rejected). An open
+  // dialog isn't replaced.
+  useEffect(() => {
+    let live = true
+    void window.api.key.status().then((status) => {
+      if (!live) return
+      setKeyStatus(status)
+      if (!status.source) setKeyPrompt((open) => open ?? 'missing')
+    })
+    const unsubscribe = window.api.key.onNeeded((reason) => setKeyPrompt((open) => open ?? reason))
+    return () => {
+      live = false
+      unsubscribe()
+    }
+  }, [])
 
   /**
    * Starts the page over for a newly chosen folder: closes any open show and
@@ -104,99 +140,134 @@ export default function App(): React.JSX.Element {
   })
 
   return (
-    <div className={styles.app}>
-      <StepHeader {...steps}>
-        <ThemeSwitch theme={theme} onChange={setTheme} />
-      </StepHeader>
+    <HelpContext.Provider value={(topic) => setHelp({ topic })}>
+      <div className={styles.app}>
+        <StepHeader {...steps}>
+          <button
+            type="button"
+            className="icon"
+            aria-label="Help"
+            title="Help (F1)"
+            onClick={() => setHelp({})}
+          >
+            <HelpIcon />
+          </button>
+          <button
+            type="button"
+            className="icon"
+            aria-label="setlist.fm API key"
+            title="setlist.fm API key"
+            onClick={() => setKeyPrompt('change')}
+          >
+            <KeyIcon />
+          </button>
+          <ThemeSwitch theme={theme} onChange={setTheme} />
+        </StepHeader>
 
-      <div className={styles.shell}>
-        <aside className={styles.sidebar} aria-label="Library">
-          <section aria-label="Audio folder" className={styles.sideSection}>
-            <h2 className="panel-title">
-              <FolderIcon /> Folder
-            </h2>
-            <FolderBar
-              folder={folders.folder}
-              recent={folders.recent}
-              disabled={writing}
-              onChoose={() => void chooseFolder(() => window.api.audio.pickFolder())}
-              onOpenRecent={(f) => void chooseFolder(() => window.api.audio.openRecent(f))}
-            />
-            {folderError && <p className="error">{folderError}</p>}
-            {folders.folder && files.length === 0 && (
-              <p className="error">
-                There are no audio files (FLAC, MP3, AAC, M4A) in that folder.
-              </p>
-            )}
-          </section>
-
-          {/* Before a show is open, the folder's files are listed here to play. */}
-          {!album && files.length > 0 && (
-            <section aria-label="Files" className={styles.sideSection}>
+        <div className={styles.shell}>
+          <aside className={styles.sidebar} aria-label="Library">
+            <section aria-label="Audio folder" className={styles.sideSection}>
               <h2 className="panel-title">
-                <FolderIcon /> Files
+                <FolderIcon /> Folder
               </h2>
-              <FolderFiles files={files} playback={playback} />
-            </section>
-          )}
-        </aside>
-
-        <main className={styles.content}>
-          {/* Kept mounted while a show is open, so "Change show" comes back to the same search. */}
-          <section aria-label="Find the show" hidden={show.showing}>
-            {album && (
-              <div className="actions">
-                <button type="button" onClick={() => show.setView('show')}>
-                  ← Back to {album.albumTitle.trim() || 'the open show'}
-                </button>
-              </div>
-            )}
-            <div className="panel">
-              <h2 className="panel-title">
-                <SearchIcon /> Find the show
-              </h2>
-              <ShowFinder
-                key={finder.key}
-                initial={finder.initial}
-                autoSearch={finder.autoSearch}
-                note={finder.note}
-                onOpen={show.open}
-                onSearch={show.close}
-              />
-            </div>
-          </section>
-
-          {result && album && (
-            <section aria-label="Album" hidden={!show.showing} className={styles.album}>
-              <AlbumPanel
-                result={result}
-                album={album}
-                onChange={show.setAlbum}
-                mode={mode}
-                onMode={setMode}
+              <FolderBar
                 folder={folders.folder}
-                resetKey={`${show.lookupId}:${folderId}`}
-                player={player}
-                playback={playback}
-                onRescan={folders.rescan}
-                onWritingChange={setWriting}
-                onChangeShow={() => show.setView('find')}
+                recent={folders.recent}
+                disabled={writing}
+                onChoose={() => void chooseFolder(() => window.api.audio.pickFolder())}
+                onOpenRecent={(f) => void chooseFolder(() => window.api.audio.openRecent(f))}
               />
+              {folderError && <p className="error">{folderError}</p>}
+              {folders.folder && files.length === 0 && (
+                <p className="error">
+                  There are no audio files (FLAC, MP3, AAC, M4A) in that folder.
+                </p>
+              )}
             </section>
-          )}
-        </main>
+
+            {/* Before a show is open, the folder's files are listed here to play. */}
+            {!album && files.length > 0 && (
+              <section aria-label="Files" className={styles.sideSection}>
+                <h2 className="panel-title">
+                  <FolderIcon /> Files
+                </h2>
+                <FolderFiles files={files} playback={playback} />
+              </section>
+            )}
+          </aside>
+
+          <main className={styles.content}>
+            {/* Kept mounted while a show is open, so "Change show" comes back to the same search. */}
+            <section aria-label="Find the show" hidden={show.showing}>
+              {album && (
+                <div className="actions">
+                  <button type="button" onClick={() => show.setView('show')}>
+                    ← Back to {album.albumTitle.trim() || 'the open show'}
+                  </button>
+                </div>
+              )}
+              <div className="panel">
+                <h2 className="panel-title">
+                  <SearchIcon /> Find the show
+                  <HelpTip topic="start" />
+                </h2>
+                <ShowFinder
+                  key={finder.key}
+                  initial={finder.initial}
+                  autoSearch={finder.autoSearch}
+                  note={finder.note}
+                  onOpen={show.open}
+                  onSearch={show.close}
+                />
+              </div>
+            </section>
+
+            {result && album && (
+              <section aria-label="Album" hidden={!show.showing} className={styles.album}>
+                <AlbumPanel
+                  result={result}
+                  album={album}
+                  onChange={show.setAlbum}
+                  mode={mode}
+                  onMode={setMode}
+                  folder={folders.folder}
+                  resetKey={`${show.lookupId}:${folderId}`}
+                  player={player}
+                  playback={playback}
+                  onRescan={folders.rescan}
+                  onWritingChange={setWriting}
+                  onChangeShow={() => show.setView('find')}
+                />
+              </section>
+            )}
+          </main>
+        </div>
+
+        <PlayerBar player={player} />
+
+        {show.promptOpen && result && (
+          <TitlePrompt
+            initial={result.suggestedTitle}
+            issues={result.titleIssues}
+            onConfirm={show.confirmTitle}
+            onCancel={show.dismissPrompt}
+          />
+        )}
+
+        {keyPrompt && (
+          <ApiKeyPrompt
+            reason={keyPrompt}
+            status={keyStatus}
+            onDone={(status) => {
+              setKeyStatus(status)
+              setKeyPrompt(null)
+            }}
+            onCancel={() => setKeyPrompt(null)}
+          />
+        )}
+
+        {help && <HelpDialog topic={help.topic} onClose={() => setHelp(null)} />}
       </div>
-
-      <PlayerBar player={player} />
-
-      {show.promptOpen && result && (
-        <TitlePrompt
-          initial={result.suggestedTitle}
-          issues={result.titleIssues}
-          onConfirm={show.confirmTitle}
-          onCancel={show.dismissPrompt}
-        />
-      )}
-    </div>
+    </HelpContext.Provider>
   )
 }

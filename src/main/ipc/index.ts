@@ -2,6 +2,7 @@
 
 import { BrowserWindow, type IpcMainInvokeEvent } from 'electron'
 import { WRITE_PROGRESS } from '../../shared/ipc'
+import type { ApiKeyStore } from '../api-key'
 import type { AudioFolderSession } from '../audio-folder'
 import type { SetlistService } from '../setlistfm'
 import { saveTextFile } from '../text-export'
@@ -10,6 +11,9 @@ import { handle } from './handle'
 export interface Services {
   setlist: SetlistService
   folders: AudioFolderSession
+  keys: ApiKeyStore
+  /** Checks a key with setlist.fm before it's saved; throws if it isn't accepted. */
+  verifyKey: (key: string) => Promise<void>
 }
 
 /**
@@ -25,9 +29,9 @@ function windowOf(event: IpcMainInvokeEvent): BrowserWindow | null {
 /**
  * Registers every channel in the IPC contract.
  *
- * @param services - The setlist.fm service and the audio folder session to answer with.
+ * @param services - The setlist.fm service, the audio folder session, the API key store and how to check a key.
  */
-export function registerIpcHandlers({ setlist, folders }: Services): void {
+export function registerIpcHandlers({ setlist, folders, keys, verifyKey }: Services): void {
   handle('setlist:find-artists', (_e, name, page) => setlist.findArtists(name, page))
   handle('setlist:year-range', (_e, mbid) => setlist.yearRange(mbid))
   handle('setlist:count-year', (_e, mbid, year) => setlist.countYear(mbid, year))
@@ -41,4 +45,10 @@ export function registerIpcHandlers({ setlist, folders }: Services): void {
   handle('audio:write', (e, request) =>
     folders.write(request, (progress) => e.sender.send(WRITE_PROGRESS, progress))
   )
+  handle('key:status', () => keys.status())
+  handle('key:save', async (_e, key) => {
+    await verifyKey(key)
+    return keys.save(key)
+  })
+  handle('key:remove', () => keys.remove())
 }

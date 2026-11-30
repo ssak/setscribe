@@ -1,9 +1,12 @@
 import { dirname, join } from 'node:path'
-import { app, BrowserWindow, protocol, session, shell } from 'electron'
+import { app, BrowserWindow, protocol, safeStorage, session, shell } from 'electron'
+import { KEY_NEEDED } from '../shared/ipc'
+import type { KeyNeededReason } from '../shared/types'
+import { ApiKeyStore, storeKeyOptions, systemCrypto, verifyApiKey } from './api-key'
 import { AudioFolderSession } from './audio-folder'
 import { copyLegacyFile, RecentFolders } from './recent-folders'
 import { registerIpcHandlers } from './ipc'
-import { SetlistService } from './setlistfm'
+import { SetlistClient, SetlistService } from './setlistfm'
 import { registerTrackProtocol, TRACK_SCHEME_PRIVILEGES } from './track-protocol'
 
 /** The app's earlier names, newest first; each named its user-data folder. */
@@ -91,6 +94,31 @@ async function installDevTools(): Promise<void> {
   }
 }
 
+/**
+ * Asks every open window for a setlist.fm API key.
+ *
+ * @param reason - There's no key, or setlist.fm rejected the saved one.
+ */
+export function askForKey(reason: KeyNeededReason): void {
+  for (const win of BrowserWindow.getAllWindows()) win.webContents.send(KEY_NEEDED, reason)
+}
+
+/**
+ * Checks a key the user entered with setlist.fm, using a client of its own.
+ *
+ * @param key - The key to check.
+ * @returns Resolves if setlist.fm accepted it.
+ * @throws setlist.fm's rejection, or why it couldn't be asked.
+ */
+export function verifyKey(key: string): Promise<void> {
+  return verifyApiKey(
+    new SetlistClient({
+      apiKey: () => key,
+      keyRejected: () => 'Check you copied the whole key.'
+    })
+  )
+}
+
 // The player's URL scheme must be registered before the app is ready.
 protocol.registerSchemesAsPrivileged([TRACK_SCHEME_PRIVILEGES])
 
@@ -103,7 +131,13 @@ app.whenReady().then(async () => {
     await copyLegacyFile(recentFile, join(dirname(userData), name, 'recent-folders.json'))
   }
   const folders = new AudioFolderSession(new RecentFolders(recentFile))
-  registerIpcHandlers({ setlist: new SetlistService(), folders })
+  const keys = new ApiKeyStore(
+    join(userData, 'api-key.json'),
+    systemCrypto(safeStorage, process.platform)
+  )
+  await keys.load()
+  const setlist = new SetlistService(new SetlistClient(storeKeyOptions(keys, askForKey)))
+  registerIpcHandlers({ setlist, folders, keys, verifyKey })
   registerTrackProtocol(folders)
 
   await installDevTools()

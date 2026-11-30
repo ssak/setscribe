@@ -33,11 +33,10 @@ Copyright © 2026 Steve Sak. SetScribe is free software under the GNU General Pu
 
 ```bash
 npm install
-export SETLISTFM_API_KEY=your-key   # see below
-npm run dev
+npm run dev   # asks for your setlist.fm API key the first time (see below)
 ```
 
-The header shows the three steps (**Folder**, **Show**, **Tags**) and how far you've got, with a dark/light theme switch at the end (remembered between runs).
+The header shows the three steps (**Folder**, **Show**, **Tags**) and how far you've got, with the help (**?**), API key and dark/light theme buttons at the end. **Help** (the **?** button or <kbd>F1</kbd>) explains each step, lining up, writing and the API key, and lists common problems; the small ⓘ buttons beside the trickier controls open it at the matching section.
 
 1. **Choose the show's folder** in the sidebar on the left (above the main area on narrow windows) with **Choose folder…**. The dialog starts beside the last folder you opened, and **Recent folders…** reopens one directly. Its files are listed in the sidebar at once; click a file's ▶ to listen. The player is docked at the bottom of the window, plays the next file when one ends, and **+30s** skips past crowd noise.
 2. **Find the show.** The search is filled in from the folder and run for you: the band from the files' artist tags or the folder name (`gd85-09-03…` → Grateful Dead), the date from the files' date tags or the folder name. A note says where each came from. You can also search without a folder, or change the values and click **Find shows**:
@@ -61,7 +60,14 @@ The header shows the three steps (**Folder**, **Show**, **Tags**) and how far yo
 
 The app needs a free setlist.fm API key (free for non-commercial use). Apply at <https://www.setlist.fm/settings/api>.
 
-The key is read from the **`SETLISTFM_API_KEY` environment variable** by the Electron main process. It never reaches the web page. There's no settings screen yet, so the variable has to be visible to the app when it starts:
+**The simplest way is to let the app ask.** When it starts without a key, a dialog asks for one. The key is checked with one small setlist.fm request, and only saved if setlist.fm accepts it. It's saved in `api-key.json` in the app's settings folder (`%APPDATA%\setscribe` on Windows, `~/.config/setscribe` on Linux), readable only by you and encrypted with the system's protection: Windows DPAPI, the macOS Keychain, or the Linux keyring. On Linux or WSL without a keyring, it's saved unencrypted, and the dialog says so.
+
+- **Changing or removing it:** the key button at the top of the window opens the same dialog, to enter a new key or remove the saved one.
+- **A rejected key:** if setlist.fm later rejects the saved key, the dialog opens again.
+
+The key stays in the Electron main process and never reaches the web page; the page only learns where it comes from.
+
+**The environment variable wins.** If **`SETLISTFM_API_KEY`** is set, the app uses it and doesn't ask, and a saved key is ignored until the variable is unset. Use the variable for development, Docker, or anywhere you'd rather not save the key in the app. It has to be visible to the app when it starts:
 
 | How you start the app             | How to provide the key                                                                                                                                                   |
 | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -72,7 +78,7 @@ The key is read from the **`SETLISTFM_API_KEY` environment variable** by the Ele
 
 Never commit the key. Keep it outside the repo, as below.
 
-**The quickest way is a script.** It asks for the key without showing it, then sets it permanently:
+**The quickest way to set the variable is a script.** It asks for the key without showing it, then sets it permanently:
 
 - **Bash (Linux, WSL, macOS):** `scripts/set-api-key.sh`. Run it as `. scripts/set-api-key.sh` (in bash) to set it in the current shell too. It does the [Bash](#bash-linux-wsl-macos) steps below for you.
 - **Windows:** double-click `scripts\set-api-key.cmd`, or run `powershell -ExecutionPolicy Bypass -File scripts\set-api-key.ps1`. It sets the key as a user environment variable, as in the [Windows](#windows-powershell-or-command-prompt) steps below.
@@ -403,6 +409,7 @@ src/
       api-types.ts           setlist.fm response shapes
     audio-folder.ts          AudioFolderSession: scan the picked folder, write tags into it
     recent-folders.ts        remembers recently opened folders (user-data JSON)
+    api-key.ts               the API key: environment, else saved (encrypted) in user data
     text-export.ts           save the Mp3tag text file
     track-protocol.ts        serves the picked folder's audio files to the player (setscribe-audio://)
     audio/
@@ -445,6 +452,8 @@ src/
     ProblemsNote.tsx         what to fix before exporting
     TextExport.tsx           Mp3tag rows: preview, copy, save
     TitlePrompt.tsx          album-title dialog
+    ApiKeyPrompt.tsx         asks for the API key, checks it with setlist.fm and saves it
+    HelpDialog.tsx           the help (? button, F1); HelpTip opens it at a section (help.ts)
     index.css                shared styles: theme, layout, form controls, utility classes
   shared/                    pure logic and types used by both sides
     types.ts                 shared types
@@ -482,17 +491,17 @@ Tests sit next to the code they cover (`*.test.ts` / `*.test.tsx`). Shared helpe
 
 ## Troubleshooting
 
-| Symptom                                                           | Cause / fix                                                                                                                                                                                   |
-| ----------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| "Set the SETLISTFM_API_KEY environment variable…"                 | The app was started without the key. Run `scripts/set-api-key.sh` (Bash) or `scripts\set-api-key.cmd` (Windows), then reopen the terminal; see [the API key section](#the-setlistfm-api-key). |
-| "setlist.fm rejected the API key"                                 | The key is wrong or revoked; check it on setlist.fm.                                                                                                                                          |
-| "Couldn't reach setlist.fm…" / "…didn't answer within 15 seconds" | You're offline, or a firewall or proxy is blocking `api.setlist.fm`.                                                                                                                          |
-| "No shows found for … in/on …"                                    | setlist.fm has no show for that band and date. Check the date, or leave it empty to browse the band's years.                                                                                  |
-| `npm run dev`: "Electron uninstall"                               | Electron's binary didn't download: `node node_modules/electron/install.js`.                                                                                                                   |
-| WSL: `libnspr4.so: cannot open shared object file`                | `sudo apt install -y libnss3 libnspr4 libasound2t64`                                                                                                                                          |
-| Files pair with the wrong songs                                   | Track N goes into file N. Drag tracks until each sits beside its file; ⚠ marks files whose current title differs.                                                                             |
-| A write fails with "…didn't save correctly"                       | The read-back check caught a value the format couldn't store (e.g. track number 0). The original file is unchanged.                                                                           |
-| A write fails with `EBUSY` / `EPERM`                              | Another program (a player, Roon, Mp3tag) has the file open, or the folder is read-only. Close it and try again.                                                                               |
+| Symptom                                                           | Cause / fix                                                                                                                                                                                |
+| ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| "There’s no setlist.fm API key yet…"                              | You closed the key dialog. Click the key button at the top and enter your key, or set `SETLISTFM_API_KEY` (see [the API key section](#the-setlistfm-api-key)).                             |
+| "setlist.fm rejected the API key"                                 | The key is wrong or revoked; check it on setlist.fm. A saved key: enter a new one in the dialog that opens. A key from `SETLISTFM_API_KEY`: fix the variable, which wins over a saved key. |
+| "Couldn't reach setlist.fm…" / "…didn't answer within 15 seconds" | You're offline, or a firewall or proxy is blocking `api.setlist.fm`.                                                                                                                       |
+| "No shows found for … in/on …"                                    | setlist.fm has no show for that band and date. Check the date, or leave it empty to browse the band's years.                                                                               |
+| `npm run dev`: "Electron uninstall"                               | Electron's binary didn't download: `node node_modules/electron/install.js`.                                                                                                                |
+| WSL: `libnspr4.so: cannot open shared object file`                | `sudo apt install -y libnss3 libnspr4 libasound2t64`                                                                                                                                       |
+| Files pair with the wrong songs                                   | Track N goes into file N. Drag tracks until each sits beside its file; ⚠ marks files whose current title differs.                                                                          |
+| A write fails with "…didn't save correctly"                       | The read-back check caught a value the format couldn't store (e.g. track number 0). The original file is unchanged.                                                                        |
+| A write fails with `EBUSY` / `EPERM`                              | Another program (a player, Roon, Mp3tag) has the file open, or the folder is read-only. Close it and try again.                                                                            |
 
 ---
 

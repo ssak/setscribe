@@ -11,6 +11,7 @@ import {
   type EditableAlbum,
   type EditableTrack
 } from './album'
+import { HelpTip } from './HelpTip'
 import { DuplicateIcon, GripIcon, InsertAboveIcon } from './icons'
 import { dropMarks, useTrackDrag } from './useTrackDrag'
 import styles from './TrackTable.module.css'
@@ -116,6 +117,7 @@ export function TrackTable({ album, onChange, side }: Props): React.JSX.Element 
       <p className="hint">
         Drag a track by its handle to move it, or focus the handle and press ↑ or ↓.
         {side && ' Each setlist track on the right is written to your file on its left.'}
+        <HelpTip topic="lineup" />
       </p>
       <div className={styles.scroll}>
         <table aria-label="Tracks" className={`${styles.tracks} ${drag ? styles.reordering : ''}`}>

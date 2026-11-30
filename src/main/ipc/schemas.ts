@@ -79,6 +79,14 @@ const writeRequest = z.object({
   files: z.array(fileTags).min(1, { error: 'Nothing is selected to write.' })
 })
 
+/** A setlist.fm API key as typed or pasted: surrounding spaces are dropped. */
+const apiKey = z
+  .string()
+  .trim()
+  .min(1, { error: 'Enter your setlist.fm API key.' })
+  .max(100, { error: 'That’s too long to be a setlist.fm API key.' })
+  .regex(/^\S+$/, { error: 'A setlist.fm API key has no spaces in it.' })
+
 /** Each channel's arguments, as a tuple. */
 export const CHANNEL_ARGS: { [C in Channel]: z.ZodType } = {
   'setlist:find-artists': z.tuple([z.string().max(200), z.number().int().min(1).optional()]),
@@ -91,5 +99,8 @@ export const CHANNEL_ARGS: { [C in Channel]: z.ZodType } = {
   'audio:recent-folders': z.tuple([]),
   'audio:open-recent': z.tuple([z.string().min(1).max(4096)]),
   'audio:rescan': z.tuple([]),
-  'audio:write': z.tuple([writeRequest])
+  'audio:write': z.tuple([writeRequest]),
+  'key:status': z.tuple([]),
+  'key:save': z.tuple([apiKey]),
+  'key:remove': z.tuple([])
 }

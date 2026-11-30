@@ -1,0 +1,74 @@
+/* The help dialog: wider than other dialogs, contents links, then sections. */
+
+dialog.help {
+  width: min(760px, calc(100vw - 2rem));
+  max-height: min(85vh, 900px);
+  overflow-y: auto;
+  line-height: 1.55;
+}
+
+.toc {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-bottom: 0.5rem;
+}
+
+button.toc-link {
+  padding: 0.25rem 0.65rem;
+  font-size: 0.85rem;
+  border-radius: 999px;
+}
+
+.section {
+  scroll-margin-top: 0.5rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--border);
+  margin-top: 0.75rem;
+}
+
+/* The section help was opened at. */
+.current h3 {
+  color: var(--accent-text);
+}
+
+.section h3 {
+  margin: 0 0 0.5rem;
+}
+
+.section ul,
+.section ol {
+  padding-left: 1.25rem;
+}
+
+.section li + li {
+  margin-top: 0.35rem;
+}
+
+.section kbd {
+  font-family: var(--font-mono, monospace);
+  font-size: 0.85em;
+  padding: 0.05rem 0.35rem;
+  border: 1px solid var(--border-strong);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  background: var(--surface-2);
+}
+
+.trouble dt {
+  font-weight: 600;
+  margin-top: 0.6rem;
+}
+
+.trouble dd {
+  margin: 0.15rem 0 0 1rem;
+}
+
+.footer {
+  position: sticky;
+  bottom: -1.25rem;
+  margin: 1rem -1.5rem -1.25rem;
+  padding: 0.75rem 1.5rem;
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+}

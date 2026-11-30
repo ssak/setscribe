@@ -1,4 +1,5 @@
 import { vi } from 'vitest'
+import type { KeyNeededReason } from '../../../shared/types'
 /** The bridge the preload script exposes (declared in src/preload/index.d.ts). */
 type Api = Window['api']
 
@@ -7,17 +8,21 @@ type Progress = { done: number; total: number }
 /**
  * Installs a mock `window.api` whose methods are Vitest mocks, for component tests.
  *
- * @returns The mock API, a way to send write-progress events, and how many progress listeners are subscribed.
+ * @returns The mock API, ways to send write-progress and "key needed" events, and how many listeners each has.
  */
 export function mockApi(): {
   api: Api & {
     setlist: { [K in keyof Api['setlist']]: ReturnType<typeof vi.fn> }
     audio: { [K in keyof Api['audio']]: ReturnType<typeof vi.fn> }
+    key: { [K in keyof Api['key']]: ReturnType<typeof vi.fn> }
   }
   emitProgress: (p: Progress) => void
   progressListeners: () => number
+  emitKeyNeeded: (reason: KeyNeededReason) => void
+  keyListeners: () => number
 } {
   const listeners = new Set<(p: Progress) => void>()
+  const keyListeners = new Set<(reason: KeyNeededReason) => void>()
   const api = {
     setlist: {
       findArtists: vi.fn(),
@@ -38,6 +43,16 @@ export function mockApi(): {
         return () => listeners.delete(cb)
       })
     },
+    // A key from the environment by default, so the key dialog doesn't open.
+    key: {
+      status: vi.fn().mockResolvedValue({ source: 'environment', encrypted: false }),
+      save: vi.fn(),
+      remove: vi.fn(),
+      onNeeded: vi.fn((cb: (reason: KeyNeededReason) => void) => {
+        keyListeners.add(cb)
+        return () => keyListeners.delete(cb)
+      })
+    },
     versions: { node: '24', chrome: '140', electron: '45' }
   }
   Object.defineProperty(window, 'api', { value: api, configurable: true, writable: true })
@@ -56,7 +71,21 @@ export function mockApi(): {
      *
      * @returns The number subscribed.
      */
-    progressListeners: () => listeners.size
+    progressListeners: () => listeners.size,
+    /**
+     * Sends a "key needed" event to every subscriber.
+     *
+     * @param reason - Why a key is needed.
+     */
+    emitKeyNeeded: (reason) => {
+      for (const cb of keyListeners) cb(reason)
+    },
+    /**
+     * Counts "key needed" subscribers (to check components unsubscribe).
+     *
+     * @returns The number subscribed.
+     */
+    keyListeners: () => keyListeners.size
   }
 }
 

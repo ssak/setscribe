@@ -3,6 +3,7 @@
 
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
 import {
+  KEY_NEEDED,
   WRITE_PROGRESS,
   type Channel,
   type ChannelArgs,
@@ -12,6 +13,7 @@ import {
 } from '../shared/ipc'
 import type {
   Album,
+  ApiKeyStatus,
   ArtistSearch,
   AudioFolder,
   AudioWriteRequest,
@@ -19,6 +21,7 @@ import type {
   LookupResult,
   ShowQuery,
   ShowSummary,
+  KeyNeededReason,
   YearRange
 } from '../shared/types'
 
@@ -142,6 +145,44 @@ const api = {
       const handler = (_e: IpcRendererEvent, p: WriteProgress): void => cb(p)
       ipcRenderer.on(WRITE_PROGRESS, handler)
       return () => ipcRenderer.removeListener(WRITE_PROGRESS, handler)
+    }
+  },
+  key: {
+    /**
+     * Says where the setlist.fm API key comes from (never the key itself).
+     *
+     * @returns The environment, a saved key, or none, and whether a saved key is encrypted.
+     */
+    status: (): Promise<ApiKeyStatus> => call('key:status'),
+    /**
+     * Checks a key with setlist.fm and, if it's accepted, saves it.
+     *
+     * @param key - The key the user entered.
+     * @returns The new status.
+     */
+    save: (key: string): Promise<ApiKeyStatus> => call('key:save', key),
+    /**
+     * Deletes the saved key.
+     *
+     * @returns The new status.
+     */
+    remove: (): Promise<ApiKeyStatus> => call('key:remove'),
+    /**
+     * Subscribes to the main process asking for a key.
+     *
+     * @param cb - Called with why a key is needed.
+     * @returns A function that unsubscribes.
+     */
+    onNeeded: (cb: (reason: KeyNeededReason) => void): (() => void) => {
+      /**
+       * Passes the request on to the subscriber.
+       *
+       * @param _e - The IPC event (unused).
+       * @param reason - Why a key is needed.
+       */
+      const handler = (_e: IpcRendererEvent, reason: KeyNeededReason): void => cb(reason)
+      ipcRenderer.on(KEY_NEEDED, handler)
+      return () => ipcRenderer.removeListener(KEY_NEEDED, handler)
     }
   }
 }

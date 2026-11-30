@@ -589,3 +589,94 @@ describe('App: recent folders', () => {
     expect(screen.queryByText('nope')).toBeNull()
   })
 })
+
+describe('setlist.fm API key', () => {
+  const keyDialog = () => screen.queryByRole('dialog', { name: 'setlist.fm API key' })
+
+  it('doesn’t ask when a key is set', async () => {
+    render(<App />)
+    await waitFor(() => expect(mock.api.key.status).toHaveBeenCalled())
+    expect(keyDialog()).toBeNull()
+  })
+
+  it('asks at startup when there is no key, and saves one', async () => {
+    mock.api.key.status.mockResolvedValueOnce({ source: null, encrypted: false })
+    mock.api.key.save.mockResolvedValueOnce({ source: 'saved', encrypted: true })
+    const user = userEvent.setup()
+    render(<App />)
+    expect(await screen.findByRole('dialog', { name: 'setlist.fm API key' })).toBeInTheDocument()
+
+    await user.type(screen.getByLabelText('API key'), 'abc-123{Enter}')
+    await waitFor(() => expect(keyDialog()).toBeNull())
+
+    // The key button now describes the saved key.
+    await user.click(screen.getByRole('button', { name: 'setlist.fm API key' }))
+    expect(screen.getByText(/encrypted with your system’s protection/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Remove saved key' })).toBeInTheDocument()
+  })
+
+  it('asks when the main process needs a key, without replacing an open dialog', async () => {
+    render(<App />)
+    await waitFor(() => expect(mock.keyListeners()).toBe(1))
+    act(() => mock.emitKeyNeeded('rejected'))
+    expect(screen.getByText(/rejected the saved API key/)).toBeInTheDocument()
+    act(() => mock.emitKeyNeeded('missing'))
+    expect(screen.getByText(/rejected the saved API key/)).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Not now' }))
+    expect(keyDialog()).toBeNull()
+  })
+
+  it('opens from the key button, and stops listening when closed', async () => {
+    const user = userEvent.setup()
+    const { unmount } = render(<App />)
+    await user.click(screen.getByRole('button', { name: 'setlist.fm API key' }))
+    expect(screen.getByText(/environment variable/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(keyDialog()).toBeNull()
+
+    unmount()
+    expect(mock.keyListeners()).toBe(0)
+  })
+
+  it('ignores the startup status if it arrives after closing', async () => {
+    const status = deferred<{ source: null; encrypted: boolean }>()
+    mock.api.key.status.mockReturnValueOnce(status.promise)
+    const { unmount } = render(<App />)
+    unmount()
+    status.resolve({ source: null, encrypted: false })
+    await status.promise
+    expect(keyDialog()).toBeNull()
+  })
+})
+
+describe('help', () => {
+  const helpDialog = () => screen.queryByRole('dialog', { name: 'Help' })
+
+  it('opens from the ? button at the top, and closes', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    await user.click(screen.getByRole('button', { name: 'Help' }))
+    expect(helpDialog()).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Close' }))
+    expect(helpDialog()).toBeNull()
+  })
+
+  it('opens with F1, but other keys don’t', () => {
+    render(<App />)
+    fireEvent.keyDown(window, { key: 'F2' })
+    expect(helpDialog()).toBeNull()
+    fireEvent.keyDown(window, { key: 'F1' })
+    expect(helpDialog()).toBeInTheDocument()
+    // A second F1 keeps it open where it is.
+    fireEvent.keyDown(window, { key: 'F1' })
+    expect(screen.getAllByRole('dialog', { name: 'Help' })).toHaveLength(1)
+  })
+
+  it('opens at a section from a tip', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    await user.click(screen.getByRole('button', { name: 'Help: Getting started' }))
+    expect(screen.getByRole('region', { name: 'Getting started' })).toHaveClass('current')
+  })
+})

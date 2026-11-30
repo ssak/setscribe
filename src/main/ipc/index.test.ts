@@ -10,6 +10,7 @@ import { makeMp3 } from '../test-utils/mp3-fixture'
 import { makeMp4 } from '../test-utils/mp4-fixture'
 import { makeFlac } from '../test-utils/flac-fixture'
 import { AudioFolderSession } from '../audio-folder'
+import type { ApiKeyStore } from '../api-key'
 import type { SetlistService } from '../setlistfm'
 import { DEFAULT_BAND } from '../../shared/defaults'
 import type { IpcResult } from '../../shared/ipc'
@@ -33,7 +34,9 @@ const m = vi.hoisted(() => ({
     countYear: vi.fn(),
     shows: vi.fn(),
     open: vi.fn()
-  }
+  },
+  keys: { status: vi.fn(), save: vi.fn(), remove: vi.fn() },
+  verifyKey: vi.fn()
 }))
 
 vi.mock('electron', () => ({
@@ -88,11 +91,15 @@ beforeEach(async () => {
   m.showSaveDialog.mockReset()
   m.showOpenDialog.mockReset()
   for (const f of Object.values(m.setlist)) f.mockReset()
+  for (const f of Object.values(m.keys)) f.mockReset()
+  m.verifyKey.mockReset().mockResolvedValue(undefined)
   event.sender.send.mockReset()
   // A fresh folder session per test, so the chosen folder doesn't leak between tests.
   registerIpcHandlers({
     setlist: m.setlist as unknown as SetlistService,
-    folders: new AudioFolderSession()
+    folders: new AudioFolderSession(),
+    keys: m.keys as unknown as ApiKeyStore,
+    verifyKey: m.verifyKey
   })
 })
 
@@ -115,6 +122,9 @@ describe('registerIpcHandlers', () => {
       'audio:recent-folders',
       'audio:rescan',
       'audio:write',
+      'key:remove',
+      'key:save',
+      'key:status',
       'setlist:count-year',
       'setlist:find-artists',
       'setlist:open',
@@ -126,6 +136,49 @@ describe('registerIpcHandlers', () => {
 })
 
 const GD = DEFAULT_BAND.mbid
+
+describe('API key', () => {
+  const saved = { source: 'saved', encrypted: true }
+
+  it('key:status reports where the key comes from', async () => {
+    m.keys.status.mockReturnValueOnce({ source: 'environment', encrypted: false })
+    await expect(invoke('key:status')).resolves.toEqual({
+      source: 'environment',
+      encrypted: false
+    })
+  })
+
+  it('key:save checks the key (trimmed) with setlist.fm, then saves it', async () => {
+    m.keys.save.mockResolvedValueOnce(saved)
+    await expect(invoke('key:save', '  abc-123 ')).resolves.toEqual(saved)
+    expect(m.verifyKey).toHaveBeenCalledWith('abc-123')
+    expect(m.keys.save).toHaveBeenCalledWith('abc-123')
+    expect(m.verifyKey.mock.invocationCallOrder[0]).toBeLessThan(
+      m.keys.save.mock.invocationCallOrder[0]
+    )
+  })
+
+  it('key:save doesn’t save a key setlist.fm rejects', async () => {
+    m.verifyKey.mockRejectedValueOnce(new Error('setlist.fm rejected the API key.'))
+    await expect(invoke('key:save', 'bad')).rejects.toThrow('setlist.fm rejected the API key.')
+    expect(m.keys.save).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['', 'Enter your setlist.fm API key.'],
+    ['   ', 'Enter your setlist.fm API key.'],
+    ['two words', 'A setlist.fm API key has no spaces in it.'],
+    ['x'.repeat(101), 'That’s too long to be a setlist.fm API key.']
+  ])('key:save refuses %j', async (key, message) => {
+    await expect(invoke('key:save', key)).rejects.toThrow(message)
+    expect(m.verifyKey).not.toHaveBeenCalled()
+  })
+
+  it('key:remove deletes the saved key', async () => {
+    m.keys.remove.mockResolvedValueOnce({ source: null, encrypted: false })
+    await expect(invoke('key:remove')).resolves.toEqual({ source: null, encrypted: false })
+  })
+})
 
 describe('setlist lookups', () => {
   it.each([

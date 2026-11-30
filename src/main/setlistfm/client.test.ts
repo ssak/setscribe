@@ -62,6 +62,32 @@ describe('requests', () => {
     expect((err as Error).message).toContain(`(${status} ${statusText}, /rest/1.0/search/setlists)`)
   })
 
+  it.each([401, 403])(
+    'asks keyRejected for advice when setlist.fm rejects the key (%d)',
+    async (status) => {
+      const keyRejected = vi.fn(() => 'Enter a new key when asked.')
+      const client = new SetlistClient({
+        fetch: api.fetch,
+        apiKey: () => 'k',
+        keyRejected,
+        gapMs: 0
+      })
+      api.replies({ status, statusText: 'Nope', body: {} })
+      await expect(client.get('/x')).rejects.toThrow(
+        'setlist.fm rejected the API key. Enter a new key when asked. ('
+      )
+      expect(keyRejected).toHaveBeenCalledOnce()
+    }
+  )
+
+  it('doesn’t ask keyRejected about other errors', async () => {
+    const keyRejected = vi.fn(() => 'advice')
+    const client = new SetlistClient({ fetch: api.fetch, apiKey: () => 'k', keyRejected, gapMs: 0 })
+    api.replies({ status: 500, statusText: 'Oops', body: {} })
+    await expect(client.get('/x')).rejects.toThrow('having problems')
+    expect(keyRejected).not.toHaveBeenCalled()
+  })
+
   it('uses Electron’s network stack with a timeout', async () => {
     api.replies({ body: page([cornell]) })
     await search()
