@@ -20,22 +20,31 @@ export function GripIcon(): React.JSX.Element {
 }
 
 /**
- * "Insert above": a plus with a line under it.
+ * "Insert above": a bold plus (the new track) above a filled row (this track).
  *
  * @returns The icon, hidden from screen readers.
  */
 export function InsertAboveIcon(): React.JSX.Element {
   return (
     <svg
-      width="12"
-      height="12"
-      viewBox="0 0 12 12"
+      width="14"
+      height="14"
+      viewBox="0 0 14 14"
       aria-hidden="true"
       stroke="currentColor"
-      strokeWidth="1.6"
       fill="none"
     >
-      <path d="M6 1 V7 M3 4 H9 M1 10.5 H11" />
+      <path d="M7 0.9 V6.7 M4.1 3.8 H9.9" strokeWidth="2.2" strokeLinecap="round" />
+      <rect
+        x="1"
+        y="8.5"
+        width="12"
+        height="4.5"
+        rx="1"
+        fill="currentColor"
+        fillOpacity="0.4"
+        stroke="none"
+      />
     </svg>
   )
 }
