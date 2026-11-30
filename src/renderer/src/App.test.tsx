@@ -619,6 +619,25 @@ describe('App: recent folders', () => {
     expect(screen.queryByRole('combobox', { name: 'Recent folders' })).toBeNull()
   })
 
+  it('lets go of focus once a recent folder is picked, so the menu isn’t left highlighted', async () => {
+    const user = userEvent.setup()
+    mock.api.audio.recentFolders.mockResolvedValue(['/music/gd77-05-08', '/music/gd85-09-03'])
+    mock.api.audio.openRecent.mockResolvedValueOnce({
+      folder: '/music/gd77-05-08',
+      files: [{ name: '01.flac' }]
+    })
+    nextShow(fits)
+    render(<App />)
+    const menu = await screen.findByRole('combobox', { name: 'Recent folders' })
+    await user.click(menu)
+    expect(menu).toHaveFocus()
+    await user.selectOptions(menu, '/music/gd77-05-08')
+    await screen.findByRole('heading', { name: fits.suggestedTitle })
+    // Still offered (the other folder), but no longer focused.
+    expect(screen.getByRole('combobox', { name: 'Recent folders' })).toBe(menu)
+    expect(menu).not.toHaveFocus()
+  })
+
   it('does nothing when the menu’s placeholder is chosen', async () => {
     mock.api.audio.recentFolders.mockResolvedValue(['/music/a'])
     render(<App />)
@@ -626,6 +645,27 @@ describe('App: recent folders', () => {
       target: { value: '' }
     })
     expect(mock.api.audio.openRecent).not.toHaveBeenCalled()
+  })
+
+  it('hides the menu’s focus highlight after a click, but not for the keyboard', async () => {
+    const user = userEvent.setup()
+    mock.api.audio.recentFolders.mockResolvedValue(['/music/a'])
+    render(<App />)
+    const menu = await screen.findByRole('combobox', { name: 'Recent folders' })
+    // Opened with the mouse and closed on "Recent folders…" (which, already
+    // selected, fires no change): still focused, but marked so index.css
+    // shows no highlight.
+    await user.click(menu)
+    expect(menu).toHaveFocus()
+    expect(menu).toHaveAttribute('data-pointer')
+    // A key brings the highlight back; so does tabbing in afresh.
+    await user.keyboard('{ArrowUp}')
+    expect(menu).not.toHaveAttribute('data-pointer')
+    await user.click(menu)
+    await user.tab()
+    await user.tab({ shift: true })
+    expect(menu).toHaveFocus()
+    expect(menu).not.toHaveAttribute('data-pointer')
   })
 
   it('refreshes the menu after a folder is chosen', async () => {

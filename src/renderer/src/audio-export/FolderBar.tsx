@@ -58,7 +58,22 @@ export function FolderBar({
           aria-label="Recent folders"
           value=""
           disabled={disabled}
+          // Chromium shows a select's focus highlight even after a click, so it
+          // stays lit once the menu closes. Like the buttons beside it, show it
+          // only for keyboard use: data-pointer (see index.css) hides it until
+          // a key is pressed or the menu loses focus.
+          onPointerDown={(e) => {
+            e.currentTarget.dataset.pointer = ''
+          }}
+          onKeyDown={(e) => {
+            delete e.currentTarget.dataset.pointer
+          }}
+          onBlur={(e) => {
+            delete e.currentTarget.dataset.pointer
+          }}
           onChange={(e) => {
+            // The folder opens, so nothing's left to do in the menu.
+            e.target.blur()
             if (e.target.value) onOpenRecent(e.target.value)
           }}
         >

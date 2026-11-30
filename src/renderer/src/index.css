@@ -280,6 +280,15 @@ button.icon {
   background: color-mix(in srgb, var(--accent) 10%, var(--surface-2));
 }
 
+/* Opened with the mouse: no focus highlight left behind (see FolderBar). */
+.actions select[data-pointer]:focus-visible {
+  box-shadow: none;
+}
+
+.actions select[data-pointer]:focus-visible:not(:hover) {
+  border-color: var(--border-strong);
+}
+
 .actions select:disabled {
   opacity: 0.45;
   cursor: default;
