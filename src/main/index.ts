@@ -1,5 +1,6 @@
 import { dirname, join } from 'node:path'
 import { app, BrowserWindow, protocol, safeStorage, screen, session, shell } from 'electron'
+import icon from '../../build/icon.png?asset'
 import { KEY_NEEDED } from '../shared/ipc'
 import type { KeyNeededReason } from '../shared/types'
 import { ApiKeyStore, storeKeyOptions, systemCrypto, verifyApiKey } from './api-key'
@@ -63,6 +64,8 @@ function createWindow(): void {
   const win = new BrowserWindow({
     // The screen the pointer is on, where the window will open.
     ...initialWindowSize(screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workAreaSize),
+    // Linux takes the window's icon from here; Windows and macOS from the app.
+    ...(process.platform === 'linux' ? { icon } : {}),
     minWidth: 640,
     minHeight: 480,
     // Shown only once the page has drawn (see ready-to-show), so the theme

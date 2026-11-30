@@ -473,8 +473,12 @@ docker/
   Dockerfile                 test → build → dist / runtime images (see Docker)
   Dockerfile.dockerignore    what's kept out of the build context
   entrypoint.sh              starts the app inside the container
+build/
+  icon.svg                   the app icon: the header's level meter on the dark background
+  icon.png                   1024 px render of it, from which electron-builder makes each platform's icon
 scripts/                     docker-build.sh, docker-run.sh, install-docker-wsl.sh,
-                             set-api-key.sh / .ps1 / .cmd (ask for the key and set it)
+                             set-api-key.sh / .ps1 / .cmd (ask for the key and set it),
+                             make-icon.mjs (npm run icon: renders icon.svg to icon.png with Electron)
 ```
 
 ---

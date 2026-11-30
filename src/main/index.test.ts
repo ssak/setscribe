@@ -69,6 +69,7 @@ vi.mock('electron', () => ({
     }
   }
 }))
+vi.mock('../../build/icon.png?asset', () => ({ default: '/app/build/icon.png' }))
 vi.mock('./ipc', () => ({ registerIpcHandlers: m.register }))
 vi.mock('./recent-folders', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./recent-folders')>()),
