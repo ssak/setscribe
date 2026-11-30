@@ -53,12 +53,28 @@ function toMap(cells: Cell[]): Map<string, Set<TagKey>> {
 /**
  * Keeps track of which fields will be written to which files.
  *
- * @param initial - Cells ticked to start with (e.g. every field of every file).
+ * @param defaults - The cells ticked by default (e.g. every field of every
+ *   file). They're ticked to start with; later, a file that appears among them
+ *   for the first time (say, after the folder is read again) gets its default
+ *   cells ticked, while files already seen keep the user's choices.
  * @returns The selection and ways to change it.
  */
-export function useFieldSelection(initial: Cell[] = []): FieldSelection {
+export function useFieldSelection(defaults: Cell[] = []): FieldSelection {
   /** file name → ticked fields */
-  const [selected, setSelected] = useState(() => toMap(initial))
+  const [selected, setSelected] = useState(() => toMap(defaults))
+  /** Files whose defaults have been applied. */
+  const [seen, setSeen] = useState(() => new Set(defaults.map((c) => c.file)))
+  const fresh = defaults.filter((c) => !seen.has(c.file))
+  if (fresh.length > 0) {
+    // Adjusting state while rendering, as React recommends for derived state.
+    setSeen(new Set([...seen, ...fresh.map((c) => c.file)]))
+    setSelected((prev) => {
+      const next = new Map(prev)
+      for (const [file, keys] of toMap(fresh))
+        next.set(file, new Set([...(prev.get(file) ?? []), ...keys]))
+      return next
+    })
+  }
   /**
    * Checks whether a cell is ticked.
    *

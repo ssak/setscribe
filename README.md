@@ -349,7 +349,7 @@ Pairing is by position: your files are listed on the left of the track list in f
 The write bar, pinned above the player, says how many fields go to how many files and how many values will change. Under **Review changes** (folded away until you open it), the comparison grid shows the new value and the file's current value for each file and field. Changed cells are highlighted and the old value is struck through.
 
 - **Fields written:** TITLE, TRACKNUMBER, TRACKTOTAL, DISCNUMBER, DISCTOTAL, ALBUM, ARTIST, ALBUMARTIST and DATE (`yyyy-mm-dd`, or as much as is known).
-- **Choosing fields:** every cell has a checkbox, with _select all_ per column, a global **Select all**, and **Select changed only**.
+- **Choosing fields:** every field starts ticked, except **Album** and **Date** in files that already have them, so values you chose aren't overwritten unless you tick them. Files that turn up after **Reload** get the same defaults; files already shown keep your choices. Every cell has a checkbox, with _select all_ per column, a global **Select all**, and **Select changed only**.
 - **Removing a tag:** a blank value means "remove this tag".
 - **Other tags are kept:** tags the app doesn't manage (genre, comments, Roon tags…) and cover art are left untouched. They're shown under "N other tags".
 

@@ -526,6 +526,10 @@ describe('App: choosing the folder first', () => {
     expect((await screen.findAllByText('02.flac')).length).toBeGreaterThan(0)
     expect(screen.getByRole('heading', { name: fits.suggestedTitle })).toBeInTheDocument()
     expect(mock.api.setlist.open).toHaveBeenCalledOnce()
+    // The new file's fields start ticked, like the others'.
+    expect(
+      screen.getByRole('button', { name: /^Write \d+ fields to 2 files$/ })
+    ).toBeInTheDocument()
   })
 
   it('shows why the folder couldn’t be reloaded, and clears it on success', async () => {

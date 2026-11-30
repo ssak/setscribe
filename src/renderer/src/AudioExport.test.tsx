@@ -477,18 +477,21 @@ describe('AudioExport: comparing existing and new values', () => {
 })
 
 describe('AudioExport: choosing fields to write', () => {
-  it('selects every field of every paired file to start with', async () => {
+  it('selects every field of every paired file to start with, except albums already set', async () => {
     await openFolder()
-    expect(selectAll()).toBeChecked()
-    expect(writeButton()).toHaveTextContent('Write 18 fields to 2 files')
-    expect(screen.getByText('16 selected values will change.')).toBeInTheDocument()
+    // 01.flac already has an album, so it isn't overwritten unless ticked.
+    expect(box('Album', '01.flac')).not.toBeChecked()
+    expect(box('Album', 'gd77d1t02.flac')).toBeChecked()
+    expect(selectAll().indeterminate).toBe(true)
+    expect(writeButton()).toHaveTextContent('Write 17 fields to 2 files')
+    expect(screen.getByText('15 selected values will change.')).toBeInTheDocument()
   })
 
   it('unticks a single field', async () => {
     const user = await openFolder()
     await user.click(box('Title', '01.flac'))
     expect(box('Title', '01.flac')).not.toBeChecked()
-    expect(writeButton()).toHaveTextContent('Write 17 fields to 2 files')
+    expect(writeButton()).toHaveTextContent('Write 16 fields to 2 files')
     expect(selectAll()).not.toBeChecked()
     expect(selectAll().indeterminate).toBe(true)
     expect(columnBox('Title').indeterminate).toBe(true)
@@ -501,7 +504,7 @@ describe('AudioExport: choosing fields to write', () => {
     expect(box('Date', 'gd77d1t02.flac')).not.toBeChecked()
     expect(columnBox('Date')).not.toBeChecked()
     expect(columnBox('Date').indeterminate).toBe(false)
-    expect(writeButton()).toHaveTextContent('Write 16 fields to 2 files')
+    expect(writeButton()).toHaveTextContent('Write 15 fields to 2 files')
 
     await user.click(columnBox('Date'))
     expect(box('Date', '01.flac')).toBeChecked()
@@ -509,13 +512,15 @@ describe('AudioExport: choosing fields to write', () => {
 
   it('selects or clears everything', async () => {
     const user = await openFolder()
+    // Partly ticked to start with (an album is left out), so the first click ticks everything.
+    await user.click(selectAll())
+    expect(box('Album', '01.flac')).toBeChecked()
+    expect(writeButton()).toHaveTextContent('Write 18 fields to 2 files')
+
     await user.click(selectAll())
     expect(box('Title', '01.flac')).not.toBeChecked()
     expect(selectAll().indeterminate).toBe(false)
     expect(screen.getByRole('button', { name: 'Write 0 fields to 0 files' })).toBeDisabled()
-
-    await user.click(selectAll())
-    expect(writeButton()).toHaveTextContent('Write 18 fields to 2 files')
   })
 
   it('can select only the values that would change', async () => {
@@ -535,7 +540,6 @@ describe('AudioExport: choosing fields to write', () => {
       'Track total',
       'Disc',
       'Disc total',
-      'Album',
       'Artist',
       'Album artist',
       'Date'
@@ -637,7 +641,7 @@ describe('AudioExport: writing', () => {
   it('ignores progress events when it isn’t writing', async () => {
     await openFolder()
     act(() => mock.emitProgress({ done: 5, total: 9 }))
-    expect(writeButton()).toHaveTextContent('Write 18 fields to 2 files')
+    expect(writeButton()).toHaveTextContent('Write 17 fields to 2 files')
   })
 
   it('shows an error when the write is refused', async () => {

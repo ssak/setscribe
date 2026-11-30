@@ -95,6 +95,25 @@ export function cellsFor(files: string[]): { file: string; key: TagKey }[] {
   return files.flatMap((file) => TAG_FIELDS.map(({ key }) => ({ file, key })))
 }
 
+/** Fields left unticked by default in a file that already has a value for them. */
+const KEEP_IF_SET: readonly TagKey[] = ['ALBUM', 'DATE']
+
+/**
+ * Lists the fields ticked by default: every field of every file, except the
+ * album and date of a file that already has one (so values the user chose
+ * aren't overwritten unless they tick them).
+ *
+ * @param files - The folder's files.
+ * @returns One cell per file and field, less the albums and dates already set.
+ */
+export function defaultCells(files: AudioFileInfo[]): { file: string; key: TagKey }[] {
+  const byName = new Map(files.map((f) => [f.name, f]))
+  return cellsFor(files.map((f) => f.name)).filter(
+    ({ file, key }) =>
+      !KEEP_IF_SET.includes(key) || !existingValue(byName.get(file)!.tags, key)?.trim()
+  )
+}
+
 /** What the Write button would do. */
 export interface WriteSummary {
   /** Files with at least one field selected, and those fields' values. */

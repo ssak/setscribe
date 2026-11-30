@@ -9,7 +9,14 @@ import type { FilePlayback } from './audio-export/FileSummary'
 import { suggestLineUp } from './audio-export/lineup'
 import { LineUpBar } from './audio-export/LineUpBar'
 import { PairingNotes } from './audio-export/PairingNotes'
-import { buildRows, cellsFor, differs, writeSummary, type PairedRow } from './audio-export/pairing'
+import {
+  buildRows,
+  cellsFor,
+  defaultCells,
+  differs,
+  writeSummary,
+  type PairedRow
+} from './audio-export/pairing'
 import { SelectionBar } from './audio-export/SelectionBar'
 import { useFieldSelection } from './audio-export/useFieldSelection'
 import { WriteBar, type WriteState } from './audio-export/WriteBar'
@@ -79,8 +86,8 @@ export function AudioExport({
   const files = folder?.files ?? NO_FILES
   const rows = useMemo(() => buildRows(files, album), [files, album])
   const paired = rows.filter((r): r is PairedRow => r.newTags !== undefined)
-  // Every field of every file starts ticked.
-  const selection = useFieldSelection(cellsFor(files.map((f) => f.name)))
+  // Every field of every file starts ticked, except albums and dates already set.
+  const selection = useFieldSelection(defaultCells(files))
   const blocked = problems.length > 0
   const suggestion = useMemo(() => suggestLineUp(files, album.tracks), [files, album.tracks])
   /** The tracks before and after the last line-up, while it can be undone. */

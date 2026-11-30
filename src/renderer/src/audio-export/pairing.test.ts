@@ -4,6 +4,7 @@ import type { EditableAlbum } from '../album'
 import {
   buildRows,
   cellsFor,
+  defaultCells,
   describeNumber,
   differs,
   filesToWrite,
@@ -111,6 +112,26 @@ describe('cellsFor', () => {
     expect(cells).toHaveLength(18)
     expect(cells[0]).toEqual({ file: 'a.flac', key: 'TITLE' })
     expect(cells[9].file).toBe('b.flac')
+  })
+})
+
+describe('defaultCells', () => {
+  const keys = (cells: { file: string; key: string }[], file: string): string[] =>
+    cells.filter((c) => c.file === file).map((c) => c.key)
+
+  it('ticks every field, except the album and date of a file that already has them', () => {
+    const cells = defaultCells([
+      { name: 'set.flac', tags: { ALBUM: ['My title'], DATE: ['1977-05-08'] } },
+      { name: 'blank.flac', tags: { ALBUM: ['  '], DATE: [''] } },
+      { name: 'none.flac', tags: {} },
+      { name: 'unread.flac' }
+    ])
+    expect(keys(cells, 'set.flac')).toHaveLength(7)
+    expect(keys(cells, 'set.flac')).not.toContain('ALBUM')
+    expect(keys(cells, 'set.flac')).not.toContain('DATE')
+    for (const f of ['blank.flac', 'none.flac', 'unread.flac']) {
+      expect(keys(cells, f)).toEqual(expect.arrayContaining(['ALBUM', 'DATE']))
+    }
   })
 })
 
