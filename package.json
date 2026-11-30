@@ -23,6 +23,33 @@
     "docker:dist": "sh scripts/docker-build.sh --dist",
     "docker:run": "sh scripts/docker-run.sh"
   },
+  "build": {
+    "appId": "com.setscribe.app",
+    "productName": "SetScribe",
+    "directories": {
+      "buildResources": "build",
+      "output": "dist"
+    },
+    "files": [
+      "out/**",
+      "package.json"
+    ],
+    "win": {
+      "target": "nsis"
+    },
+    "mac": {
+      "target": "dmg"
+    },
+    "linux": {
+      "target": "AppImage"
+    }
+  },
+  "prettier": {
+    "singleQuote": true,
+    "semi": false,
+    "printWidth": 100,
+    "trailingComma": "none"
+  },
   "dependencies": {
     "node-taglib-sharp": "^6.0.3",
     "zod": "^4.6.7"

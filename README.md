@@ -7,7 +7,7 @@ A desktop app that looks up a concert on [setlist.fm](https://www.setlist.fm) an
 
 It's built for live-recording collections (Grateful Dead tapes in particular). Those folders often have a tuning track, songs split across several files, odd track numbering and typo-ridden titles. So the setlist is shown beside the folder's files, row by row, and you line the two up before anything is written.
 
-Built with Electron 45, React 19, TypeScript 6 and electron-vite, with tag writing for MP3/AAC/M4A by [node-taglib-sharp](https://github.com/benrr101/node-taglib-sharp). It's a port and extension of the original Python script, [`legacy/setlist.py`](legacy/setlist.py).
+Built with Electron 45, React 19, TypeScript 6 and electron-vite, with tag writing for MP3/AAC/M4A by [node-taglib-sharp](https://github.com/benrr101/node-taglib-sharp).
 
 ---
 
@@ -169,7 +169,7 @@ You can also open Chromium DevTools in the running app with **Ctrl+Shift+I**. Th
 
 ## Packaging a standalone app
 
-Packaging uses [electron-builder](https://www.electron.build), configured in [`electron-builder.yml`](electron-builder.yml). Output goes to `dist/`.
+Packaging uses [electron-builder](https://www.electron.build), configured in the `build` key of [`package.json`](package.json). Output goes to `dist/`.
 
 | Command                                            | Produces                                                                                                                                          |
 | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -195,7 +195,7 @@ Remember that the packaged app still needs `SETLISTFM_API_KEY` in its environmen
 
 **Installing Docker (WSL):** run [`scripts/install-docker-wsl.sh`](scripts/install-docker-wsl.sh) as your normal user (it asks for your sudo password). It installs Docker Engine inside WSL from Docker's repository (after checking the signing key's fingerprint), starts it with systemd, sets rotating logs, and adds you to the `docker` group; `--dry-run` shows what it would do. Docker Engine in WSL is preferred over Docker Desktop here: the run script passes WSLg's display and sound through from your distro. Don't use both at once. Note that `docker` group members can get root on that Linux.
 
-A [`Dockerfile`](Dockerfile) builds and runs the app in containers, so nothing but Docker is needed on the machine. It's a desktop app, so the container shows its window on your display (WSLg on Windows 11, or X11 on Linux) and plays sound through PulseAudio.
+A [`Dockerfile`](docker/Dockerfile) builds and runs the app in containers, so nothing but Docker is needed on the machine. It's a desktop app, so the container shows its window on your display (WSLg on Windows 11, or X11 on Linux) and plays sound through PulseAudio.
 
 | Command                                                          | What it does                                                                                                               |
 | ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
@@ -215,7 +215,7 @@ A [`Dockerfile`](Dockerfile) builds and runs the app in containers, so nothing b
 - **X11 on Linux:** allow the container to connect once per session with `xhost +SI:localuser:$(id -un)`. Sound works when PulseAudio (or PipeWire's Pulse server) is running for your user.
 - **Sandbox:** Chromium's own sandbox needs kernel privileges Docker doesn't grant, so the container runs Electron with `--no-sandbox`. The container is the isolation boundary instead. The page still runs with context isolation and a locked-down preload bridge.
 
-Files: [`Dockerfile`](Dockerfile), [`.dockerignore`](.dockerignore) (keeps `node_modules`, builds, `.git`, `legacy/` and any `env.sh`/`.env` files out of the build context), [`docker/entrypoint.sh`](docker/entrypoint.sh), [`scripts/docker-build.sh`](scripts/docker-build.sh), [`scripts/docker-run.sh`](scripts/docker-run.sh).
+Files: [`docker/Dockerfile`](docker/Dockerfile), [`docker/Dockerfile.dockerignore`](docker/Dockerfile.dockerignore) (keeps `node_modules`, builds, `.git` and any `env.sh`/`.env` files out of the build context; BuildKit reads it because it sits beside the Dockerfile), [`docker/entrypoint.sh`](docker/entrypoint.sh), [`scripts/docker-build.sh`](scripts/docker-build.sh), [`scripts/docker-run.sh`](scripts/docker-run.sh).
 
 ---
 
@@ -232,7 +232,7 @@ What _can_ run on a server:
 - **Building installers on a build server or CI:** `npm ci && npm test && npm run dist` on runners for each OS (Windows, macOS, Linux), keeping the files under `dist/` as build artifacts. The tests don't need network access or an API key.
 - **Tagging files that live on a NAS or file server:** run the desktop app on a workstation that has the share mounted, and choose the folder on the share. Writes are safe over network shares (see [Safety](#safety)). The app does need write permission on the folder, because it creates a temporary file there.
 
-Running it headless (for example as a scheduled job on a server) isn't supported. Electron needs a display, and lining tracks up with files and choosing fields are manual steps. The core logic is in plain TypeScript modules that don't depend on the UI (`src/main/audio/`, `src/main/setlistfm.ts`, `src/shared/`), so a command-line or service front end could be built on them. The `setlist.py` script shows that shape.
+Running it headless (for example as a scheduled job on a server) isn't supported. Electron needs a display, and lining tracks up with files and choosing fields are manual steps. The core logic is in plain TypeScript modules that don't depend on the UI (`src/main/audio/`, `src/main/setlistfm/`, `src/shared/`), so a command-line or service front end could be built on them.
 
 ---
 
@@ -454,9 +454,10 @@ src/
     tag-fields.ts            the fields written, comparison helpers
     text.ts                  plural helpers
     defaults.ts              the default band
-legacy/setlist.py            the original Python script this app grew from
-Dockerfile                   test → build → dist / runtime images (see Docker)
-docker/entrypoint.sh         starts the app inside the container
+docker/
+  Dockerfile                 test → build → dist / runtime images (see Docker)
+  Dockerfile.dockerignore    what's kept out of the build context
+  entrypoint.sh              starts the app inside the container
 scripts/                     docker-build.sh, docker-run.sh, install-docker-wsl.sh,
                              set-api-key.sh / .ps1 / .cmd (ask for the key and set it)
 ```

@@ -230,7 +230,9 @@ describe('App: export choice', () => {
 
     await user.click(screen.getByText('Text file for Mp3tag'))
     expect(screen.getByRole('button', { name: 'Save as .txt…' })).toBeInTheDocument()
-    expect(screen.queryByText(/^Choose the show’s folder in the Folder panel/)).not.toBeInTheDocument()
+    expect(
+      screen.queryByText(/^Choose the show’s folder in the Folder panel/)
+    ).not.toBeInTheDocument()
     // The folder is chosen at the top either way.
     expect(screen.getByRole('button', { name: 'Choose folder…' })).toBeInTheDocument()
 
