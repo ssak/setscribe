@@ -35,6 +35,31 @@ describe('StepHeader', () => {
     expect(steps.map((s) => s.getAttribute('aria-current'))).toEqual([null, 'step', null])
   })
 
+  it('sets the controls apart from the steps', () => {
+    render(
+      <StepHeader
+        folder={step('Folder', false)}
+        show={step('Show', false)}
+        tag={step('Tags', false)}
+        controls={<button type="button">Help</button>}
+      />
+    )
+    const controls = screen.getByRole('group', { name: 'App controls' })
+    expect(within(controls).getByRole('button', { name: 'Help' })).toBeInTheDocument()
+    expect(within(screen.getByRole('list', { name: 'Progress' })).queryByRole('button')).toBeNull()
+  })
+
+  it('has no controls group when there are none', () => {
+    render(
+      <StepHeader
+        folder={step('Folder', false)}
+        show={step('Show', false)}
+        tag={step('Tags', false)}
+      />
+    )
+    expect(screen.queryByRole('group', { name: 'App controls' })).toBeNull()
+  })
+
   it('marks no step as current once all are done', () => {
     render(
       <StepHeader

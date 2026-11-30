@@ -1,5 +1,4 @@
 import { MoonIcon, SunIcon } from './icons'
-import { SegmentedControl } from './SegmentedControl'
 import type { Theme } from './theme'
 
 interface Props {
@@ -8,35 +7,27 @@ interface Props {
 }
 
 /**
- * Chooses the dark or light theme: two small round icon buttons.
+ * Switches between the dark and light themes: one quiet header button that
+ * shows the theme it switches to (a sun in the dark theme, a moon in the
+ * light one).
  *
  * @param props - The component's props.
  * @param props.theme - The current theme.
- * @param props.onChange - Called with the theme chosen.
- * @returns The switch.
+ * @param props.onChange - Called with the other theme.
+ * @returns The button.
  */
 export function ThemeSwitch({ theme, onChange }: Props): React.JSX.Element {
+  const next: Theme = theme === 'dark' ? 'light' : 'dark'
+  const label = `Switch to ${next} theme`
   return (
-    <SegmentedControl
-      label="Theme"
-      name="theme"
-      variant="icon"
-      value={theme}
-      onChange={onChange}
-      options={[
-        {
-          value: 'dark',
-          content: <MoonIcon size={14} />,
-          label: 'Dark theme',
-          title: 'Dark theme'
-        },
-        {
-          value: 'light',
-          content: <SunIcon size={14} />,
-          label: 'Light theme',
-          title: 'Light theme'
-        }
-      ]}
-    />
+    <button
+      type="button"
+      className="header-control"
+      aria-label={label}
+      title={label}
+      onClick={() => onChange(next)}
+    >
+      {next === 'light' ? <SunIcon size={16} /> : <MoonIcon size={16} />}
+    </button>
   )
 }

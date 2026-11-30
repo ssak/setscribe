@@ -13,6 +13,9 @@
 .control label {
   flex-direction: row;
   align-items: center;
+  padding: 0.4rem 1rem;
+  font-size: 0.9rem;
+  font-weight: 500;
   border-radius: 999px;
   cursor: pointer;
   color: var(--muted);
@@ -22,23 +25,6 @@
     box-shadow var(--ease);
 }
 
-.text label {
-  padding: 0.4rem 1rem;
-  font-size: 0.9rem;
-  font-weight: 500;
-}
-
-.icon {
-  background: var(--surface);
-}
-
-.icon label {
-  display: grid;
-  place-items: center;
-  width: 1.75rem;
-  height: 1.75rem;
-}
-
 .control label:hover {
   color: var(--text);
 }
@@ -46,9 +32,6 @@
 .control label.selected {
   background: linear-gradient(180deg, var(--accent-strong), var(--accent));
   color: var(--accent-ink);
-}
-
-.text label.selected {
   font-weight: 600;
   box-shadow: 0 2px 10px color-mix(in srgb, var(--accent) 35%, transparent);
 }

@@ -75,18 +75,13 @@
   transform-origin: bottom;
 }
 
-.end {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.75rem;
-  min-width: 0;
-}
-
+/* The steps: a quiet, borderless stepper in the middle (status, not controls). */
 .steps {
+  flex: 1;
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
+  justify-content: center;
+  align-items: center;
+  gap: 0.6rem;
   list-style: none;
   margin: 0;
   padding: 0;
@@ -96,29 +91,40 @@
 .step {
   display: flex;
   align-items: center;
-  gap: 0.55rem;
-  padding: 0.4rem 0.85rem 0.4rem 0.45rem;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: var(--surface);
+  gap: 0.5rem;
   color: var(--muted);
   min-width: 0;
-  max-width: 16rem;
-  transition:
-    border-color var(--ease),
-    box-shadow var(--ease),
-    color var(--ease);
+  max-width: 14rem;
+}
+
+/* The line joining a step to the one before it; green once that one is done. */
+.step + .step::before {
+  content: '';
+  flex: none;
+  width: 2rem;
+  height: 2px;
+  margin-right: 0.1rem;
+  border-radius: 1px;
+  background: var(--border-strong);
+}
+
+.done + .step::before {
+  background: color-mix(in srgb, var(--ok) 60%, transparent);
 }
 
 .badge {
   display: grid;
   place-items: center;
   flex: none;
-  width: 1.6rem;
-  height: 1.6rem;
+  width: 1.35rem;
+  height: 1.35rem;
   border-radius: 999px;
-  background: var(--surface-2);
-  border: 1px solid var(--border-strong);
+  border: 1.5px solid var(--border-strong);
+  color: var(--muted);
+  transition:
+    background var(--ease),
+    border-color var(--ease),
+    color var(--ease);
 }
 
 .text {
@@ -131,8 +137,7 @@
 .label {
   font-family: var(--font-display);
   font-size: 0.8rem;
-  font-weight: 600;
-  color: var(--text);
+  font-weight: 500;
 }
 
 .detail {
@@ -142,19 +147,48 @@
   white-space: nowrap;
 }
 
-.current {
-  border-color: color-mix(in srgb, var(--accent) 60%, transparent);
-  box-shadow: var(--glow);
-}
-
 .current .badge {
   background: var(--accent);
   border-color: var(--accent);
   color: var(--accent-ink);
 }
 
+.current .label {
+  color: var(--text);
+  font-weight: 600;
+}
+
 .done .badge {
-  background: color-mix(in srgb, var(--ok) 18%, transparent);
   border-color: color-mix(in srgb, var(--ok) 55%, transparent);
   color: var(--ok);
+}
+
+.done .label {
+  color: var(--text);
+}
+
+/* The app's controls, set apart from the steps by a thin rule. */
+.controls {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding-left: 0.75rem;
+  border-left: 1px solid var(--border);
+}
+
+/* Narrow windows: the steps get a row of their own, labels only. */
+@media (max-width: 760px) {
+  .steps {
+    order: 3;
+    flex-basis: 100%;
+    justify-content: flex-start;
+  }
+
+  .detail {
+    display: none;
+  }
+
+  .step + .step::before {
+    width: 1rem;
+  }
 }

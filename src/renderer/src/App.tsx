@@ -142,27 +142,32 @@ export default function App(): React.JSX.Element {
   return (
     <HelpContext.Provider value={(topic) => setHelp({ topic })}>
       <div className={styles.app}>
-        <StepHeader {...steps}>
-          <button
-            type="button"
-            className="icon"
-            aria-label="Help"
-            title="Help (F1)"
-            onClick={() => setHelp({})}
-          >
-            <HelpIcon />
-          </button>
-          <button
-            type="button"
-            className="icon"
-            aria-label="setlist.fm API key"
-            title="setlist.fm API key"
-            onClick={() => setKeyPrompt('change')}
-          >
-            <KeyIcon />
-          </button>
-          <ThemeSwitch theme={theme} onChange={setTheme} />
-        </StepHeader>
+        <StepHeader
+          {...steps}
+          controls={
+            <>
+              <button
+                type="button"
+                className="header-control"
+                aria-label="Help"
+                title="Help (F1)"
+                onClick={() => setHelp({})}
+              >
+                <HelpIcon />
+              </button>
+              <button
+                type="button"
+                className="header-control"
+                aria-label="setlist.fm API key"
+                title="setlist.fm API key"
+                onClick={() => setKeyPrompt('change')}
+              >
+                <KeyIcon />
+              </button>
+              <ThemeSwitch theme={theme} onChange={setTheme} />
+            </>
+          }
+        />
 
         <div className={styles.shell}>
           <aside className={styles.sidebar} aria-label="Library">

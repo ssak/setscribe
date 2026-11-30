@@ -58,23 +58,21 @@ function Harness(): React.JSX.Element {
 }
 
 describe('ThemeSwitch', () => {
-  it('shows the remembered theme as chosen', () => {
+  it('offers the other theme from the remembered one', () => {
     localStorage.setItem(THEME_KEY, 'light')
     render(<Harness />)
-    expect(screen.getByRole('radio', { name: 'Light theme' })).toBeChecked()
-    expect(screen.getByRole('radio', { name: 'Dark theme' })).not.toBeChecked()
+    expect(screen.getByRole('button', { name: 'Switch to dark theme' })).toBeInTheDocument()
   })
 
   it('switches the theme and remembers it', async () => {
     const user = userEvent.setup()
     render(<Harness />)
-    expect(screen.getByRole('radio', { name: 'Dark theme' })).toBeChecked()
-    await user.click(screen.getByTitle('Light theme'))
-    expect(screen.getByRole('radio', { name: 'Light theme' })).toBeChecked()
+    await user.click(screen.getByRole('button', { name: 'Switch to light theme' }))
     expect(document.documentElement.dataset.theme).toBe('light')
     expect(localStorage.getItem(THEME_KEY)).toBe('light')
-    await user.click(screen.getByTitle('Dark theme'))
+    await user.click(screen.getByRole('button', { name: 'Switch to dark theme' }))
     expect(document.documentElement.dataset.theme).toBe('dark')
     expect(localStorage.getItem(THEME_KEY)).toBe('dark')
+    expect(screen.getByRole('button', { name: 'Switch to light theme' })).toBeInTheDocument()
   })
 })

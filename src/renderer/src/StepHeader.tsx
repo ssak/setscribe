@@ -14,8 +14,8 @@ interface Props {
   folder: Step
   show: Step
   tag: Step
-  /** Shown at the end of the header (e.g. the theme switch). */
-  children?: React.ReactNode
+  /** The app's controls (help, API key, theme), set apart at the end. */
+  controls?: React.ReactNode
 }
 
 const ICONS = [FolderIcon, SearchIcon, TagIcon]
@@ -65,17 +65,18 @@ export function describeSteps({
 }
 
 /**
- * The app's header: its name, and the three steps (folder, show, tags) with
- * the first one not yet done marked as current.
+ * The app's header, in three parts: its name; the three steps (folder, show,
+ * tags) as a quiet stepper, with the first one not yet done marked as
+ * current; and the app's controls, set apart at the end.
  *
  * @param props - The component's props.
  * @param props.folder - Choosing the folder.
  * @param props.show - Finding the show.
  * @param props.tag - Writing the tags.
- * @param props.children - Shown at the end of the header.
+ * @param props.controls - The app's controls.
  * @returns The header.
  */
-export function StepHeader({ folder, show, tag, children }: Props): React.JSX.Element {
+export function StepHeader({ folder, show, tag, controls }: Props): React.JSX.Element {
   const steps = [folder, show, tag]
   const current = steps.findIndex((s) => !s.done)
   return (
@@ -95,30 +96,32 @@ export function StepHeader({ folder, show, tag, children }: Props): React.JSX.El
           <p className={styles.tagline}>Tag live shows from setlist.fm</p>
         </div>
       </div>
-      <div className={styles.end}>
-        <ol className={styles.steps} aria-label="Progress">
-          {steps.map((s, i) => {
-            const Icon = s.done ? CheckIcon : ICONS[i]
-            const state = s.done ? styles.done : i === current ? styles.current : ''
-            return (
-              <li
-                key={s.label}
-                className={`${styles.step} ${state}`}
-                aria-current={i === current ? 'step' : undefined}
-              >
-                <span className={styles.badge}>
-                  <Icon size={14} />
-                </span>
-                <span className={styles.text}>
-                  <span className={styles.label}>{s.label}</span>
-                  <span className={styles.detail}>{s.detail}</span>
-                </span>
-              </li>
-            )
-          })}
-        </ol>
-        {children}
-      </div>
+      <ol className={styles.steps} aria-label="Progress">
+        {steps.map((s, i) => {
+          const Icon = s.done ? CheckIcon : ICONS[i]
+          const state = s.done ? styles.done : i === current ? styles.current : ''
+          return (
+            <li
+              key={s.label}
+              className={`${styles.step} ${state}`}
+              aria-current={i === current ? 'step' : undefined}
+            >
+              <span className={styles.badge}>
+                <Icon size={12} />
+              </span>
+              <span className={styles.text}>
+                <span className={styles.label}>{s.label}</span>
+                <span className={styles.detail}>{s.detail}</span>
+              </span>
+            </li>
+          )
+        })}
+      </ol>
+      {controls && (
+        <div role="group" aria-label="App controls" className={styles.controls}>
+          {controls}
+        </div>
+      )}
     </header>
   )
 }

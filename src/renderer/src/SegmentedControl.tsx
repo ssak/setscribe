@@ -3,12 +3,8 @@ import styles from './SegmentedControl.module.css'
 /** One choice in a {@link SegmentedControl}. */
 export interface Segment<T extends string> {
   value: T
-  /** What's shown: text, or an icon. */
+  /** What's shown. */
   content: React.ReactNode
-  /** The choice's name for screen readers, when `content` is only an icon. */
-  label?: string
-  /** A tooltip. */
-  title?: string
 }
 
 interface Props<T extends string> {
@@ -19,8 +15,6 @@ interface Props<T extends string> {
   value: T
   options: Segment<T>[]
   onChange: (value: T) => void
-  /** `text` pills, or small round `icon` buttons. */
-  variant?: 'text' | 'icon'
 }
 
 /**
@@ -33,7 +27,6 @@ interface Props<T extends string> {
  * @param props.value - The chosen value.
  * @param props.options - The choices.
  * @param props.onChange - Called with the value chosen.
- * @param props.variant - Text pills or round icon buttons.
  * @returns The control.
  */
 export function SegmentedControl<T extends string>({
@@ -41,19 +34,17 @@ export function SegmentedControl<T extends string>({
   name,
   value,
   options,
-  onChange,
-  variant = 'text'
+  onChange
 }: Props<T>): React.JSX.Element {
   return (
-    <div className={`${styles.control} ${styles[variant]}`} role="radiogroup" aria-label={label}>
+    <div className={styles.control} role="radiogroup" aria-label={label}>
       {options.map((o) => (
-        <label key={o.value} className={o.value === value ? styles.selected : ''} title={o.title}>
+        <label key={o.value} className={o.value === value ? styles.selected : ''}>
           <input
             type="radio"
             name={name}
             value={o.value}
             checked={o.value === value}
-            aria-label={o.label}
             onChange={() => onChange(o.value)}
           />
           {o.content}

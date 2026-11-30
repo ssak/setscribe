@@ -36,7 +36,7 @@ npm install
 npm run dev   # asks for your setlist.fm API key the first time (see below)
 ```
 
-The header shows the three steps (**Folder**, **Show**, **Tags**) and how far you've got, with the help (**?**), API key and dark/light theme buttons at the end. **Help** (the **?** button or <kbd>F1</kbd>) explains each step, lining up, writing and the API key, and lists common problems; the small ⓘ buttons beside the trickier controls open it at the matching section.
+The header shows how far you've got through the three steps (**Folder**, **Show**, **Tags**) in the middle, and keeps the app's controls apart on the right: help (**?**), the API key, and a light/dark theme toggle. **Help** (the **?** button or <kbd>F1</kbd>) explains each step, lining up, writing and the API key, and lists common problems; the small ⓘ buttons beside the trickier controls open it at the matching section.
 
 1. **Choose the show's folder** in the sidebar on the left (above the main area on narrow windows) with **Choose folder…**. The dialog starts beside the last folder you opened, and **Recent folders…** reopens one directly. Its files are listed in the sidebar at once; click a file's ▶ to listen. The player is docked at the bottom of the window, plays the next file when one ends, and **+30s** skips past crowd noise.
 2. **Find the show.** The search is filled in from the folder and run for you: the band from the files' artist tags or the folder name (`gd85-09-03…` → Grateful Dead), the date from the files' date tags or the folder name. A note says where each came from. You can also search without a folder, or change the values and click **Find shows**:
@@ -426,8 +426,8 @@ src/
   preload/                   window.api bridge: typed calls through the IPC contract
   renderer/src/              React UI (each component's styles in its .module.css)
     App.tsx                  layout: header, folder sidebar, search or open show, player
-    StepHeader.tsx           app name and the Folder / Show / Tags steps (describeSteps)
-    ThemeSwitch.tsx          dark/light switch (theme.ts remembers the choice)
+    StepHeader.tsx           app name, the Folder / Show / Tags steps (describeSteps), controls
+    ThemeSwitch.tsx          light/dark toggle (theme.ts remembers the choice)
     useOpenShow.ts           the open show, its edits, the title prompt, search vs. show view
     ShowFinder.tsx           search form, band picker, browsing (state in finder-state.ts)
     YearBrowser.tsx          years with show counts, expandable
@@ -446,7 +446,7 @@ src/
                              CountMismatchPrompt, SelectionBar, TriStateCheckbox, WriteBar,
                              PlayerBar, CompareGrid, CompareCell
     Modal.tsx                dialog used by the title prompt and the count warning
-    SegmentedControl.tsx     pill switch used for Export as and the theme
+    SegmentedControl.tsx     pill switch used for Export as
     icons.tsx                SVG icons
     errors.ts                plain messages from IPC errors
     ProblemsNote.tsx         what to fix before exporting
