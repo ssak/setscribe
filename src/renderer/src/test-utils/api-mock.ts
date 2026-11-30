@@ -38,6 +38,7 @@ export function mockApi(): {
       openRecent: vi.fn(),
       rescan: vi.fn().mockResolvedValue(null),
       write: vi.fn(),
+      rename: vi.fn(),
       onProgress: vi.fn((cb: (p: Progress) => void) => {
         listeners.add(cb)
         return () => listeners.delete(cb)

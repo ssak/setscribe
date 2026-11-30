@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
+import { DEFAULT_NAME_PATTERN } from '../../shared/file-names'
 import { renumber } from '../../shared/tag-fields'
-import type { AudioFolder, AudioWriteResult } from '../../shared/types'
+import type { AudioFolder, AudioRenameResult, AudioWriteResult } from '../../shared/types'
 import { type EditableAlbum, type EditableTrack } from './album'
 import { AlbumEditor } from './AlbumEditor'
 import { CompareGrid } from './audio-export/CompareGrid'
@@ -17,12 +18,15 @@ import {
   writeSummary,
   type PairedRow
 } from './audio-export/pairing'
+import { RenameOptions } from './audio-export/RenameOptions'
+import { planRenames } from './audio-export/renaming'
 import { SelectionBar } from './audio-export/SelectionBar'
 import { useFieldSelection } from './audio-export/useFieldSelection'
 import { WriteBar, type WriteState } from './audio-export/WriteBar'
 import { cleanError } from './errors'
 import { HelpTip } from './HelpTip'
 import { ProblemsNote } from './ProblemsNote'
+import { useStoredState } from './stored'
 import styles from './AudioExport.module.css'
 
 const NO_FILES: AudioFolder['files'] = []
@@ -128,10 +132,19 @@ export function AudioExport({
   const byFile = new Map(paired.map((r) => [r.file.name, r]))
   const allCells = cellsFor([...byFile.keys()])
   const summary = writeSummary(paired, selection.isSelected)
-  const writing = state.kind === 'writing'
+  const writing = state.kind === 'writing' || state.kind === 'renaming'
+  const [renameOn, setRenameOn] = useStoredState<boolean>('setscribe.rename', false)
+  const [pattern, setPattern] = useStoredState<string>(
+    'setscribe.renamePattern',
+    DEFAULT_NAME_PATTERN
+  )
+  const plan = planRenames(pattern, paired, files)
+  const renameBlocked = renameOn && plan.problem !== undefined
+  const renameCount = renameOn && !renameBlocked ? plan.renames.length : 0
 
   /**
    * Writes the ticked fields, showing progress and each file's result, then
+   * renames the files if asked (except any whose tags failed to write), then
    * reads the folder again so the grid shows the new current values.
    *
    * @returns Resolves when writing (and the re-read) is done or has failed.
@@ -141,12 +154,22 @@ export function AudioExport({
     // Release the file being played: Windows can't replace a file that's open.
     onStopPlayback()
     onWritingChange(true)
-    setState({ kind: 'writing', done: 0, total: summary.files.length })
     try {
-      const results = await window.api.audio.write({ folder: folder.folder, files: summary.files })
-      setState({ kind: 'done', results })
+      let results: AudioWriteResult[] = []
+      if (summary.files.length > 0) {
+        setState({ kind: 'writing', done: 0, total: summary.files.length })
+        results = await window.api.audio.write({ folder: folder.folder, files: summary.files })
+      }
+      let renames: AudioRenameResult[] | undefined
+      const failed = new Set(results.filter((r) => !r.ok).map((r) => r.file))
+      const toRename = renameCount > 0 ? plan.renames.filter((r) => !failed.has(r.from)) : []
+      if (toRename.length > 0) {
+        setState({ kind: 'renaming' })
+        renames = await window.api.audio.rename({ folder: folder.folder, files: toRename })
+      }
+      setState({ kind: 'done', results, renames })
       onRefreshPlayback()
-      // File names don't change, so the selection stays valid.
+      // A renamed file is new to the selection, so it gets the default ticks.
       await onRescan()
     } catch (err) {
       setState({ kind: 'error', message: cleanError(err) })
@@ -240,13 +263,22 @@ export function AudioExport({
               resultFor={resultFor}
             />
           </details>
+          <RenameOptions
+            on={renameOn}
+            onToggle={setRenameOn}
+            pattern={pattern}
+            onPattern={setPattern}
+            plan={plan}
+            disabled={writing}
+          />
           <div className={styles.writeDock}>
             <WriteBar
               state={state}
               fieldCount={summary.fieldCount}
               fileCount={summary.files.length}
               changedCount={summary.changedCount}
-              canWrite={summary.files.length > 0 && !writing}
+              renameCount={renameCount}
+              canWrite={(summary.files.length > 0 || renameCount > 0) && !writing && !renameBlocked}
               onWrite={requestWrite}
             />
           </div>

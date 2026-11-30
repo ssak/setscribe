@@ -120,6 +120,7 @@ describe('registerIpcHandlers', () => {
       'audio:open-recent',
       'audio:pick-folder',
       'audio:recent-folders',
+      'audio:rename',
       'audio:rescan',
       'audio:write',
       'key:remove',

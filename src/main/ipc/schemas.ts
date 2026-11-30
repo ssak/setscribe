@@ -79,6 +79,13 @@ const writeRequest = z.object({
   files: z.array(fileTags).min(1, { error: 'Nothing is selected to write.' })
 })
 
+const renameRequest = z.object({
+  folder: z.string().min(1),
+  files: z
+    .array(z.object({ from: z.string().min(1).max(255), to: z.string().min(1).max(255) }))
+    .min(1, { error: 'There are no files to rename.' })
+})
+
 /** A setlist.fm API key as typed or pasted: surrounding spaces are dropped. */
 const apiKey = z
   .string()
@@ -100,6 +107,7 @@ export const CHANNEL_ARGS: { [C in Channel]: z.ZodType } = {
   'audio:open-recent': z.tuple([z.string().min(1).max(4096)]),
   'audio:rescan': z.tuple([]),
   'audio:write': z.tuple([writeRequest]),
+  'audio:rename': z.tuple([renameRequest]),
   'key:status': z.tuple([]),
   'key:save': z.tuple([apiKey]),
   'key:remove': z.tuple([])

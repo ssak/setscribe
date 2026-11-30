@@ -49,6 +49,8 @@ const folder: AudioFolder = { folder: '/music/gd77-05-08', files }
 let mock: ReturnType<typeof mockApi>
 beforeEach(() => {
   mock = mockApi()
+  // The rename option is remembered; each test starts without it.
+  localStorage.clear()
 })
 
 interface PanelProps {
@@ -798,5 +800,137 @@ describe('AudioExport: listening', () => {
       'setscribe-audio://folder/gd77d1t02.flac?v=0'
     )
     expect(trackRow(2)).toHaveClass('playing')
+  })
+})
+
+describe('AudioExport: renaming files', () => {
+  const renameBox = (): HTMLElement =>
+    screen.getByRole('checkbox', { name: 'Rename files when writing' })
+  const patternBox = (): HTMLElement => screen.getByRole('textbox', { name: 'Name pattern' })
+  const newNames = (): string[] =>
+    within(screen.getByRole('table', { name: 'New file names' }))
+      .getAllByRole('row')
+      .slice(1)
+      .map((r) => r.lastElementChild!.textContent!)
+
+  it('is off to start with', async () => {
+    await openFolder()
+    expect(renameBox()).not.toBeChecked()
+    expect(screen.queryByRole('textbox', { name: 'Name pattern' })).toBeNull()
+    expect(writeButton()).toHaveTextContent('Write 17 fields to 2 files')
+  })
+
+  it('previews the new names, and says it will rename them', async () => {
+    const user = await openFolder()
+    await user.click(renameBox())
+    expect(patternBox()).toHaveValue('<track number> <artist> <track name>')
+    expect(newNames()).toEqual(['01 Grateful Dead Minglewood.flac', '02 Grateful Dead Loser.flac'])
+    expect(
+      screen.getByRole('button', { name: 'Write 17 fields to 2 files, rename 2 files' })
+    ).toBeEnabled()
+  })
+
+  it('follows the pattern as it’s edited, and remembers it', async () => {
+    const user = await openFolder()
+    await user.click(renameBox())
+    await user.clear(patternBox())
+    await user.type(patternBox(), '<track number>. <track name>')
+    expect(newNames()).toEqual(['01. Minglewood.flac', '02. Loser.flac'])
+    expect(JSON.parse(localStorage.getItem('setscribe.renamePattern')!)).toBe(
+      '<track number>. <track name>'
+    )
+    expect(JSON.parse(localStorage.getItem('setscribe.rename')!)).toBe(true)
+  })
+
+  it('blocks writing while the pattern can’t be used', async () => {
+    const user = await openFolder()
+    await user.click(renameBox())
+    await user.clear(patternBox())
+    await user.type(patternBox(), '<genre>')
+    expect(screen.getByText(/“<genre>” isn’t a field/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Write 17 fields to 2 files$/ })).toBeDisabled()
+    await user.clear(patternBox())
+    await user.type(patternBox(), '<artist>')
+    expect(screen.getByText(/Two files would be named “Grateful Dead.flac”/)).toBeInTheDocument()
+  })
+
+  it('writes the tags, then renames the files, then reads the folder again', async () => {
+    const user = await openFolder()
+    await user.click(renameBox())
+    mock.api.audio.write.mockResolvedValueOnce([
+      { file: '01.flac', ok: true },
+      { file: 'gd77d1t02.flac', ok: true }
+    ])
+    mock.api.audio.rename.mockResolvedValueOnce([
+      { from: '01.flac', to: '01 Grateful Dead Minglewood.flac', ok: true },
+      { from: 'gd77d1t02.flac', to: '02 Grateful Dead Loser.flac', ok: true }
+    ])
+    await user.click(screen.getByRole('button', { name: /rename 2 files$/ }))
+    await user.click(screen.getByRole('button', { name: 'Write anyway' }))
+    expect(await screen.findByText('Tagged 2 files. Renamed 2 files.')).toBeInTheDocument()
+    expect(mock.api.audio.rename).toHaveBeenCalledWith({
+      folder: '/music/gd77-05-08',
+      files: [
+        { from: '01.flac', to: '01 Grateful Dead Minglewood.flac' },
+        { from: 'gd77d1t02.flac', to: '02 Grateful Dead Loser.flac' }
+      ]
+    })
+    expect(mock.api.audio.rescan).toHaveBeenCalled()
+  })
+
+  it('doesn’t rename a file whose tags failed, and lists files that kept their names', async () => {
+    const user = await openFolder()
+    await user.click(renameBox())
+    mock.api.audio.write.mockResolvedValueOnce([
+      { file: '01.flac', ok: false, error: 'EBUSY' },
+      { file: 'gd77d1t02.flac', ok: true }
+    ])
+    mock.api.audio.rename.mockResolvedValueOnce([
+      {
+        from: 'gd77d1t02.flac',
+        to: '02 Grateful Dead Loser.flac',
+        ok: false,
+        error: 'A file named "02 Grateful Dead Loser.flac" is already in the folder.'
+      }
+    ])
+    await user.click(screen.getByRole('button', { name: /rename 2 files$/ }))
+    await user.click(screen.getByRole('button', { name: 'Write anyway' }))
+    expect(
+      await screen.findByText('1 tagged, 1 failed (see below). 0 renamed, 1 kept their names.')
+    ).toBeInTheDocument()
+    expect(mock.api.audio.rename.mock.calls[0][0].files).toEqual([
+      { from: 'gd77d1t02.flac', to: '02 Grateful Dead Loser.flac' }
+    ])
+    expect(screen.getByText(/gd77d1t02.flac: A file named/)).toBeInTheDocument()
+  })
+
+  it('can rename without writing any fields', async () => {
+    const user = await openFolder()
+    await user.click(renameBox())
+    await user.click(screen.getByRole('checkbox', { name: 'Select all' }))
+    await user.click(screen.getByRole('checkbox', { name: 'Select all' }))
+    mock.api.audio.rename.mockResolvedValueOnce([
+      { from: '01.flac', to: '01 Grateful Dead Minglewood.flac', ok: true },
+      { from: 'gd77d1t02.flac', to: '02 Grateful Dead Loser.flac', ok: true }
+    ])
+    const pending = deferred<unknown>()
+    mock.api.audio.rename.mockReset().mockReturnValueOnce(pending.promise)
+    await user.click(screen.getByRole('button', { name: 'Rename 2 files' }))
+    await user.click(screen.getByRole('button', { name: 'Write anyway' }))
+    expect(screen.getByRole('button', { name: 'Renaming files…' })).toBeDisabled()
+    await act(async () =>
+      pending.resolve([{ from: '01.flac', to: '01 Grateful Dead Minglewood.flac', ok: true }])
+    )
+    expect(screen.getByText('Renamed 1 file.')).toBeInTheDocument()
+    expect(mock.api.audio.write).not.toHaveBeenCalled()
+  })
+
+  it('renames nothing when the names already fit', async () => {
+    const user = await openFolder({
+      ...folder,
+      files: [{ ...files[0], name: '01 Grateful Dead Minglewood.flac' }]
+    })
+    await user.click(renameBox())
+    expect(screen.getByRole('button', { name: /^Write \d+ fields to 1 file$/ })).toBeEnabled()
   })
 })

@@ -45,6 +45,7 @@ export function registerIpcHandlers({ setlist, folders, keys, verifyKey }: Servi
   handle('audio:write', (e, request) =>
     folders.write(request, (progress) => e.sender.send(WRITE_PROGRESS, progress))
   )
+  handle('audio:rename', (_e, request) => folders.rename(request))
   handle('key:status', () => keys.status())
   handle('key:save', async (_e, key) => {
     await verifyKey(key)

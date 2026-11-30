@@ -7,6 +7,8 @@ import type {
   ApiKeyStatus,
   ArtistSearch,
   AudioFolder,
+  AudioRenameRequest,
+  AudioRenameResult,
   AudioWriteRequest,
   AudioWriteResult,
   LookupResult,
@@ -28,6 +30,7 @@ export interface IpcChannels {
   'audio:open-recent': (folder: string) => AudioFolder
   'audio:rescan': () => AudioFolder | null
   'audio:write': (request: AudioWriteRequest) => AudioWriteResult[]
+  'audio:rename': (request: AudioRenameRequest) => AudioRenameResult[]
   'key:status': () => ApiKeyStatus
   'key:save': (key: string) => ApiKeyStatus
   'key:remove': () => ApiKeyStatus

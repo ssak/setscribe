@@ -100,6 +100,20 @@ export interface AudioWriteResult {
   error?: string
 }
 
+/** Files in the chosen folder to rename: each one's current and new name. */
+export interface AudioRenameRequest {
+  folder: string
+  files: { from: string; to: string }[]
+}
+
+/** How renaming one file went. */
+export interface AudioRenameResult {
+  from: string
+  to: string
+  ok: boolean
+  error?: string
+}
+
 // ---------------------------------------------------------------------------
 // Audio files
 // ---------------------------------------------------------------------------

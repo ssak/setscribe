@@ -16,6 +16,8 @@ import type {
   ApiKeyStatus,
   ArtistSearch,
   AudioFolder,
+  AudioRenameRequest,
+  AudioRenameResult,
   AudioWriteRequest,
   AudioWriteResult,
   LookupResult,
@@ -129,6 +131,14 @@ const api = {
      */
     write: (request: AudioWriteRequest): Promise<AudioWriteResult[]> =>
       call('audio:write', request),
+    /**
+     * Renames files in the chosen folder. A file whose new name is taken keeps its name.
+     *
+     * @param request - The folder and, for each file, its current and new name.
+     * @returns One result per file: ok, or why it kept its name.
+     */
+    rename: (request: AudioRenameRequest): Promise<AudioRenameResult[]> =>
+      call('audio:rename', request),
     /**
      * Subscribes to progress while tags are written.
      *

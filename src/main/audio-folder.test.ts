@@ -1,10 +1,17 @@
-import { mkdir } from 'node:fs/promises'
+import { mkdir, readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import { makeFlac } from './test-utils/flac-fixture'
 import { useTempDir } from './test-utils/temp-dir'
 
 const showOpenDialog = vi.hoisted(() => vi.fn())
+// Renames go through the real file system unless a test says otherwise.
+const fsRename = vi.hoisted(() => ({ fn: vi.fn() }))
+vi.mock('node:fs/promises', async (importOriginal) => {
+  const real = await importOriginal<typeof import('node:fs/promises')>()
+  fsRename.fn.mockImplementation(real.rename)
+  return { ...real, rename: fsRename.fn }
+})
 vi.mock('electron', () => ({ app: { addRecentDocument: vi.fn() }, dialog: { showOpenDialog } }))
 
 const { AudioFolderSession } = await import('./audio-folder')
@@ -36,5 +43,142 @@ describe('AudioFolderSession.trackPath', () => {
     showOpenDialog.mockResolvedValueOnce({ canceled: false, filePaths: [join(dir.path, 'gone')] })
     await session.pick(null).catch(() => {})
     expect(await session.trackPath('a.flac')).toBeNull()
+  })
+})
+
+describe('AudioFolderSession.rename', () => {
+  /**
+   * Opens the temp folder, with these files in it.
+   *
+   * @param names - Files to create; each holds its own name.
+   * @returns The session.
+   */
+  async function open(...names: string[]): Promise<InstanceType<typeof AudioFolderSession>> {
+    for (const name of names) await dir.put(name, name)
+    const session = new AudioFolderSession()
+    showOpenDialog.mockResolvedValueOnce({ canceled: false, filePaths: [dir.path] })
+    await session.pick(null)
+    return session
+  }
+
+  const contentOf = (name: string): Promise<string> => readFile(join(dir.path, name), 'utf8')
+  const listing = async (): Promise<string[]> => (await readdir(dir.path)).sort()
+
+  it('renames files, and can swap names between them', async () => {
+    const session = await open('a.flac', 'b.flac', 'c.mp3')
+    const results = await session.rename({
+      folder: dir.path,
+      files: [
+        { from: 'a.flac', to: 'b.flac' },
+        { from: 'b.flac', to: 'a.flac' },
+        { from: 'c.mp3', to: '03 Grateful Dead Loser.mp3' }
+      ]
+    })
+    expect(results.every((r) => r.ok)).toBe(true)
+    expect(await contentOf('b.flac')).toBe('a.flac')
+    expect(await contentOf('a.flac')).toBe('b.flac')
+    expect(await contentOf('03 Grateful Dead Loser.mp3')).toBe('c.mp3')
+    expect(await listing()).toEqual(['03 Grateful Dead Loser.mp3', 'a.flac', 'b.flac'])
+  })
+
+  it('counts a file that keeps its name as done', async () => {
+    const session = await open('a.flac')
+    expect(
+      await session.rename({ folder: dir.path, files: [{ from: 'a.flac', to: 'a.flac' }] })
+    ).toEqual([{ from: 'a.flac', to: 'a.flac', ok: true }])
+  })
+
+  it('never replaces a file that isn’t being renamed', async () => {
+    const session = await open('a.flac', 'taken.flac', 'notes.txt')
+    await dir.put('notes.flac.txt', 'x')
+    const [result] = await session.rename({
+      folder: dir.path,
+      files: [{ from: 'a.flac', to: 'taken.flac' }]
+    })
+    expect(result).toMatchObject({
+      ok: false,
+      error: expect.stringContaining('already in the folder')
+    })
+    expect(await contentOf('a.flac')).toBe('a.flac')
+    expect(await contentOf('taken.flac')).toBe('taken.flac')
+    // No temporary files are left behind.
+    expect((await listing()).filter((n) => n.startsWith('.'))).toEqual([])
+  })
+
+  it('reports a file that couldn’t be moved, and carries on', async () => {
+    const session = await open('a.flac', 'b.flac')
+    fsRename.fn.mockRejectedValueOnce(new Error('EBUSY: resource busy'))
+    const results = await session.rename({
+      folder: dir.path,
+      files: [
+        { from: 'a.flac', to: 'x.flac' },
+        { from: 'b.flac', to: 'y.flac' }
+      ]
+    })
+    expect(results).toEqual([
+      { from: 'a.flac', to: 'x.flac', ok: false, error: 'EBUSY: resource busy' },
+      { from: 'b.flac', to: 'y.flac', ok: true }
+    ])
+    expect(await listing()).toEqual(['a.flac', 'y.flac'])
+  })
+
+  it('says where a file was left if it can’t be put back', async () => {
+    const session = await open('a.flac', 'taken.flac')
+    const real = fsRename.fn.getMockImplementation()!
+    fsRename.fn.mockImplementationOnce(real).mockRejectedValueOnce(new Error('EPERM'))
+    const [result] = await session.rename({
+      folder: dir.path,
+      files: [{ from: 'a.flac', to: 'taken.flac' }]
+    })
+    expect(result.error).toMatch(
+      /already in the folder\. It was left as "\.setscribe-rename-.*\.flac"\./
+    )
+  })
+
+  it.each([
+    [
+      'another folder',
+      { folder: '/elsewhere', files: [{ from: 'a.flac', to: 'b.flac' }] },
+      'Choose the folder again'
+    ],
+    ['a file not in it', { files: [{ from: 'x.flac', to: 'b.flac' }] }, 'isn’t an audio file'],
+    [
+      'an unsafe name',
+      { files: [{ from: 'a.flac', to: '../b.flac' }] },
+      'can’t be used as a file name'
+    ],
+    ['a new extension', { files: [{ from: 'a.flac', to: 'a.mp3' }] }, 'must keep the extension'],
+    [
+      'a file twice',
+      {
+        files: [
+          { from: 'a.flac', to: 'b.flac' },
+          { from: 'a.flac', to: 'c.flac' }
+        ]
+      },
+      'listed twice'
+    ],
+    [
+      'the same new name twice',
+      {
+        files: [
+          { from: 'a.flac', to: 'X.flac' },
+          { from: 'b.flac', to: 'x.flac' }
+        ]
+      },
+      'same name'
+    ]
+  ])('refuses %s, renaming nothing', async (_label, request, message) => {
+    const session = await open('a.flac', 'b.flac')
+    await expect(
+      session.rename({ folder: dir.path, ...request } as Parameters<typeof session.rename>[0])
+    ).rejects.toThrow(message)
+    expect(await listing()).toEqual(['a.flac', 'b.flac'])
+  })
+
+  it('refuses before a folder is picked', async () => {
+    await expect(
+      new AudioFolderSession().rename({ folder: dir.path, files: [{ from: 'a', to: 'b' }] })
+    ).rejects.toThrow('Choose the folder again')
   })
 })

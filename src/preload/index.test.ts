@@ -58,6 +58,7 @@ describe('preload bridge', () => {
       'openRecent',
       'pickFolder',
       'recentFolders',
+      'rename',
       'rescan',
       'write'
     ])
@@ -101,6 +102,12 @@ describe('preload bridge', () => {
       () => api.audio.write({ folder: '/f', files: [{ file: 'a.flac', tags: { TITLE: 'T' } }] }),
       'audio:write',
       [{ folder: '/f', files: [{ file: 'a.flac', tags: { TITLE: 'T' } }] }]
+    ],
+    [
+      'audio.rename',
+      () => api.audio.rename({ folder: '/f', files: [{ from: 'a.flac', to: 'b.flac' }] }),
+      'audio:rename',
+      [{ folder: '/f', files: [{ from: 'a.flac', to: 'b.flac' }] }]
     ],
     ['key.status', () => api.key.status(), 'key:status', []],
     ['key.save', () => api.key.save('abc'), 'key:save', ['abc']],

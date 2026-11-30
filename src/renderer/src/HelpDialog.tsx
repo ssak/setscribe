@@ -108,6 +108,14 @@ const CONTENT: Record<HelpTopic, React.JSX.Element> = {
           album artist and date. A blank value removes that tag.
         </li>
         <li>
+          <strong>Renaming files:</strong> tick <em>Rename files when writing</em> and edit the
+          pattern, e.g. <code>&lt;track number&gt; &lt;artist&gt; &lt;track name&gt;</code>. Each{' '}
+          <code>&lt;field&gt;</code> is replaced by the file’s new value (the brackets aren’t kept),
+          so a file becomes <code>01 Grateful Dead Minglewood.flac</code>. A preview shows every new
+          name. Files are renamed after their tags are written, and an existing file is never
+          replaced.
+        </li>
+        <li>
           <strong>Everything else is kept:</strong> other tags (genre, comments…) and cover art.
         </li>
         <li>

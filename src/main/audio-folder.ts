@@ -1,12 +1,17 @@
 // The audio folder the user picked: scanning it, and writing tags into it.
 
-import { dirname, join } from 'node:path'
+import { randomBytes } from 'node:crypto'
+import { lstat, rename } from 'node:fs/promises'
+import { dirname, extname, join } from 'node:path'
 import { app, dialog, type BrowserWindow } from 'electron'
 import { parseNumbersFromName, parseTrackTags } from '../shared/audio-match'
+import { isSafeFileName } from '../shared/file-names'
 import type { WriteProgress } from '../shared/ipc'
 import type {
   AudioFileInfo,
   AudioFolder,
+  AudioRenameRequest,
+  AudioRenameResult,
   AudioWriteRequest,
   AudioWriteResult
 } from '../shared/types'
@@ -201,4 +206,88 @@ export class AudioFolderSession {
     }
     return results
   }
+
+  /**
+   * Renames audio files in the chosen folder. The request must name the
+   * chosen folder; every file must be an audio file in it, listed once, and
+   * each new name must be a plain file name with the same extension, used
+   * once. An existing file is never replaced: a file whose new name is taken
+   * keeps its name. Files are first moved to hidden temporary names, so names
+   * can be swapped or shifted among the files being renamed.
+   *
+   * @param request - The folder and, per file, its current and new name (shape already checked).
+   * @returns One result per file: ok, or why it kept its name.
+   * @throws If the folder isn't the chosen one, or a name is invalid or listed twice (then nothing is renamed).
+   */
+  async rename(request: AudioRenameRequest): Promise<AudioRenameResult[]> {
+    const folder = this.folder
+    if (!folder || request.folder !== folder) {
+      throw new Error('Choose the folder again before renaming files.')
+    }
+    const available = new Set(await listAudioFiles(folder))
+    const lower = (names: string[]): Set<string> => new Set(names.map((n) => n.toLowerCase()))
+    for (const { from, to } of request.files) {
+      if (!available.has(from))
+        throw new Error(`"${from}" isn’t an audio file in the chosen folder.`)
+      if (!isSafeFileName(to)) throw new Error(`"${to}" can’t be used as a file name.`)
+      if (extname(to).toLowerCase() !== extname(from).toLowerCase()) {
+        throw new Error(`"${to}" must keep the extension of "${from}".`)
+      }
+    }
+    const froms = request.files.map((f) => f.from)
+    const tos = request.files.map((f) => f.to)
+    if (new Set(froms).size !== froms.length) throw new Error('A file is listed twice.')
+    if (lower(tos).size !== tos.length) throw new Error('Two files would get the same name.')
+
+    const results = new Map<string, AudioRenameResult>()
+    const moved: { from: string; to: string; temp: string }[] = []
+    const tag = randomBytes(4).toString('hex')
+    for (const [i, { from, to }] of request.files.entries()) {
+      if (from === to) {
+        results.set(from, { from, to, ok: true })
+        continue
+      }
+      const temp = `.setscribe-rename-${tag}-${i}${extname(from)}`
+      try {
+        await rename(join(folder, from), join(folder, temp))
+        moved.push({ from, to, temp })
+      } catch (err) {
+        results.set(from, { from, to, ok: false, error: (err as Error).message })
+      }
+    }
+    for (const { from, to, temp } of moved) {
+      try {
+        if (await exists(join(folder, to))) {
+          throw new Error(`A file named "${to}" is already in the folder.`)
+        }
+        await rename(join(folder, temp), join(folder, to))
+        results.set(from, { from, to, ok: true })
+      } catch (err) {
+        results.set(from, { from, to, ok: false, error: (err as Error).message })
+        // Put it back; if even that fails, say where it is.
+        await rename(join(folder, temp), join(folder, from)).catch(() => {
+          results.set(from, {
+            from,
+            to,
+            ok: false,
+            error: `${(err as Error).message} It was left as "${temp}".`
+          })
+        })
+      }
+    }
+    return froms.map((f) => results.get(f)!)
+  }
+}
+
+/**
+ * Checks whether something exists at a path (without following links).
+ *
+ * @param path - Absolute path.
+ * @returns True if there's a file, folder or link there.
+ */
+async function exists(path: string): Promise<boolean> {
+  return lstat(path).then(
+    () => true,
+    () => false
+  )
 }
