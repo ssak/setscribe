@@ -429,6 +429,7 @@ src/
     StepHeader.tsx           app name, the Folder / Show / Tags steps (describeSteps), controls
     ThemeSwitch.tsx          light/dark toggle (theme.ts remembers the choice)
     useOpenShow.ts           the open show, its edits, the title prompt, search vs. show view
+    useApiKeyPrompt.ts       asks for the setlist.fm key at the start and when it's needed
     ShowFinder.tsx           search form, band picker, browsing (state in finder-state.ts)
     YearBrowser.tsx          years with show counts, expandable
     ShowList.tsx             shows in date order with Open buttons
@@ -440,7 +441,8 @@ src/
     album.ts                 the editable album, its problems and track count
     AudioExport.tsx          the audio export, built from audio-export/:
     audio-export/            pairing.ts (pure pairing and write summary), lineup.ts (line up
-                             by titles), useAudioFolder, useFieldSelection, useTrackPlayer,
+                             by titles; useLineUp applies and undoes it), useAudioFolder,
+                             useFieldSelection, useTrackPlayer,
                              FileSummary and FileCell (a file with its ▶), FileDetails,
                              FolderBar, FolderFiles, PairingNotes, LineUpBar,
                              CountMismatchPrompt, SelectionBar, TriStateCheckbox, WriteBar,
@@ -453,7 +455,7 @@ src/
     TextExport.tsx           Mp3tag rows: preview, copy, save
     TitlePrompt.tsx          album-title dialog
     ApiKeyPrompt.tsx         asks for the API key, checks it with setlist.fm and saves it
-    HelpDialog.tsx           the help (? button, F1); HelpTip opens it at a section (help.ts)
+    HelpDialog.tsx           the help (? button, F1); HelpTip opens it at a section (help.ts, with useHelpDialog)
     index.css                shared styles: theme, layout, form controls, utility classes
   shared/                    pure logic and types used by both sides
     types.ts                 shared types
