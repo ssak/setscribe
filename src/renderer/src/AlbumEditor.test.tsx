@@ -87,6 +87,28 @@ describe('AlbumEditor: tracks', () => {
     expect(titles(latest())[1]).toBe('Loser (reprise)')
   })
 
+  it('moves to the next title on Enter, and back on Shift+Enter, text selected', async () => {
+    const user = userEvent.setup()
+    setup()
+    const title = (n: number): HTMLInputElement => screen.getByLabelText(`Title of track ${n}`)
+    await user.click(title(1))
+    await user.keyboard('{Enter}')
+    expect(title(2)).toHaveFocus()
+    expect([title(2).selectionStart, title(2).selectionEnd]).toEqual([0, 'Loser'.length])
+    // Typing replaces the selected title.
+    await user.keyboard('Sugaree{Enter}')
+    expect(title(2)).toHaveValue('Sugaree')
+    expect(title(3)).toHaveFocus()
+    // The last track stays put.
+    await user.keyboard('{Enter}')
+    expect(title(3)).toHaveFocus()
+    await user.keyboard('{Shift>}{Enter}{/Shift}')
+    expect(title(2)).toHaveFocus()
+    // Enter with Ctrl isn't taken over.
+    await user.keyboard('{Control>}{Enter}{/Control}')
+    expect(title(2)).toHaveFocus()
+  })
+
   it('marks an empty title as invalid', async () => {
     const user = userEvent.setup()
     setup()

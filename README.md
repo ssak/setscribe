@@ -309,7 +309,7 @@ Electron runs two kinds of process, and this app keeps privileged work in the ma
 The downloaded show becomes an editable album, and both exports use the edited version. When writing to audio files, the track list is also the line-up table, with your files in a column on its left.
 
 - **Album fields:** album title, artist, album artist (which follows artist while they're equal) and date.
-- **Track list:** edit titles and disc numbers, add and delete tracks, and reorder them by dragging a row's handle (mouse, touch or pen) or with ↑/↓ on the focused handle. A line shows where the track will land; Escape cancels a drag.
+- **Track list:** edit titles and disc numbers (Enter in a title moves to the next one with its text selected, Shift+Enter to the one before), add and delete tracks, and reorder them by dragging a row's handle (mouse, touch or pen) or with ↑/↓ on the focused handle. A line shows where the track will land; Escape cancels a drag.
 - **Row actions:** _Insert above_ adds an empty row at that point; _Duplicate_ copies a track just below itself (for a song split across two files). The new row's title box takes the cursor.
 - **Not a song:** tick it for tuning, crowd or banter files. The row is still numbered in file order and tagged with the album, so the show plays in order; its title comes from the file (or "Tuning"), and it never gets a ⚠ title warning. The heading counts songs and other tracks separately.
 - **Numbering:** track numbers always follow list order.

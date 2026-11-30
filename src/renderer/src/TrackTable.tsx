@@ -40,6 +40,30 @@ interface Props {
  */
 export function TrackTable({ album, onChange, side }: Props): React.JSX.Element {
   /**
+   * Enter in a title moves to the next track's title (Shift+Enter: the one
+   * before), with its text selected, as in a spreadsheet. On the last track
+   * it stays put.
+   *
+   * @param e - The key press in a title box.
+   */
+  const moveOnEnter = (e: React.KeyboardEvent<HTMLInputElement>): void => {
+    if (e.key !== 'Enter' || e.nativeEvent.isComposing || e.altKey || e.ctrlKey || e.metaKey) {
+      return
+    }
+    e.preventDefault()
+    const titles = [
+      ...(e.currentTarget
+        .closest('tbody')
+        ?.querySelectorAll<HTMLInputElement>('input[data-track-title]') ?? [])
+    ]
+    const next = titles[titles.indexOf(e.currentTarget) + (e.shiftKey ? -1 : 1)]
+    if (next) {
+      next.focus()
+      next.select()
+    }
+  }
+
+  /**
    * Replaces the track list, renumbering it 1…N.
    *
    * @param tracks - The tracks in their new order.
@@ -173,7 +197,9 @@ export function TrackTable({ album, onChange, side }: Props): React.JSX.Element 
                     className={t.title.trim() ? '' : 'invalid'}
                     // Only a track the user just added takes focus.
                     autoFocus={t.id === newId}
+                    data-track-title
                     onChange={(e) => updateTrack(t.id, { title: e.target.value })}
+                    onKeyDown={moveOnEnter}
                   />
                 </td>
                 <td className="num">

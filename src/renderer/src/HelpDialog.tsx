@@ -61,6 +61,10 @@ const CONTENT: Record<HelpTopic, React.JSX.Element> = {
       </p>
       <ul>
         <li>
+          <strong>Edit titles</strong> by typing in them. <kbd>Enter</kbd> moves to the next title (
+          <kbd>Shift</kbd>+<kbd>Enter</kbd> the one before), ready to type over.
+        </li>
+        <li>
           <strong>Move a track</strong> by dragging its handle, or focus the handle and press{' '}
           <kbd>↑</kbd> or <kbd>↓</kbd>. <kbd>Escape</kbd> cancels a drag.
         </li>
