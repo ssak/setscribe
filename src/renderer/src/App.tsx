@@ -11,7 +11,6 @@ import { nextPlayable } from './audio-export/pairing'
 import { PlayerBar } from './audio-export/PlayerBar'
 import { useAudioFolder } from './audio-export/useAudioFolder'
 import { useTrackPlayer } from './audio-export/useTrackPlayer'
-import { cleanError } from './errors'
 import { HelpContext, type HelpTopic } from './help'
 import { HelpDialog } from './HelpDialog'
 import { HelpTip } from './HelpTip'
@@ -53,9 +52,6 @@ export default function App(): React.JSX.Element {
   const folders = useAudioFolder()
   const files = folders.folder?.files ?? NO_FILES
   const player = useTrackPlayer((name) => nextPlayable(files, name))
-  /** Changes for each folder opened, so the audio panel starts fresh. */
-  const [folderId, setFolderId] = useState(0)
-  const [folderError, setFolderError] = useState<string | null>(null)
   const [writing, setWriting] = useState(false)
   const [finder, setFinder] = useState<FinderSetup>({ key: 0, autoSearch: false })
   const [keyStatus, setKeyStatus] = useState<ApiKeyStatus | null>(null)
@@ -116,38 +112,16 @@ export default function App(): React.JSX.Element {
    * Opens a folder (from the picker or the recent menu). The page starts over
    * with just this folder: any open show is closed, its files are shown, and
    * the search is filled in from it and run. Nothing happens if the picker is
-   * cancelled; errors are shown.
+   * cancelled; errors are shown (by the folder bar, from `folders.error`).
    *
    * @param get - Fetches the folder, or null if the user cancelled.
    * @returns Resolves when the folder is open (or the picker was cancelled).
    */
   async function chooseFolder(get: () => Promise<AudioFolder | null>): Promise<void> {
-    try {
-      const opened = await folders.open(get)
-      if (!opened) return
-      player.stop()
-      setFolderError(null)
-      setFolderId((n) => n + 1)
-      resetForFolder(showHints(splitPath(opened.folder).name, opened.files))
-    } catch (err) {
-      setFolderError(cleanError(err))
-    }
-  }
-
-  /**
-   * Reads the open folder's files again (e.g. after they were changed in
-   * another program), keeping the open show, its line-up and the search.
-   * Errors are shown.
-   *
-   * @returns Resolves when the folder has been read.
-   */
-  async function reloadFolder(): Promise<void> {
-    try {
-      await folders.rescan()
-      setFolderError(null)
-    } catch (err) {
-      setFolderError(cleanError(err))
-    }
+    const opened = await folders.open(get)
+    if (!opened) return
+    player.stop()
+    resetForFolder(showHints(splitPath(opened.folder).name, opened.files))
   }
 
   const playback = { file: player.file, playing: player.playing, onToggle: player.toggle }
@@ -201,9 +175,9 @@ export default function App(): React.JSX.Element {
                 disabled={writing}
                 onChoose={() => void chooseFolder(() => window.api.audio.pickFolder())}
                 onOpenRecent={(f) => void chooseFolder(() => window.api.audio.openRecent(f))}
-                onReload={() => void reloadFolder()}
+                onReload={() => void folders.reload()}
               />
-              {folderError && <p className="error">{folderError}</p>}
+              {folders.error && <p className="error">{folders.error}</p>}
               {folders.folder && files.length === 0 && (
                 <p className="error">
                   There are no audio files (FLAC, MP3, AAC, M4A) in that folder.
@@ -257,7 +231,7 @@ export default function App(): React.JSX.Element {
                   mode={mode}
                   onMode={setMode}
                   folder={folders.folder}
-                  resetKey={`${show.lookupId}:${folderId}`}
+                  resetKey={`${show.lookupId}:${folders.openId}`}
                   player={player}
                   playback={playback}
                   onRescan={folders.rescan}
