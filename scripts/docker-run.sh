@@ -16,7 +16,7 @@ IMAGE=${SETSCRIBE_IMAGE:-setscribe:latest}
 MUSIC=${1:-$PWD}
 
 if [ -z "${SETLISTFM_API_KEY:-}" ]; then
-  echo "Set SETLISTFM_API_KEY first (see README: The setlist.fm API key)." >&2
+  echo "Set SETLISTFM_API_KEY first: run scripts/set-api-key.sh, then open a new terminal." >&2
   exit 1
 fi
 if [ ! -d "$MUSIC" ]; then

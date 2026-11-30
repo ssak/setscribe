@@ -60,16 +60,25 @@ The app needs a free setlist.fm API key (free for non-commercial use). Apply at 
 
 The key is read from the **`SETLISTFM_API_KEY` environment variable** by the Electron main process. It never reaches the web page. There's no settings screen yet, so the variable has to be visible to the app when it starts:
 
-| How you start the app             | How to provide the key                                                                                                                                               |
-| --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `npm run dev` / `npm run preview` | `export SETLISTFM_API_KEY=…` in the same shell, or `SETLISTFM_API_KEY=… npm run dev`                                                                                 |
-| Packaged app on **Windows**       | `setx SETLISTFM_API_KEY "…"` once (or _System Properties → Environment Variables_), then start the app from the Start menu                                           |
-| Packaged app on **macOS**         | `launchctl setenv SETLISTFM_API_KEY "…"` (lasts until reboot), or start it from Terminal: `SETLISTFM_API_KEY=… /Applications/SetScribe.app/Contents/MacOS/SetScribe` |
-| Packaged **Linux** AppImage       | `SETLISTFM_API_KEY=… ./SetScribe-0.1.0.AppImage`, or add the variable to your desktop session's environment                                                          |
+| How you start the app             | How to provide the key                                                                                                                                                   |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `npm run dev` / `npm run preview` | Run `scripts/set-api-key.sh` once (Bash) or `scripts\set-api-key.cmd` (Windows); or `export SETLISTFM_API_KEY=…` in the same shell, or `SETLISTFM_API_KEY=… npm run dev` |
+| Packaged app on **Windows**       | Run `scripts\set-api-key.cmd` once, or `setx SETLISTFM_API_KEY "…"` (or _System Properties → Environment Variables_), then start the app from the Start menu             |
+| Packaged app on **macOS**         | `launchctl setenv SETLISTFM_API_KEY "…"` (lasts until reboot), or start it from Terminal: `SETLISTFM_API_KEY=… /Applications/SetScribe.app/Contents/MacOS/SetScribe`     |
+| Packaged **Linux** AppImage       | `SETLISTFM_API_KEY=… ./SetScribe-0.1.0.AppImage`, or add the variable to your desktop session's environment                                                              |
 
 Never commit the key. Keep it outside the repo, as below.
 
+**The quickest way is a script.** It asks for the key without showing it, then sets it permanently:
+
+- **Bash (Linux, WSL, macOS):** `scripts/set-api-key.sh`. Run it as `. scripts/set-api-key.sh` (in bash) to set it in the current shell too. It does the [Bash](#bash-linux-wsl-macos) steps below for you.
+- **Windows:** double-click `scripts\set-api-key.cmd`, or run `powershell -ExecutionPolicy Bypass -File scripts\set-api-key.ps1`. It sets the key as a user environment variable, as in the [Windows](#windows-powershell-or-command-prompt) steps below.
+
+Run either one again to replace the key. Both warn you if what you entered doesn't look like a setlist.fm key. To set it by hand instead:
+
 ### Bash (Linux, WSL, macOS)
+
+`scripts/set-api-key.sh` does the "every time you open a shell" setup below for you.
 
 **For the current shell only:**
 
@@ -199,7 +208,7 @@ A [`Dockerfile`](Dockerfile) builds and runs the app in containers, so nothing b
 
 **Running:**
 
-- **API key:** export `SETLISTFM_API_KEY` first. The run script passes it into the container by name, so the key isn't on the command line or in the image.
+- **API key:** export `SETLISTFM_API_KEY` first (or run `scripts/set-api-key.sh` once and open a new terminal). The run script passes it into the container by name, so the key isn't on the command line or in the image.
 - **Your files stay yours:** the container runs as your user and group id, so tagged files keep their owner.
 - **Settings and recent folders** persist in the `setscribe-config` volume. Remove it with `docker volume rm setscribe-config`. If you used the app under an earlier name (setsage, setwise or setlistapp), copy the old volume once, e.g. `docker run --rm -v setsage-config:/from -v setscribe-config:/to alpine cp -a /from/. /to/`.
 - **WSLg** is detected automatically: the script mounts `/mnt/wslg` and `/tmp/.X11-unix` for the display and sound.
@@ -448,7 +457,8 @@ src/
 legacy/setlist.py            the original Python script this app grew from
 Dockerfile                   test → build → dist / runtime images (see Docker)
 docker/entrypoint.sh         starts the app inside the container
-scripts/                     docker-build.sh, docker-run.sh
+scripts/                     docker-build.sh, docker-run.sh, install-docker-wsl.sh,
+                             set-api-key.sh / .ps1 / .cmd (ask for the key and set it)
 ```
 
 ---
@@ -467,14 +477,14 @@ Tests sit next to the code they cover (`*.test.ts` / `*.test.tsx`). Shared helpe
 
 ## Troubleshooting
 
-| Symptom                                                           | Cause / fix                                                                                                         |
-| ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| "Set the SETLISTFM_API_KEY environment variable…"                 | The app was started without the key. See [the API key section](#the-setlistfm-api-key).                             |
-| "setlist.fm rejected the API key"                                 | The key is wrong or revoked; check it on setlist.fm.                                                                |
-| "Couldn't reach setlist.fm…" / "…didn't answer within 15 seconds" | You're offline, or a firewall or proxy is blocking `api.setlist.fm`.                                                |
-| "No shows found for … in/on …"                                    | setlist.fm has no show for that band and date. Check the date, or leave it empty to browse the band's years.        |
-| `npm run dev`: "Electron uninstall"                               | Electron's binary didn't download: `node node_modules/electron/install.js`.                                         |
-| WSL: `libnspr4.so: cannot open shared object file`                | `sudo apt install -y libnss3 libnspr4 libasound2t64`                                                                |
-| Files pair with the wrong songs                                   | Track N goes into file N. Drag tracks until each sits beside its file; ⚠ marks files whose current title differs.   |
-| A write fails with "…didn't save correctly"                       | The read-back check caught a value the format couldn't store (e.g. track number 0). The original file is unchanged. |
-| A write fails with `EBUSY` / `EPERM`                              | Another program (a player, Roon, Mp3tag) has the file open, or the folder is read-only. Close it and try again.     |
+| Symptom                                                           | Cause / fix                                                                                                                                                                                   |
+| ----------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| "Set the SETLISTFM_API_KEY environment variable…"                 | The app was started without the key. Run `scripts/set-api-key.sh` (Bash) or `scripts\set-api-key.cmd` (Windows), then reopen the terminal; see [the API key section](#the-setlistfm-api-key). |
+| "setlist.fm rejected the API key"                                 | The key is wrong or revoked; check it on setlist.fm.                                                                                                                                          |
+| "Couldn't reach setlist.fm…" / "…didn't answer within 15 seconds" | You're offline, or a firewall or proxy is blocking `api.setlist.fm`.                                                                                                                          |
+| "No shows found for … in/on …"                                    | setlist.fm has no show for that band and date. Check the date, or leave it empty to browse the band's years.                                                                                  |
+| `npm run dev`: "Electron uninstall"                               | Electron's binary didn't download: `node node_modules/electron/install.js`.                                                                                                                   |
+| WSL: `libnspr4.so: cannot open shared object file`                | `sudo apt install -y libnss3 libnspr4 libasound2t64`                                                                                                                                          |
+| Files pair with the wrong songs                                   | Track N goes into file N. Drag tracks until each sits beside its file; ⚠ marks files whose current title differs.                                                                             |
+| A write fails with "…didn't save correctly"                       | The read-back check caught a value the format couldn't store (e.g. track number 0). The original file is unchanged.                                                                           |
+| A write fails with `EBUSY` / `EPERM`                              | Another program (a player, Roon, Mp3tag) has the file open, or the folder is read-only. Close it and try again.                                                                               |
