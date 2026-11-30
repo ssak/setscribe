@@ -1,7 +1,6 @@
 import { plural } from '../../../shared/text'
 import type { AudioFileInfo } from '../../../shared/types'
 import type { EditableTrack } from '../album'
-import { titleMismatch } from './pairing'
 import styles from './PairingNotes.module.css'
 
 interface Props {
@@ -12,10 +11,9 @@ interface Props {
 }
 
 /**
- * What the user should know about the pairing: a track-count mismatch, and
- * files whose current titles don't match the track beside them. The action
- * (e.g. "Line up by titles") sits in the first note, or on its own if there's
- * nothing to warn about.
+ * What the user should know about the pairing: a track-count mismatch. The
+ * action (e.g. "Line up by titles") sits in that note, or on its own if
+ * there's nothing to warn about.
  *
  * @param props - The component's props.
  * @param props.files - The folder's files, in folder order.
@@ -25,7 +23,6 @@ interface Props {
  */
 export function PairingNotes({ files, tracks, action }: Props): React.JSX.Element {
   const unreadable = files.filter((f) => f.error).length
-  const mismatched = files.filter((f, i) => titleMismatch(f, tracks.at(i))).length
   const countWrong = files.length !== tracks.length
   return (
     <div className={styles.notes}>
@@ -49,19 +46,7 @@ export function PairingNotes({ files, tracks, action }: Props): React.JSX.Elemen
         </div>
       )}
 
-      {mismatched > 0 && (
-        <div className="warning" role="status" aria-label="Title mismatches">
-          <p>
-            {mismatched === 1
-              ? '1 file’s current title doesn’t match the track beside it'
-              : `${mismatched} files’ current titles don’t match the tracks beside them`}{' '}
-            (marked ⚠). Check the order before writing.
-          </p>
-          {!countWrong && action}
-        </div>
-      )}
-
-      {!countWrong && mismatched === 0 && action}
+      {!countWrong && action}
     </div>
   )
 }

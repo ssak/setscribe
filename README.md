@@ -49,7 +49,7 @@ The header shows how far you've got through the three steps (**Folder**, **Show*
    If the band name is ambiguous ("grateful", "genesis"), you choose from a list of bands with setlist.fm's description of each.
 
 3. Check the album title. If the show doesn't fit `yyyy-mm-dd Venue - City, State`, you're asked for one.
-4. **Line the setlist up with your files.** Your files are on the left, in folder order, and setlist.fm's tracks on the right; the track in each row is written to the file in that row. Drag tracks, insert or duplicate rows, and tick **Not a song** for tuning or crowd files until each track sits beside its file; ⚠ marks files whose current title names a different song. When the files' titles match the setlist, **Line up by titles** does this in one click (and can be undone). Edit the album title, artist, album artist, date and track titles as needed.
+4. **Line the setlist up with your files.** Your files are on the left, in folder order, and setlist.fm's tracks on the right; the track in each row is written to the file in that row. Drag tracks, insert or duplicate rows, and tick **Not a song** for tuning or crowd files until each track sits beside its file. When the files' titles match the setlist, **Line up by titles** does this in one click (and can be undone). Edit the album title, artist, album artist, date and track titles as needed.
 5. Choose how to export with **Export as**:
    - **Write to audio files** (the default): click **Write N fields to M files** in the write bar pinned above the player. To check each file's current and new values, or to write only some fields, open **Review changes** first.
    - **Text file for Mp3tag**: copy the rows or save them as a `.txt` file.
@@ -311,7 +311,7 @@ The downloaded show becomes an editable album, and both exports use the edited v
 - **Album fields:** album title, artist, album artist (which follows artist while they're equal) and date.
 - **Track list:** edit titles and disc numbers (Enter in a title moves to the next one with its text selected, Shift+Enter to the one before), add and delete tracks, and reorder them by dragging a row's handle (mouse, touch or pen) or with ↑/↓ on the focused handle. A line shows where the track will land; Escape cancels a drag.
 - **Row actions:** _Insert above_ adds an empty row at that point; _Duplicate_ copies a track just below itself (for a song split across two files). The new row's title box takes the cursor.
-- **Not a song:** tick it for tuning, crowd or banter files. The row is still numbered in file order and tagged with the album, so the show plays in order; its title comes from the file (or "Tuning"), and it never gets a ⚠ title warning. The heading counts songs and other tracks separately.
+- **Not a song:** tick it for tuning, crowd or banter files. The row is still numbered in file order and tagged with the album, so the show plays in order; its title comes from the file (or "Tuning"). The heading counts songs and other tracks separately.
 - **Numbering:** track numbers always follow list order.
 - **Stable ids:** each track has an id that never changes, so React keeps rows (and focus) steady while you edit and reorder.
 - **Exports wait for a complete album:** they're disabled while there's no album title, no tracks, or an untitled track. They're disabled rather than hidden, so a chosen folder isn't lost.
@@ -333,13 +333,11 @@ Pairing is by position: your files are listed on the left of the track list in f
 - **Line up by titles** ([`lineup.ts`](src/renderer/src/audio-export/lineup.ts)): offered only when the files' existing titles match at least half the songs (and at least two). The titles are aligned with the setlist like a diff, never out of order. Between matches, files titled tuning, crowd and the like get _Not a song_ rows; other files pair with the songs in between when the counts agree, and otherwise get rows titled from the file (e.g. both parts of a split song). Songs no file was found for move to the end. New rows take the disc of the song after them. **Undo line-up** puts the tracks back, until the tracks are edited again. Many tapes have no useful titles; then the button simply doesn't appear.
 - **Extra files** (more files than tracks) are listed below the tracks and aren't tagged. **Extra tracks** show "No file in this position".
 - **Unreadable files** keep their place in the order but aren't written.
-- **Title check** ([`src/shared/audio-match.ts`](src/shared/audio-match.ts)): each file's current title is compared with the track beside it, and ⚠ marks the files where they differ. A banner counts them.
+- **Title matching** ([`src/shared/audio-match.ts`](src/shared/audio-match.ts)), which _Line up by titles_ uses to pair a file's current title with a setlist song. Old titles that differ aren't flagged: in a tagging app they're expected to.
   - _Similarity_ ignores case, punctuation, accents and filler words.
   - It accepts subsets: "You Ain't Woman Enough" matches "…(to Take My Man)".
   - It tolerates one typo per word of five or more letters: "Unclde" matches "Uncle".
   - Titles scoring below 0.6 count as different songs.
-
-  On gd85-09-03, for example, the first file is a tuning track, so every row is flagged until a "Tuning" track is added at the top (and the two _Cryptical Envelopment_ parts of _That's It for the Other One_ get tracks of their own).
 
 - **Track numbers shown:** each file's own number comes from the `TRACKNUMBER`/`DISCNUMBER` tags, or failing that the file name (`d1t03`, `1-03`, `03 Title`, `t03`). Combined numbers such as `TRACKNUMBER=302` (disc 3, track 2) are decoded. These are shown for reference only; the written numbers follow the track list.
 - **Count check:** a banner warns when the folder's file count differs from the setlist's track count, and **Write** then asks you to confirm (**Go back** / **Write anyway**), explaining which files or tracks will be left out.
@@ -505,7 +503,7 @@ Tests sit next to the code they cover (`*.test.ts` / `*.test.tsx`). Shared helpe
 | "No shows found for … in/on …"                                    | setlist.fm has no show for that band and date. Check the date, or leave it empty to browse the band's years.                                                                               |
 | `npm run dev`: "Electron uninstall"                               | Electron's binary didn't download: `node node_modules/electron/install.js`.                                                                                                                |
 | WSL: `libnspr4.so: cannot open shared object file`                | `sudo apt install -y libnss3 libnspr4 libasound2t64`                                                                                                                                       |
-| Files pair with the wrong songs                                   | Track N goes into file N. Drag tracks until each sits beside its file; ⚠ marks files whose current title differs.                                                                          |
+| Files pair with the wrong songs                                   | Track N goes into file N. Drag tracks until each sits beside its file; ▶ plays a file to check which song it is.                                                                           |
 | A write fails with "…didn't save correctly"                       | The read-back check caught a value the format couldn't store (e.g. track number 0). The original file is unchanged.                                                                        |
 | A write fails with `EBUSY` / `EPERM`                              | Another program (a player, Roon, Mp3tag) has the file open, or the folder is read-only. Close it and try again.                                                                            |
 

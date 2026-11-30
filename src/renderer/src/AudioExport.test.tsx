@@ -293,42 +293,12 @@ describe('AudioExport: tracks beside their files', () => {
     expect(within(trackRow(3)).getByText('No file in this position')).toBeInTheDocument()
   })
 
-  it('flags a file whose current title names a different song', async () => {
+  it('shows a file’s current title without flagging it when it differs from the track', async () => {
+    // Old titles are expected to differ: that's what tagging is for.
     await openFolder()
     const titleCell = within(trackRow(1)).getByText('Wrong title').closest('td')!
-    expect(titleCell).toHaveClass('mismatch')
-    expect(titleCell).toHaveTextContent('⚠')
-    expect(within(trackRow(2)).queryByText('⚠')).toBeNull()
-    expect(screen.getByRole('status', { name: 'Title mismatches' })).toHaveTextContent(
-      '1 file’s current title doesn’t match the track beside it (marked ⚠).'
-    )
-  })
-
-  it('doesn’t flag files whose titles match', async () => {
-    await openFolder({
-      folder: '/f',
-      files: album.tracks.map((t) => ({
-        name: `${t.track}.flac`,
-        title: t.title.toUpperCase(),
-        tags: { TITLE: [t.title.toUpperCase()] }
-      }))
-    })
-    expect(screen.queryByRole('status', { name: 'Title mismatches' })).toBeNull()
-    expect(screen.queryByText('⚠')).toBeNull()
-  })
-
-  it('counts several mismatched titles', async () => {
-    await openFolder({
-      folder: '/f',
-      files: [...album.tracks].reverse().map((t) => ({
-        name: `${t.track}.flac`,
-        title: t.title,
-        tags: { TITLE: [t.title] }
-      }))
-    })
-    expect(screen.getByRole('status', { name: 'Title mismatches' })).toHaveTextContent(
-      '2 files’ current titles don’t match the tracks beside them'
-    )
+    expect(titleCell).not.toHaveTextContent('⚠')
+    expect(screen.queryByText(/current titles? do(es)?n’t match/)).toBeNull()
   })
 
   it('pairs a file with the track dragged or moved beside it', async () => {
@@ -750,7 +720,6 @@ describe('AudioExport: lining up by titles', () => {
     expect(screen.getByRole('checkbox', { name: 'Track 1 is not a song' })).toBeChecked()
     expect(screen.getByLabelText('Title of track 2')).toHaveValue('Minglewood')
     expect(within(trackRow(2)).getByText('02.flac')).toBeInTheDocument()
-    expect(screen.queryByRole('status', { name: 'Title mismatches' })).toBeNull()
 
     await user.click(screen.getByRole('button', { name: 'Undo line-up' }))
     expect(screen.getByLabelText('Title of track 1')).toHaveValue('Minglewood')

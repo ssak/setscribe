@@ -39,11 +39,3 @@ button.play {
   font-weight: 500;
   overflow-wrap: anywhere;
 }
-
-.current.mismatch {
-  color: var(--accent-text);
-}
-
-.flag {
-  color: var(--error);
-}

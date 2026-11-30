@@ -6,7 +6,3 @@ td.file {
   border-right: 2px solid var(--border);
   padding-right: 0.75rem;
 }
-
-td.mismatch {
-  background: var(--warn-bg);
-}

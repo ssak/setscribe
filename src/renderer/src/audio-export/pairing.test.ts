@@ -9,7 +9,6 @@ import {
   differs,
   filesToWrite,
   nextPlayable,
-  titleMismatch,
   writeSummary,
   type PairedRow
 } from './pairing'
@@ -56,29 +55,6 @@ describe('buildRows', () => {
 
   it('pairs nothing when there are no tracks', () => {
     expect(buildRows(files, { ...album, tracks: [] }).every((r) => !r.track)).toBe(true)
-  })
-})
-
-describe('titleMismatch', () => {
-  const track = album.tracks[0]
-
-  it('flags a file titled as a different song', () => {
-    expect(titleMismatch({ name: 'a', title: 'Loser' }, track)).toBe(true)
-  })
-
-  it('accepts a similar title', () => {
-    expect(titleMismatch({ name: 'a', title: 'minglewood blues' }, track)).toBe(false)
-  })
-
-  it('never flags a track marked as not a song', () => {
-    expect(titleMismatch({ name: 'a', title: 'tuning' }, { ...track, notSong: true })).toBe(false)
-  })
-
-  it('doesn’t flag files with no title, unreadable files, or no track', () => {
-    expect(titleMismatch({ name: 'a' }, track)).toBe(false)
-    expect(titleMismatch({ name: 'a', title: '  ' }, track)).toBe(false)
-    expect(titleMismatch({ name: 'a', title: 'Loser', error: 'x' }, track)).toBe(false)
-    expect(titleMismatch({ name: 'a', title: 'Loser' }, undefined)).toBe(false)
   })
 })
 

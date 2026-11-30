@@ -176,7 +176,7 @@ export function TrackTable({ album, onChange, side }: Props): React.JSX.Element 
                   isPlaying(side?.files.at(i)?.name) ? styles.playing : ''
                 ].join(' ')}
               >
-                {side && <FileCell file={side.files.at(i)} track={t} playback={side.playback} />}
+                {side && <FileCell file={side.files.at(i)} playback={side.playback} />}
                 <td className={styles.gripCell}>
                   <button
                     type="button"

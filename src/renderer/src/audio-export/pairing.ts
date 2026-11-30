@@ -1,7 +1,6 @@
 // Pure helpers for pairing a folder's files with the album's tracks (by
 // position: track N goes into file N) and working out what to write.
 
-import { TITLE_MATCH_THRESHOLD, titleSimilarity } from '../../../shared/audio-match'
 import { TAG_FIELDS, tagsForTrack, existingValue, type TagKey } from '../../../shared/tag-fields'
 import type { AudioFileInfo } from '../../../shared/types'
 import type { EditableAlbum, EditableTrack } from '../album'
@@ -33,20 +32,6 @@ export function buildRows(files: AudioFileInfo[], album: EditableAlbum): Row[] {
     if (!track) return { file }
     return { file, track, newTags: file.error ? undefined : tagsForTrack(album, track) }
   })
-}
-
-/**
- * Checks whether a file's current title names a different song from the
- * track beside it, which suggests the tracks are out of order.
- *
- * @param file - The file.
- * @param track - The track in the same position.
- * @returns True if the file has a title and it doesn't resemble the track's
- * (never for a track marked as not a song).
- */
-export function titleMismatch(file: AudioFileInfo, track: EditableTrack | undefined): boolean {
-  if (!track || track.notSong || !file.title?.trim() || file.error) return false
-  return titleSimilarity(file.title, track.title) < TITLE_MATCH_THRESHOLD
 }
 
 /**

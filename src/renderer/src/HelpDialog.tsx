@@ -77,10 +77,6 @@ const CONTENT: Record<HelpTopic, React.JSX.Element> = {
           are tagged with the album, titled from the file (or “Tuning”).
         </li>
         <li>
-          <strong>⚠</strong> marks a file whose current title names a different song from the track
-          beside it. Check the order before writing.
-        </li>
-        <li>
           <strong>Line up by titles</strong> appears when the files already have titles that match
           the setlist. It lines everything up in one click, and <em>Undo line-up</em> puts it back
           until you edit the tracks again.
@@ -182,8 +178,8 @@ const CONTENT: Record<HelpTopic, React.JSX.Element> = {
       <dd>Check the date, or leave it empty to browse the band’s years.</dd>
       <dt>Files get the wrong songs</dt>
       <dd>
-        Track N is written to file N. Drag tracks until each sits beside its file; ⚠ marks files
-        whose current title differs.
+        Track N is written to file N. Drag tracks until each sits beside its file; ▶ plays a file to
+        check which song it is.
       </dd>
       <dt>A write fails with “…didn’t save correctly”</dt>
       <dd>
