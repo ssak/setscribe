@@ -1,5 +1,5 @@
 import { dirname, join } from 'node:path'
-import { app, BrowserWindow, protocol, safeStorage, session, shell } from 'electron'
+import { app, BrowserWindow, protocol, safeStorage, screen, session, shell } from 'electron'
 import { KEY_NEEDED } from '../shared/ipc'
 import type { KeyNeededReason } from '../shared/types'
 import { ApiKeyStore, storeKeyOptions, systemCrypto, verifyApiKey } from './api-key'
@@ -27,15 +27,42 @@ export function isExternalWebUrl(url: string): boolean {
 }
 
 /**
- * Creates the app window: 1100×760 (minimum 640×480), context-isolated, with
+ * The window's size when it opens: wide and tall enough for "Review changes"
+ * to show every tag column and ten tracks without scrolling (beside the
+ * folder sidebar), measured with a typical show. Kept within the screen.
+ */
+export const WINDOW_SIZE = { width: 2360, height: 900 }
+
+/**
+ * Fits the opening size within the screen's work area (the screen less
+ * taskbars and docks).
+ *
+ * @param workArea - The work area's size.
+ * @param workArea.width - Its width in pixels.
+ * @param workArea.height - Its height in pixels.
+ * @returns The window's width and height.
+ */
+export function initialWindowSize(workArea: { width: number; height: number }): {
+  width: number
+  height: number
+} {
+  return {
+    width: Math.min(WINDOW_SIZE.width, workArea.width),
+    height: Math.min(WINDOW_SIZE.height, workArea.height)
+  }
+}
+
+/**
+ * Creates the app window: {@link WINDOW_SIZE}, or the whole screen if it's
+ * smaller (minimum 640×480), context-isolated, with
  * the preload bridge. It's shown once ready; links open in the system browser
  * (web links only); in development it loads the Vite dev server, otherwise the
  * built page.
  */
 function createWindow(): void {
   const win = new BrowserWindow({
-    width: 1100,
-    height: 760,
+    // The screen the pointer is on, where the window will open.
+    ...initialWindowSize(screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workAreaSize),
     minWidth: 640,
     minHeight: 480,
     // Shown only once the page has drawn (see ready-to-show), so the theme

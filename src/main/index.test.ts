@@ -35,6 +35,10 @@ const m = vi.hoisted(() => {
       quit: vi.fn()
     },
     openExternal: vi.fn(),
+    screen: {
+      getCursorScreenPoint: vi.fn(() => ({ x: 0, y: 0 })),
+      getDisplayNearestPoint: vi.fn(() => ({ workAreaSize: { width: 1920, height: 1040 } }))
+    },
     register: vi.fn(),
     registerSchemes: vi.fn(),
     handleProtocol: vi.fn(),
@@ -56,6 +60,7 @@ vi.mock('electron', () => ({
   app: m.app,
   BrowserWindow: m.FakeWindow,
   shell: { openExternal: m.openExternal },
+  screen: m.screen,
   safeStorage: m.safeStorage,
   protocol: { registerSchemesAsPrivileged: m.registerSchemes, handle: m.handleProtocol },
   session: {
@@ -206,9 +211,10 @@ describe('app startup', () => {
 
   it('creates an isolated window with the preload script, shown once ready', async () => {
     const win = await start()
+    // As wide as the 1920×1040 work area allows, and tall enough for the review.
     expect(win.options).toMatchObject({
-      width: 1100,
-      height: 760,
+      width: 1920,
+      height: 900,
       minWidth: 640,
       minHeight: 480,
       show: false
@@ -299,5 +305,13 @@ describe('app lifecycle', () => {
     m.windows.length = 0
     m.appHandlers.get('activate')!()
     expect(m.windows).toHaveLength(1)
+  })
+})
+
+describe('initialWindowSize', () => {
+  it('opens big enough for the review, within the screen', async () => {
+    const { initialWindowSize, WINDOW_SIZE } = await import('./index')
+    expect(initialWindowSize({ width: 3840, height: 2100 })).toEqual(WINDOW_SIZE)
+    expect(initialWindowSize({ width: 1366, height: 728 })).toEqual({ width: 1366, height: 728 })
   })
 })
