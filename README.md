@@ -67,7 +67,61 @@ The key is read from the **`SETLISTFM_API_KEY` environment variable** by the Ele
 | Packaged app on **macOS**         | `launchctl setenv SETLISTFM_API_KEY "…"` (lasts until reboot), or start it from Terminal: `SETLISTFM_API_KEY=… /Applications/SetScribe.app/Contents/MacOS/SetScribe` |
 | Packaged **Linux** AppImage       | `SETLISTFM_API_KEY=… ./SetScribe-0.1.0.AppImage`, or add the variable to your desktop session's environment                                                          |
 
-Never commit the key. Keep it in a file outside the repo (for example `~/.config/setscribe.env`) and `source` it.
+Never commit the key. Keep it outside the repo, as below.
+
+### Bash (Linux, WSL, macOS)
+
+**For the current shell only:**
+
+```bash
+export SETLISTFM_API_KEY='your-key'
+npm run dev
+```
+
+**Every time you open a shell:** keep the key in a private file and load it from `~/.bashrc`:
+
+```bash
+mkdir -p ~/.config
+printf "export SETLISTFM_API_KEY='%s'\n" 'your-key' > ~/.config/setscribe.env
+chmod 600 ~/.config/setscribe.env    # readable only by you
+echo '[ -f ~/.config/setscribe.env ] && . ~/.config/setscribe.env' >> ~/.bashrc
+source ~/.bashrc
+```
+
+(With zsh, the default on macOS, use `~/.zshrc` in place of `~/.bashrc`.)
+
+**Check it's set:** `echo "${SETLISTFM_API_KEY:+set}"` prints `set` without showing the key.
+
+**WSL:** WSL shells don't see variables set on the Windows side, so set the key in your WSL shell as above, even if it's also set in Windows.
+
+### Windows (PowerShell or Command Prompt)
+
+**For the current window only:**
+
+```powershell
+# PowerShell
+$env:SETLISTFM_API_KEY = 'your-key'
+npm run dev
+```
+
+```bat
+:: Command Prompt
+set SETLISTFM_API_KEY=your-key
+npm run dev
+```
+
+**Permanently, for your user account:**
+
+```powershell
+# PowerShell (or use setx SETLISTFM_API_KEY "your-key" in either shell)
+[Environment]::SetEnvironmentVariable('SETLISTFM_API_KEY', 'your-key', 'User')
+```
+
+Or, without a shell: Start menu → _Edit environment variables for your account_ → **New…**, with name `SETLISTFM_API_KEY` and the key as the value.
+
+A permanently set variable is only seen by programs started **after** it was set. Close and reopen your terminal (and VS Code, if you run the app from its terminal), or sign out and back in before starting the packaged app from the Start menu.
+
+**Check it's set:** in a new window, `if ($env:SETLISTFM_API_KEY) { 'set' }` (PowerShell) or `if defined SETLISTFM_API_KEY echo set` (Command Prompt).
 
 ---
 
