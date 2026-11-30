@@ -244,19 +244,19 @@ describe('setlist:save-text', () => {
     )
   })
 
-  it('suggests Documents/<album title>.txt, with unsafe characters replaced', async () => {
+  it('suggests Documents/<album title>.txt, made safe as renamed files are', async () => {
     m.showSaveDialog.mockResolvedValueOnce({ canceled: true })
     await invoke('setlist:save-text', { ...request, albumTitle: 'AC/DC: "Live" <1979>?' })
     const [win, options] = m.showSaveDialog.mock.calls[0]
     expect(win).toBe(m.window)
-    expect(options.defaultPath).toBe(join(m.documents, 'AC_DC_ _Live_ _1979__.txt'))
+    expect(options.defaultPath).toBe(join(m.documents, "AC-DC - 'Live' 1979.txt"))
     expect(options.filters).toEqual([{ name: 'Text files', extensions: ['txt'] }])
   })
 
   it('falls back to a generic file name when the title has nothing usable', async () => {
     m.showSaveDialog.mockResolvedValueOnce({ canceled: true })
-    await invoke('setlist:save-text', { ...request, albumTitle: '   x' })
-    expect(m.showSaveDialog.mock.calls[0][1].defaultPath).toBe(join(m.documents, 'x.txt'))
+    await invoke('setlist:save-text', { ...request, albumTitle: ' ?*. ' })
+    expect(m.showSaveDialog.mock.calls[0][1].defaultPath).toBe(join(m.documents, 'setlist.txt'))
   })
 
   it('opens the dialog without a parent when the window is gone', async () => {
