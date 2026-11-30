@@ -5,6 +5,9 @@ import { TAG_FIELDS, tagsForTrack, existingValue, type TagKey } from '../../../s
 import type { AudioFileInfo } from '../../../shared/types'
 import type { EditableAlbum, EditableTrack } from '../album'
 
+/** No files, as one stable array (so hooks keyed on the files don't rerun). */
+export const NO_FILES: AudioFileInfo[] = []
+
 /** One file with the track beside it and, if it can be written, the values to write. */
 export interface Row {
   file: AudioFileInfo

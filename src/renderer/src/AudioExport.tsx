@@ -12,6 +12,7 @@ import {
   buildRows,
   cellsFor,
   defaultCells,
+  NO_FILES,
   differs,
   writeSummary,
   type PairedRow
@@ -27,8 +28,6 @@ import { HelpTip } from './HelpTip'
 import { ProblemsNote } from './ProblemsNote'
 import { useStoredState } from './stored'
 import styles from './AudioExport.module.css'
-
-const NO_FILES: AudioFolder['files'] = []
 
 interface Props {
   /** The (edited) album to write. */

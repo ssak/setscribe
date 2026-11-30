@@ -7,7 +7,7 @@ import { AlbumPanel, type ExportMode } from './AlbumPanel'
 import { ApiKeyPrompt } from './ApiKeyPrompt'
 import { FolderBar, splitPath } from './audio-export/FolderBar'
 import { FolderFiles } from './audio-export/FolderFiles'
-import { nextPlayable } from './audio-export/pairing'
+import { NO_FILES, nextPlayable } from './audio-export/pairing'
 import { PlayerBar } from './audio-export/PlayerBar'
 import { useAudioFolder } from './audio-export/useAudioFolder'
 import { useTrackPlayer } from './audio-export/useTrackPlayer'
@@ -23,8 +23,6 @@ import { ThemeSwitch } from './ThemeSwitch'
 import { TitlePrompt } from './TitlePrompt'
 import { useOpenShow } from './useOpenShow'
 import styles from './App.module.css'
-
-const NO_FILES: AudioFolder['files'] = []
 
 /** How the show finder starts: fresh, or filled in from a folder. */
 interface FinderSetup {
