@@ -1,13 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
 import { DEFAULT_NAME_PATTERN } from '../../shared/file-names'
-import { renumber } from '../../shared/tag-fields'
 import type { AudioFolder, AudioRenameResult, AudioWriteResult } from '../../shared/types'
-import { type EditableAlbum, type EditableTrack } from './album'
+import type { EditableAlbum } from './album'
 import { AlbumEditor } from './AlbumEditor'
 import { CompareGrid } from './audio-export/CompareGrid'
 import { CountMismatchPrompt } from './audio-export/CountMismatchPrompt'
 import type { FilePlayback } from './audio-export/FileSummary'
-import { suggestLineUp } from './audio-export/lineup'
 import { LineUpBar } from './audio-export/LineUpBar'
 import { PairingNotes } from './audio-export/PairingNotes'
 import {
@@ -22,6 +20,7 @@ import { RenameOptions } from './audio-export/RenameOptions'
 import { planRenames } from './audio-export/renaming'
 import { SelectionBar } from './audio-export/SelectionBar'
 import { useFieldSelection } from './audio-export/useFieldSelection'
+import { useLineUp } from './audio-export/useLineUp'
 import { WriteBar, type WriteState } from './audio-export/WriteBar'
 import { cleanError } from './errors'
 import { HelpTip } from './HelpTip'
@@ -97,33 +96,7 @@ export function AudioExport({
   // Every field of every file starts ticked, except albums and dates already set.
   const selection = useFieldSelection(defaultCells(files))
   const blocked = problems.length > 0
-  const suggestion = useMemo(() => suggestLineUp(files, album.tracks), [files, album.tracks])
-  /** The tracks before and after the last line-up, while it can be undone. */
-  const [lineUp, setLineUp] = useState<{
-    before: EditableTrack[]
-    after: EditableTrack[]
-  } | null>(null)
-  // Undo is offered only until the tracks change again.
-  const canUndo = lineUp !== null && lineUp.after === album.tracks
-
-  /**
-   * Applies the suggested line-up, remembering the tracks so it can be undone.
-   */
-  function applyLineUp(): void {
-    if (!suggestion) return
-    const after = renumber(suggestion.tracks)
-    setLineUp({ before: album.tracks, after })
-    onChange({ ...album, tracks: after })
-  }
-
-  /**
-   * Puts the tracks back as they were before the last line-up.
-   */
-  function undoLineUp(): void {
-    if (!canUndo) return
-    onChange({ ...album, tracks: lineUp.before })
-    setLineUp(null)
-  }
+  const lineUp = useLineUp(files, album, onChange)
 
   useEffect(
     () =>
@@ -216,11 +189,11 @@ export function AudioExport({
           tracks={album.tracks}
           action={
             <LineUpBar
-              suggestion={suggestion}
-              canUndo={canUndo}
+              suggestion={lineUp.suggestion}
+              canUndo={lineUp.canUndo}
               disabled={writing}
-              onLineUp={applyLineUp}
-              onUndo={undoLineUp}
+              onLineUp={lineUp.apply}
+              onUndo={lineUp.undo}
             />
           }
         />
