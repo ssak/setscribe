@@ -5,6 +5,7 @@
   "author": "Steve Sak <vroom3@gmail.com>",
   "main": "./out/main/index.js",
   "private": true,
+  "license": "GPL-3.0-or-later",
   "scripts": {
     "dev": "electron-vite dev",
     "build": "npm run typecheck && electron-vite build",
@@ -31,6 +32,9 @@
       "buildResources": "build",
       "output": "dist"
     },
+    "extraFiles": [
+      "LICENSE"
+    ],
     "files": [
       "out/**",
       "package.json"

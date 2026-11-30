@@ -9,6 +9,8 @@ It's built for live-recording collections (Grateful Dead tapes in particular). T
 
 Built with Electron 45, React 19, TypeScript 6 and electron-vite, with tag writing for MP3/AAC/M4A by [node-taglib-sharp](https://github.com/benrr101/node-taglib-sharp).
 
+Copyright © 2026 Steve Sak. SetScribe is free software under the GNU General Public License v3 or later; see [LICENSE](LICENSE). It comes with no warranty.
+
 ---
 
 ## Contents
@@ -23,6 +25,7 @@ Built with Electron 45, React 19, TypeScript 6 and electron-vite, with tag writi
 - [Project layout](#project-layout)
 - [Testing](#testing)
 - [Troubleshooting](#troubleshooting)
+- [License](#license)
 
 ---
 
@@ -186,7 +189,7 @@ What ends up in the package: the built `out/` folder, `package.json`, and the ru
 - **Windows from WSL:** to build the Windows installer from a WSL checkout, run `npm install` and `npm run dist` from a Windows shell in a Windows-side copy of the repo. Cross-building Windows targets on Linux requires Wine.
 - **No app icon yet:** add `build/icon.png` (512×512), and `build/icon.ico` / `build/icon.icns` for Windows / macOS. `directories.buildResources` already points at `build/`.
 - **Unsigned builds:** builds are unsigned, so Windows SmartScreen and macOS Gatekeeper will warn. Signing needs a code-signing certificate configured in electron-builder.
-- **Metadata:** set `author` (and ideally a real `description`) in `package.json`. electron-builder warns that `author` is missing, and Linux `.deb`/`.rpm` targets require it.
+- **Metadata:** `author` and `license` are set in `package.json`; a fuller `description` would help Linux `.deb`/`.rpm` targets.
 
 Remember that the packaged app still needs `SETLISTFM_API_KEY` in its environment (see above).
 
@@ -490,3 +493,12 @@ Tests sit next to the code they cover (`*.test.ts` / `*.test.tsx`). Shared helpe
 | Files pair with the wrong songs                                   | Track N goes into file N. Drag tracks until each sits beside its file; ⚠ marks files whose current title differs.                                                                             |
 | A write fails with "…didn't save correctly"                       | The read-back check caught a value the format couldn't store (e.g. track number 0). The original file is unchanged.                                                                           |
 | A write fails with `EBUSY` / `EPERM`                              | Another program (a player, Roon, Mp3tag) has the file open, or the folder is read-only. Close it and try again.                                                                               |
+
+---
+
+## License
+
+Copyright © 2026 Steve Sak. SetScribe is free software under the GNU General Public License v3 or later; see [LICENSE](LICENSE). It comes with no warranty.
+
+- **Dependencies keep their own licenses.** [node-taglib-sharp](https://github.com/benrr101/node-taglib-sharp) is LGPL-2.1-or-later; Electron, zod and the other packages are MIT-style. Electron-builder includes their notices in the packaged app.
+- **setlist.fm's API terms apply separately.** The API is free for non-commercial use with your own key (see [The setlist.fm API key](#the-setlistfm-api-key)); the code's license doesn't change that.
