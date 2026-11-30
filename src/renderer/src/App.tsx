@@ -1,23 +1,24 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { describeHints, showHints, type ShowHints } from '../../shared/folder-hints'
-import type { ApiKeyStatus, AudioFolder } from '../../shared/types'
+import type { AudioFolder } from '../../shared/types'
 import type { EditableAlbum } from './album'
 import { albumProblems } from './album'
 import { AlbumPanel, type ExportMode } from './AlbumPanel'
-import { ApiKeyPrompt, type KeyPromptReason } from './ApiKeyPrompt'
+import { ApiKeyPrompt } from './ApiKeyPrompt'
 import { FolderBar, splitPath } from './audio-export/FolderBar'
 import { FolderFiles } from './audio-export/FolderFiles'
 import { nextPlayable } from './audio-export/pairing'
 import { PlayerBar } from './audio-export/PlayerBar'
 import { useAudioFolder } from './audio-export/useAudioFolder'
 import { useTrackPlayer } from './audio-export/useTrackPlayer'
-import { HelpContext, type HelpTopic } from './help'
+import { HelpContext, useHelpDialog } from './help'
 import { HelpDialog } from './HelpDialog'
 import { HelpTip } from './HelpTip'
 import { FolderIcon, HelpIcon, KeyIcon, SearchIcon } from './icons'
 import { ShowFinder } from './ShowFinder'
 import { describeSteps, StepHeader } from './StepHeader'
 import { useTheme } from './theme'
+import { useApiKeyPrompt } from './useApiKeyPrompt'
 import { ThemeSwitch } from './ThemeSwitch'
 import { TitlePrompt } from './TitlePrompt'
 import { useOpenShow } from './useOpenShow'
@@ -54,40 +55,10 @@ export default function App(): React.JSX.Element {
   const player = useTrackPlayer((name) => nextPlayable(files, name))
   const [writing, setWriting] = useState(false)
   const [finder, setFinder] = useState<FinderSetup>({ key: 0, autoSearch: false })
-  const [keyStatus, setKeyStatus] = useState<ApiKeyStatus | null>(null)
-  const [keyPrompt, setKeyPrompt] = useState<KeyPromptReason | null>(null)
+  const apiKey = useApiKeyPrompt()
   /** The album as it was last written in full; the steps start over while it's unchanged. */
   const [written, setWritten] = useState<EditableAlbum | null>(null)
-  /** Help, when open: at a section, or at the top. */
-  const [help, setHelp] = useState<{ topic?: HelpTopic } | null>(null)
-
-  // F1 opens help, as in most desktop apps.
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent): void => {
-      if (e.key !== 'F1') return
-      e.preventDefault()
-      setHelp((open) => open ?? {})
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [])
-
-  // Ask for a setlist.fm API key at the start if there's none, and whenever
-  // the main process needs one (none, or the saved one was rejected). An open
-  // dialog isn't replaced.
-  useEffect(() => {
-    let live = true
-    void window.api.key.status().then((status) => {
-      if (!live) return
-      setKeyStatus(status)
-      if (!status.source) setKeyPrompt((open) => open ?? 'missing')
-    })
-    const unsubscribe = window.api.key.onNeeded((reason) => setKeyPrompt((open) => open ?? reason))
-    return () => {
-      live = false
-      unsubscribe()
-    }
-  }, [])
+  const help = useHelpDialog()
 
   /**
    * Starts the page over for a newly chosen folder: closes any open show and
@@ -134,7 +105,7 @@ export default function App(): React.JSX.Element {
   })
 
   return (
-    <HelpContext.Provider value={(topic) => setHelp({ topic })}>
+    <HelpContext.Provider value={help.show}>
       <div className={styles.app}>
         <StepHeader
           {...steps}
@@ -145,7 +116,7 @@ export default function App(): React.JSX.Element {
                 className="header-control"
                 aria-label="Help"
                 title="Help (F1)"
-                onClick={() => setHelp({})}
+                onClick={() => help.show()}
               >
                 <HelpIcon />
               </button>
@@ -154,7 +125,7 @@ export default function App(): React.JSX.Element {
                 className="header-control"
                 aria-label="setlist.fm API key"
                 title="setlist.fm API key"
-                onClick={() => setKeyPrompt('change')}
+                onClick={() => apiKey.ask('change')}
               >
                 <KeyIcon />
               </button>
@@ -255,19 +226,16 @@ export default function App(): React.JSX.Element {
           />
         )}
 
-        {keyPrompt && (
+        {apiKey.prompt && (
           <ApiKeyPrompt
-            reason={keyPrompt}
-            status={keyStatus}
-            onDone={(status) => {
-              setKeyStatus(status)
-              setKeyPrompt(null)
-            }}
-            onCancel={() => setKeyPrompt(null)}
+            reason={apiKey.prompt}
+            status={apiKey.status}
+            onDone={apiKey.done}
+            onCancel={apiKey.cancel}
           />
         )}
 
-        {help && <HelpDialog topic={help.topic} onClose={() => setHelp(null)} />}
+        {help.open && <HelpDialog topic={help.open.topic} onClose={help.close} />}
       </div>
     </HelpContext.Provider>
   )

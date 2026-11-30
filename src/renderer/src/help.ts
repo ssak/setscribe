@@ -1,4 +1,4 @@
-import { createContext, useContext } from 'react'
+import { createContext, useCallback, useContext, useEffect, useState } from 'react'
 
 /** The help dialog's sections. */
 export const HELP_TOPICS = [
@@ -22,4 +22,40 @@ export const HelpContext = createContext<(topic?: HelpTopic) => void>(() => unde
  */
 export function useHelp(): (topic?: HelpTopic) => void {
   return useContext(HelpContext)
+}
+
+/** The help dialog's state: open (at a section, or at the top) or closed. */
+export interface HelpDialogState {
+  /** Where help is open, or null when it's closed. */
+  open: { topic?: HelpTopic } | null
+  /** Opens help, at a section if one is given. */
+  show: (topic?: HelpTopic) => void
+  /** Closes help. */
+  close: () => void
+}
+
+/**
+ * Keeps the help dialog's state, and opens it on F1 as most desktop apps do
+ * (an open dialog stays where it is).
+ *
+ * @returns Whether and where help is open, and ways to open and close it.
+ */
+export function useHelpDialog(): HelpDialogState {
+  const [open, setOpen] = useState<{ topic?: HelpTopic } | null>(null)
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent): void => {
+      if (e.key !== 'F1') return
+      e.preventDefault()
+      setOpen((current) => current ?? {})
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+
+  return {
+    open,
+    show: useCallback((topic?: HelpTopic) => setOpen({ topic }), []),
+    close: useCallback(() => setOpen(null), [])
+  }
 }
