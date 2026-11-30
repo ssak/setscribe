@@ -499,6 +499,49 @@ describe('App: choosing the folder first', () => {
     await act(async () => pending.resolve([{ file: '01.flac', ok: true }]))
     expect(screen.getByRole('button', { name: 'Choose a different folder…' })).toBeEnabled()
   })
+
+  it('offers Reload only once a folder is open', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    await act(async () => {})
+    expect(screen.queryByRole('button', { name: 'Reload' })).toBeNull()
+    await choose(user, { folder: '/music/show', files: [{ name: 'a.flac' }] })
+    expect(screen.getByRole('button', { name: 'Reload' })).toBeEnabled()
+  })
+
+  it('reloads the folder’s files and keeps the open show', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    await choose(user, { folder: '/music/show', files: [{ name: '01.flac', tags: {} }] })
+    await search(user, fits)
+    mock.api.audio.rescan.mockResolvedValueOnce({
+      folder: '/music/show',
+      files: [
+        { name: '01.flac', tags: {} },
+        { name: '02.flac', tags: {} }
+      ]
+    })
+    await user.click(screen.getByRole('button', { name: 'Reload' }))
+    expect(mock.api.audio.rescan).toHaveBeenCalledOnce()
+    expect((await screen.findAllByText('02.flac')).length).toBeGreaterThan(0)
+    expect(screen.getByRole('heading', { name: fits.suggestedTitle })).toBeInTheDocument()
+    expect(mock.api.setlist.open).toHaveBeenCalledOnce()
+  })
+
+  it('shows why the folder couldn’t be reloaded, and clears it on success', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    await choose(user, { folder: '/music/show', files: [{ name: 'a.flac' }] })
+    mock.api.audio.rescan.mockRejectedValueOnce(new Error('ENOENT: the folder is gone'))
+    await user.click(screen.getByRole('button', { name: 'Reload' }))
+    expect(await screen.findByText(/the folder is gone/)).toBeInTheDocument()
+    mock.api.audio.rescan.mockResolvedValueOnce({
+      folder: '/music/show',
+      files: [{ name: 'a.flac' }]
+    })
+    await user.click(screen.getByRole('button', { name: 'Reload' }))
+    await waitFor(() => expect(screen.queryByText(/the folder is gone/)).toBeNull())
+  })
 })
 
 describe('App: recent folders', () => {

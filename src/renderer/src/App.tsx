@@ -131,6 +131,22 @@ export default function App(): React.JSX.Element {
     }
   }
 
+  /**
+   * Reads the open folder's files again (e.g. after they were changed in
+   * another program), keeping the open show, its line-up and the search.
+   * Errors are shown.
+   *
+   * @returns Resolves when the folder has been read.
+   */
+  async function reloadFolder(): Promise<void> {
+    try {
+      await folders.rescan()
+      setFolderError(null)
+    } catch (err) {
+      setFolderError(cleanError(err))
+    }
+  }
+
   const playback = { file: player.file, playing: player.playing, onToggle: player.toggle }
   const steps = describeSteps({
     folderName: folders.folder ? splitPath(folders.folder.folder).name : '',
@@ -181,6 +197,7 @@ export default function App(): React.JSX.Element {
                 disabled={writing}
                 onChoose={() => void chooseFolder(() => window.api.audio.pickFolder())}
                 onOpenRecent={(f) => void chooseFolder(() => window.api.audio.openRecent(f))}
+                onReload={() => void reloadFolder()}
               />
               {folderError && <p className="error">{folderError}</p>}
               {folders.folder && files.length === 0 && (

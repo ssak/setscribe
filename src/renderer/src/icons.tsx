@@ -122,6 +122,21 @@ export function FolderIcon(props: LineIconProps): React.JSX.Element {
 }
 
 /**
+ * A circular arrow: reload.
+ *
+ * @param props - See {@link LineIconProps}.
+ * @returns The icon.
+ */
+export function ReloadIcon(props: LineIconProps): React.JSX.Element {
+  return (
+    <LineIcon {...props}>
+      <path d="M20 12a8 8 0 1 1-2.3-5.7" />
+      <path d="M20 4v4.5h-4.5" />
+    </LineIcon>
+  )
+}
+
+/**
  * A magnifying glass.
  *
  * @param props - See {@link LineIconProps}.

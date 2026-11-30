@@ -38,7 +38,7 @@ npm run dev   # asks for your setlist.fm API key the first time (see below)
 
 The header shows how far you've got through the three steps (**Folder**, **Show**, **Tags**) in the middle, and keeps the app's controls apart on the right: help (**?**), the API key, and a light/dark theme toggle. **Help** (the **?** button or <kbd>F1</kbd>) explains each step, lining up, writing and the API key, and lists common problems; the small ⓘ buttons beside the trickier controls open it at the matching section.
 
-1. **Choose the show's folder** in the sidebar on the left (above the main area on narrow windows) with **Choose folder…**. The dialog starts beside the last folder you opened, and **Recent folders…** reopens one directly. Its files are listed in the sidebar at once; click a file's ▶ to listen. The player is docked at the bottom of the window, plays the next file when one ends, and **+30s** skips past crowd noise.
+1. **Choose the show's folder** in the sidebar on the left (above the main area on narrow windows) with **Choose folder…**. The dialog starts beside the last folder you opened, and **Recent folders…** reopens one directly. **Reload** reads the open folder's files again (after you've changed them in another program) without closing the show. Its files are listed in the sidebar at once; click a file's ▶ to listen. The player is docked at the bottom of the window, plays the next file when one ends, and **+30s** skips past crowd noise.
 2. **Find the show.** The search is filled in from the folder and run for you: the band from the files' artist tags or the folder name (`gd85-09-03…` → Grateful Dead), the date from the files' date tags or the folder name. A note says where each came from. You can also search without a folder, or change the values and click **Find shows**:
    - **No date:** browse every year the band played, then expand a year to see its shows in date order.
    - **A year (`1977`) or year and month (`1977-05`):** all matching shows, in date order.
@@ -320,6 +320,7 @@ The downloaded show becomes an editable album, and both exports use the edited v
 
 - The last 10 folders opened are remembered in `recent-folders.json` in the app's user-data folder (e.g. `~/.config/setscribe` on Linux, `%APPDATA%\setscribe` on Windows). Folders that no longer exist are left out of the menu. On first start, a list saved under one of the app's earlier names (`setsage`, `setwise` or `setlistapp`, newest first) is copied over.
 - **Recent folders…** reopens one without the dialog. The main process only opens folders that are in that list, so the page can't ask for an arbitrary path.
+- **Reload** rescans the open folder (the same rescan that runs after writing tags). The open show, its line-up and the search are kept; files are paired by position as before.
 - The folder dialog starts in the parent of the last folder opened, since shows usually sit side by side.
 - On Windows and macOS the folder is also added to the system's recent items. The Linux (GTK) dialog's own _Recent_ list doesn't include folders chosen this way, hence the app's own menu.
 

@@ -1,4 +1,5 @@
 import type { AudioFolder } from '../../../shared/types'
+import { ReloadIcon } from '../icons'
 
 interface Props {
   folder: AudioFolder | null
@@ -7,6 +8,8 @@ interface Props {
   disabled: boolean
   onChoose: () => void
   onOpenRecent: (folder: string) => void
+  /** Reads the open folder's files again from disk. */
+  onReload: () => void
 }
 
 /**
@@ -24,8 +27,8 @@ export function splitPath(path: string): { name: string; parent: string } {
 }
 
 /**
- * The folder button, a menu of recently opened folders, and the chosen
- * folder's path.
+ * The folder button, a menu of recently opened folders, a button that reads
+ * the open folder again, and the chosen folder's path.
  *
  * @param props - The component's props.
  * @param props.folder - The chosen folder, if any.
@@ -33,6 +36,7 @@ export function splitPath(path: string): { name: string; parent: string } {
  * @param props.disabled - Whether choosing is blocked (while writing).
  * @param props.onChoose - Called when the button is clicked.
  * @param props.onOpenRecent - Called with a folder picked from the recent menu.
+ * @param props.onReload - Called when Reload is clicked.
  * @returns The bar.
  */
 export function FolderBar({
@@ -40,7 +44,8 @@ export function FolderBar({
   recent,
   disabled,
   onChoose,
-  onOpenRecent
+  onOpenRecent,
+  onReload
 }: Props): React.JSX.Element {
   const others = recent.filter((f) => f !== folder?.folder)
   return (
@@ -67,6 +72,16 @@ export function FolderBar({
             )
           })}
         </select>
+      )}
+      {folder && (
+        <button
+          type="button"
+          onClick={onReload}
+          disabled={disabled}
+          title="Read the folder’s files again, e.g. after changing them in another program"
+        >
+          <ReloadIcon size={14} /> Reload
+        </button>
       )}
       {folder && <span className="notice path">{folder.folder}</span>}
     </div>

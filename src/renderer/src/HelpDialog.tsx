@@ -17,7 +17,8 @@ const CONTENT: Record<HelpTopic, React.JSX.Element> = {
         <li>
           <strong>Choose the show’s folder</strong> in the sidebar (<em>Choose folder…</em>, or{' '}
           <em>Recent folders…</em>). Its audio files are listed at once; click a file’s ▶ to listen.
-          The player at the bottom has <em>+30s</em> to skip crowd noise.
+          The player at the bottom has <em>+30s</em> to skip crowd noise. Changed the files in
+          another program? <em>Reload</em> reads them again without closing the show.
         </li>
         <li>
           <strong>Find the show.</strong> The search is filled in from the folder (the files’ artist
