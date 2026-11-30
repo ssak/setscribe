@@ -2,6 +2,7 @@
   "name": "setscribe",
   "version": "0.1.0",
   "description": "SetScribe",
+  "author": "Steve Sak <vroom3@gmail.com>",
   "main": "./out/main/index.js",
   "private": true,
   "scripts": {
