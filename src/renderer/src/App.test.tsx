@@ -588,14 +588,19 @@ describe('App: recent folders', () => {
   })
 
   it('lists folders opened before, by name and location', async () => {
-    mock.api.audio.recentFolders.mockResolvedValue(['/music/gd77-05-08', '/music/gd85-09-03'])
+    // A drive's root (e.g. a whole SD card on Windows) has no location to show.
+    mock.api.audio.recentFolders.mockResolvedValue([
+      '/music/gd77-05-08',
+      '/music/gd85-09-03',
+      'M:\\'
+    ])
     render(<App />)
     await screen.findByRole('combobox', { name: 'Recent folders' })
     expect(
       within(recentMenu())
         .getAllByRole('option')
         .map((o) => o.textContent)
-    ).toEqual(['Recent folders…', 'gd77-05-08  —  /music', 'gd85-09-03  —  /music'])
+    ).toEqual(['Recent folders…', 'gd77-05-08  —  /music', 'gd85-09-03  —  /music', 'M:'])
   })
 
   it('reopens a recent folder without the picker, and searches for its show', async () => {

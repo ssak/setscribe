@@ -231,6 +231,17 @@ describe('app startup', () => {
     expect(win.show).toHaveBeenCalledOnce()
   })
 
+  it.each([
+    ['linux', '/app/build/icon.png'],
+    ['win32', undefined],
+    ['darwin', undefined]
+  ])('gives the window the app icon only on Linux (%s)', async (platform, icon) => {
+    // Windows and macOS take the icon from the packaged app instead.
+    Object.defineProperty(process, 'platform', { value: platform })
+    const win = await start()
+    expect(win.options.icon).toBe(icon)
+  })
+
   it('loads the Vite dev server in development', async () => {
     vi.stubEnv('ELECTRON_RENDERER_URL', 'http://localhost:5173')
     const win = await start()

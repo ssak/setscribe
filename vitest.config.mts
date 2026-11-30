@@ -30,7 +30,7 @@ export default defineConfig({
         'src/renderer/src/main.tsx'
       ],
       // Fail the run if coverage slips below today's level (rounded down).
-      thresholds: { lines: 99, statements: 99, functions: 99, branches: 97 }
+      thresholds: { lines: 100, statements: 99, functions: 100, branches: 98 }
     }
   }
 })

@@ -90,6 +90,23 @@ describe.each(FORMATS)('$label', ({ name, handler, make, mime, codec }) => {
       })
     })
 
+    it('joins an ID3v2.4 frame’s several values with "; "', async () => {
+      // v2.4 separates values with NUL; "/" is part of a name, as in v2.3.
+      const path = await dir.put(
+        name,
+        withTag(
+          id3(4, [
+            ['TPE1', 'Jerry Garcia\0Bob Weir'],
+            ['TCOM', 'Garcia/Hunter']
+          ])
+        )
+      )
+      expect((await handler.readTags(path)).tags).toMatchObject({
+        ARTIST: ['Jerry Garcia; Bob Weir'],
+        COMPOSER: ['Garcia/Hunter']
+      })
+    })
+
     it('reads genre, composer and comment as other tags', async () => {
       const path = await dir.put(name, make().file)
       const f = TagFile.createFromPath(path, mime)

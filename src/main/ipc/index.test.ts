@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -483,6 +483,29 @@ describe('audio:rescan', () => {
       folder: dir,
       files: [{ name: '01.flac', title: 'New' }]
     })
+  })
+})
+
+describe('audio:rename', () => {
+  it('renames files in the chosen folder', async () => {
+    await writeFile(join(dir, '01.flac'), makeFlac().file)
+    await pickFolder()
+    expect(
+      await invoke('audio:rename', {
+        folder: dir,
+        files: [{ from: '01.flac', to: '01 Loser.flac' }]
+      })
+    ).toEqual([{ from: '01.flac', to: '01 Loser.flac', ok: true }])
+    expect(await readdir(dir)).toEqual(['01 Loser.flac'])
+  })
+
+  it('refuses a request with no files, or before a folder is chosen', async () => {
+    await expect(invoke('audio:rename', { folder: dir, files: [] })).rejects.toThrow(
+      'There are no files to rename.'
+    )
+    await expect(
+      invoke('audio:rename', { folder: dir, files: [{ from: 'a.flac', to: 'b.flac' }] })
+    ).rejects.toThrow('Choose the folder again before renaming files.')
   })
 })
 
