@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { describeHints, showHints, type ShowHints } from '../../shared/folder-hints'
 import type { ApiKeyStatus, AudioFolder } from '../../shared/types'
+import type { EditableAlbum } from './album'
 import { albumProblems } from './album'
 import { AlbumPanel, type ExportMode } from './AlbumPanel'
 import { ApiKeyPrompt, type KeyPromptReason } from './ApiKeyPrompt'
@@ -59,6 +60,8 @@ export default function App(): React.JSX.Element {
   const [finder, setFinder] = useState<FinderSetup>({ key: 0, autoSearch: false })
   const [keyStatus, setKeyStatus] = useState<ApiKeyStatus | null>(null)
   const [keyPrompt, setKeyPrompt] = useState<KeyPromptReason | null>(null)
+  /** The album as it was last written in full; the steps start over while it's unchanged. */
+  const [written, setWritten] = useState<EditableAlbum | null>(null)
   /** Help, when open: at a section, or at the top. */
   const [help, setHelp] = useState<{ topic?: HelpTopic } | null>(null)
 
@@ -152,7 +155,8 @@ export default function App(): React.JSX.Element {
     folderName: folders.folder ? splitPath(folders.folder.folder).name : '',
     fileCount: files.length,
     show: album,
-    problemCount: album ? albumProblems(album).length : 0
+    problemCount: album ? albumProblems(album).length : 0,
+    finished: album !== null && album === written
   })
 
   return (
@@ -258,6 +262,7 @@ export default function App(): React.JSX.Element {
                   playback={playback}
                   onRescan={folders.rescan}
                   onWritingChange={setWriting}
+                  onWritten={() => setWritten(album)}
                   onChangeShow={() => show.setView('find')}
                 />
               </section>

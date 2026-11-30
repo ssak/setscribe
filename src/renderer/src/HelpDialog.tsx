@@ -98,7 +98,8 @@ const CONTENT: Record<HelpTopic, React.JSX.Element> = {
     <>
       <p>
         The write bar above the player says how many fields will be written to how many files, and
-        how many values will change. Click <strong>Write</strong> to tag the files.
+        how many values will change. Click <strong>Write</strong> to tag the files. Once every file
+        is written, the steps at the top start over, ready for the next show.
       </p>
       <ul>
         <li>

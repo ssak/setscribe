@@ -98,6 +98,23 @@ describe('describeSteps', () => {
     expect(steps.tag).toMatchObject({ detail: '2 things to fix', done: false })
   })
 
+  it('starts over once the show has been written', () => {
+    const steps = describeSteps({
+      folderName: 'gd77',
+      fileCount: 3,
+      show: { artist: 'Grateful Dead', date: '1977-05-08' },
+      problemCount: 0,
+      finished: true
+    })
+    expect(steps.folder).toEqual({
+      label: 'Folder',
+      detail: 'Tagged! Choose the next show',
+      done: false
+    })
+    expect(steps.show).toMatchObject({ detail: 'Find it on setlist.fm', done: false })
+    expect(steps.tag).toMatchObject({ detail: 'Line up and write', done: false })
+  })
+
   it('is ready to write once there is nothing to fix', () => {
     const steps = describeSteps({ ...none, show: { artist: 'a', date: 'd' } })
     expect(steps.tag).toMatchObject({ detail: 'Ready to write', done: true })

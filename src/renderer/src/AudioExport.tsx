@@ -53,6 +53,8 @@ interface Props {
   onRescan: () => Promise<void>
   /** Told when writing starts and ends, so the folder can't be changed meanwhile. */
   onWritingChange: (writing: boolean) => void
+  /** Told when a write (and any renaming) has finished with every file done. */
+  onWritten?: () => void
 }
 
 /**
@@ -71,6 +73,7 @@ interface Props {
  * @param props.onRefreshPlayback - Makes the player fetch files afresh.
  * @param props.onRescan - Reads the folder again.
  * @param props.onWritingChange - Told when writing starts and ends.
+ * @param props.onWritten - Told when every file was written (and renamed).
  * @returns The audio export panel, including the album editor.
  */
 export function AudioExport({
@@ -82,7 +85,8 @@ export function AudioExport({
   onStopPlayback,
   onRefreshPlayback,
   onRescan,
-  onWritingChange
+  onWritingChange,
+  onWritten
 }: Props): React.JSX.Element {
   const [state, setState] = useState<WriteState>({ kind: 'idle' })
   /** Open while asking whether to write despite a track-count mismatch. */
@@ -168,6 +172,7 @@ export function AudioExport({
         renames = await window.api.audio.rename({ folder: folder.folder, files: toRename })
       }
       setState({ kind: 'done', results, renames })
+      if ([...results, ...(renames ?? [])].every((r) => r.ok)) onWritten?.()
       onRefreshPlayback()
       // A renamed file is new to the selection, so it gets the default ticks.
       await onRescan()

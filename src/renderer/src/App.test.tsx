@@ -486,6 +486,34 @@ describe('App: choosing the folder first', () => {
     expect(screen.getByLabelText('Player')).not.toBeVisible()
   })
 
+  it('starts the steps over once every file is written, until the show is edited', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    await choose(user, { folder: '/music/show', files: [{ name: '01.flac', tags: {} }] })
+    await search(user, fits)
+    const progress = screen.getByRole('list', { name: 'Progress' })
+    expect(progress).toHaveTextContent('Ready to write')
+    mock.api.audio.write.mockResolvedValueOnce([{ file: '01.flac', ok: true }])
+    await user.click(screen.getByRole('button', { name: /^Write \d+ fields to 1 file$/ }))
+    await user.click(screen.getByRole('button', { name: 'Write anyway' }))
+    expect(await within(progress).findByText('Tagged! Choose the next show')).toBeInTheDocument()
+    expect(progress).not.toHaveTextContent('Ready to write')
+    await user.type(screen.getByLabelText('Title of track 1'), '!')
+    expect(progress).toHaveTextContent('Ready to write')
+  })
+
+  it('keeps the steps when a file fails to write', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    await choose(user, { folder: '/music/show', files: [{ name: '01.flac', tags: {} }] })
+    await search(user, fits)
+    mock.api.audio.write.mockResolvedValueOnce([{ file: '01.flac', ok: false, error: 'EBUSY' }])
+    await user.click(screen.getByRole('button', { name: /^Write \d+ fields to 1 file$/ }))
+    await user.click(screen.getByRole('button', { name: 'Write anyway' }))
+    await screen.findByText(/1 failed/)
+    expect(screen.getByRole('list', { name: 'Progress' })).toHaveTextContent('Ready to write')
+  })
+
   it('locks the folder button while tags are being written', async () => {
     const user = userEvent.setup()
     render(<App />)

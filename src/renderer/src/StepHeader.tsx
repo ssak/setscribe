@@ -28,19 +28,27 @@ const ICONS = [FolderIcon, SearchIcon, TagIcon]
  * @param state.fileCount - Audio files in it.
  * @param state.show - The open show's artist and date, if one is open.
  * @param state.problemCount - What must be fixed before writing (with a show open).
+ * @param state.finished - The show's tags were just written: the steps start
+ *   over for the next show (until the show is edited again).
  * @returns The folder, show and tags steps.
  */
 export function describeSteps({
   folderName,
   fileCount,
   show,
-  problemCount
+  problemCount,
+  finished = false
 }: {
   folderName: string
   fileCount: number
   show: { artist: string; date: string } | null
   problemCount: number
+  finished?: boolean
 }): Pick<Props, 'folder' | 'show' | 'tag'> {
+  if (finished) {
+    const start = describeSteps({ folderName: '', fileCount: 0, show: null, problemCount: 0 })
+    return { ...start, folder: { ...start.folder, detail: 'Tagged! Choose the next show' } }
+  }
   return {
     folder: {
       label: 'Folder',

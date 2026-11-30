@@ -26,6 +26,8 @@ interface Props {
   playback: FilePlayback
   onRescan: () => Promise<void>
   onWritingChange: (writing: boolean) => void
+  /** Told when every file was written (and renamed). */
+  onWritten?: () => void
   /** Goes back to the search, keeping the show open. */
   onChangeShow: () => void
 }
@@ -47,6 +49,7 @@ interface Props {
  * @param props.playback - What's playing, and how to play a file.
  * @param props.onRescan - Reads the folder again after writing.
  * @param props.onWritingChange - Told when writing starts and ends.
+ * @param props.onWritten - Told when every file was written (and renamed).
  * @param props.onChangeShow - Called when "Change show" is clicked.
  * @returns The panel.
  */
@@ -62,6 +65,7 @@ export function AlbumPanel({
   playback,
   onRescan,
   onWritingChange,
+  onWritten,
   onChangeShow
 }: Props): React.JSX.Element {
   const problems = albumProblems(album)
@@ -108,6 +112,7 @@ export function AlbumPanel({
           onRefreshPlayback={player.refresh}
           onRescan={onRescan}
           onWritingChange={onWritingChange}
+          onWritten={onWritten}
         />
       )}
     </>
