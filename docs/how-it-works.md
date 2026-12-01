@@ -29,7 +29,7 @@ Electron runs two kinds of process, and this app keeps privileged work in the ma
 - **Writes are restricted to the folder you picked** in the folder dialog, and only to audio files the main process found there.
 - **Links open in your browser,** and only `http(s)` and `mailto` links are followed.
 
-## 1. Finding the show ([`src/main/setlistfm/`](../src/main/setlistfm/), [`ShowFinder.tsx`](../src/renderer/src/ShowFinder.tsx))
+## 1. Finding the show ([`src/main/setlistfm/`](../src/main/setlistfm/), [`ShowFinder.tsx`](../src/renderer/src/finder/ShowFinder.tsx))
 
 - **Band:** _Grateful Dead_ uses a built-in MusicBrainz ID. Other bands are found with setlist.fm's artist search (`/search/artists`, sorted by relevance).
   - **Picked automatically** only when exactly one band's name matches what you typed (ignoring case, punctuation and a leading "The") _and_ setlist.fm ranks it first. "phish" goes straight to Phish.
@@ -56,14 +56,14 @@ Electron runs two kinds of process, and this app keeps privileged work in the ma
 - **Format:** `yyyy-mm-dd Venue - City, State`, e.g. `1977-05-08 Barton Hall, Cornell University - Ithaca, NY`.
 - **When you're asked instead:** if there's no state (common outside the US), no city, an "Unknown Venue", a venue name already containing " - ", or a date that isn't valid, the app asks you for the title. The suggestion it prefills falls back to the country where the state is missing.
 
-## 3. Editing ([`TagEditor.tsx`](../src/renderer/src/TagEditor.tsx), [`LineUpTable.tsx`](../src/renderer/src/audio-export/LineUpTable.tsx), [`SharedFields.tsx`](../src/renderer/src/audio-export/SharedFields.tsx))
+## 3. Editing ([`TagEditor.tsx`](../src/renderer/src/editor/TagEditor.tsx), [`LineUpTable.tsx`](../src/renderer/src/editor/LineUpTable.tsx), [`SharedFields.tsx`](../src/renderer/src/editor/SharedFields.tsx))
 
 Whatever the source, the tags become one editable album, and both the write and the Mp3tag text file use the edited version.
 
 - **Shared values:** album, artist, album artist, date and genre are kept once for the album, and any track can have its own value instead (editing a shared field in a row). The strip shows the value every row has, or _Mixed_; **Apply to all rows** sets the album's value and drops the rows' own. When a folder opens, a file whose album, artist or other shared tag differs from the rest keeps its own (dates are compared as the date box reads them, so `1977/05/08` matches `1977-05-08`).
 - **Track list:** edit titles and disc numbers (Enter in a title moves to the next one with its text selected, Shift+Enter to the one before), add and delete tracks, and reorder them by dragging a row's handle (mouse, touch or pen) or with ↑/↓ on the focused handle. A line shows where the track will land; Escape cancels a drag.
 - **Row actions:** _Insert above_ adds an empty row at that point; _Duplicate_ copies a track just below itself (for a song split across two files). The new row's title box takes the cursor.
-- **Columns** ([`columns.ts`](../src/renderer/src/audio-export/columns.ts)): the title always shows; Track, Track total, Disc, Disc total, Album, Artist, Album artist and Date show by default, and Genre can be added. The choice and order are remembered.
+- **Columns** ([`columns.ts`](../src/renderer/src/editor/columns.ts)): the title always shows; Track, Track total, Disc, Disc total, Album, Artist, Album artist and Date show by default, and Genre can be added. The choice and order are remembered.
 - **Numbering:** track numbers always follow list order. Tracks titled tuning, crowd and the like are counted as other tracks, not songs.
 - **Stable ids:** each track has an id that never changes, so React keeps rows (and focus) steady while you edit and reorder.
 - **Writing waits for a complete album:** it's blocked while a track has no album title, there are no tracks, or a track has no title. Editing stays open.
@@ -76,13 +76,13 @@ Whatever the source, the tags become one editable album, and both the write and 
 - The folder dialog starts in the parent of the last folder opened, since shows usually sit side by side.
 - On Windows and macOS the folder is also added to the system's recent items. The Linux (GTK) dialog's own _Recent_ list doesn't include folders chosen this way, hence the app's own menu.
 
-## 5. Pairing audio files with tracks ([`src/renderer/src/audio-export/pairing.ts`](../src/renderer/src/audio-export/pairing.ts))
+## 5. Pairing audio files with tracks ([`src/renderer/src/editor/pairing.ts`](../src/renderer/src/editor/pairing.ts))
 
 Pairing is by position: your files are listed on the left of the track list in folder order (natural file-name order), and **track N is written to file N**. Nothing is guessed, so you always see exactly what goes where.
 
 - **Lining up by hand:** drag a track (or press ↑/↓ on its handle) to move it beside the right file. Insert rows for files that aren't songs; duplicate a song that's split across two files.
 - **Listening:** ▶ on a file's row plays it, and that row is highlighted. The player has **+30 s** (to skip crowd noise), **Next file**, and _Play next file automatically_ (on by default; unreadable files are skipped).
-- **Line up by titles** ([`lineup.ts`](../src/renderer/src/audio-export/lineup.ts)): offered only when the files' existing titles match at least half the songs (and at least two). The titles are aligned with the setlist like a diff, never out of order. Between matches, files titled tuning, crowd and the like get rows of their own; other files pair with the songs in between when the counts agree, and otherwise get rows titled from the file (e.g. both parts of a split song). Songs no file was found for move to the end. New rows take the disc of the song after them. **Undo line-up** puts the tracks back, until the tracks are edited again. Many tapes have no useful titles; then the button simply doesn't appear.
+- **Line up by titles** ([`lineup.ts`](../src/renderer/src/editor/lineup.ts)): offered only when the files' existing titles match at least half the songs (and at least two). The titles are aligned with the setlist like a diff, never out of order. Between matches, files titled tuning, crowd and the like get rows of their own; other files pair with the songs in between when the counts agree, and otherwise get rows titled from the file (e.g. both parts of a split song). Songs no file was found for move to the end. New rows take the disc of the song after them. **Undo line-up** puts the tracks back, until the tracks are edited again. Many tapes have no useful titles; then the button simply doesn't appear.
 - **Extra files** (more files than tracks) are listed below the tracks and aren't tagged. **Extra tracks** show "No file in this position".
 - **Unreadable files** keep their place in the order but aren't written.
 - **Title matching** ([`src/shared/audio-match.ts`](../src/shared/audio-match.ts)), which _Line up by titles_ uses to pair a file's current title with a setlist song. Old titles that differ aren't flagged: in a tagging app they're expected to.
@@ -96,7 +96,7 @@ Pairing is by position: your files are listed on the left of the track list in f
 
 ## 6. Comparing and writing tags
 
-The bar pinned above the player says how many values will change in how many files. **Review & write** ([`ReviewDialog.tsx`](../src/renderer/src/audio-export/ReviewDialog.tsx)) lists each field with how many files it changes, and each file's changes (the new value, then the current one struck through), each with its own tick; then renaming, the Mp3tag text file, and the write button with its progress and each file's result.
+The bar pinned above the player says how many values will change in how many files. **Review & write** ([`ReviewDialog.tsx`](../src/renderer/src/editor/ReviewDialog.tsx)) lists each field with how many files it changes, and each file's changes (the new value, then the current one struck through), each with its own tick; then renaming, the Mp3tag text file, and the write button with its progress and each file's result.
 
 - **Fields written:** TITLE, TRACKNUMBER, TRACKTOTAL, DISCNUMBER, DISCTOTAL, ALBUM, ARTIST, ALBUMARTIST, DATE (`yyyy-mm-dd`, or as much as is known) and GENRE.
 - **Choosing fields:** every field starts ticked, except **Album**, **Date** and **Genre** in files that already have them, so values you chose aren't overwritten unless you tick them. Files that turn up after **Reload** get the same defaults; files already shown keep your choices. Each field, file and value has a tick, with **Tick all** and **Only changed**.

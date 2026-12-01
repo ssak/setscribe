@@ -37,32 +37,39 @@ src/
   preload/                   window.api bridge: typed calls through the IPC contract
   renderer/src/              React UI (each component's styles in its .module.css)
     App.tsx                  layout: header with the folder, the tags (or a start panel), player
-    ThemeSwitch.tsx          light/dark toggle (theme.ts remembers the choice)
-    useOpenShow.ts           the open show (or the files' own tags), its edits, the title prompt
-    useApiKeyPrompt.ts       asks for the setlist.fm key at the start and when it's needed
-    FinderDialog.tsx         the setlist.fm search in a dialog that keeps its state while closed
-    ShowFinder.tsx           search form, band picker, browsing (state in finder-state.ts)
-    YearBrowser.tsx          years with show counts, expandable
-    ShowList.tsx             shows in date order with Open buttons
-    TagEditor.tsx            the open folder's tags: source, shared values, table, write bar
-    useTrackDrag.ts          drag (and ↑/↓) to reorder the track list
     album.ts                 the editable album: shared and per-track values, problems, sources
-    audio-export/            LineUpTable (files beside the tags to write), SharedFields,
-                             SourceBar, ColumnsMenu (columns.ts), ReviewDialog, useTagWriter,
-                             pairing.ts (pure pairing and write summary), lineup.ts (line up
-                             by titles; useLineUp applies and undoes it), useAudioFolder,
-                             useFieldSelection, useTrackPlayer, FileSummary (a file with its
-                             ▶), FileDetails, FolderBar, PairingNotes, LineUpBar,
-                             CountMismatchPrompt, TriStateCheckbox, WriteBar, RenameOptions,
-                             PlayerBar
+    editor/                  the open folder's tags
+      TagEditor.tsx          source, shared values, table, write bar
+      SourceBar.tsx          Tag Source: setlist.fm or a text file; LineUpBar (line up by titles)
+      SharedFields.tsx       values every file shares, applied to all rows
+      LineUpTable.tsx        files beside the tags to write; useTrackDrag reorders tracks
+      ColumnsMenu.tsx        which fields show, and their order (columns.ts)
+      FileSummary.tsx        a file with its ▶ (FileDetails: format, tags, notes)
+      PairingNotes.tsx       the track-count warning (CountMismatchPrompt asks before writing)
+      ProblemsNote.tsx       what to fix before writing
+      pairing.ts             pure pairing and write summary
+      lineup.ts              line up by titles (useLineUp applies and undoes it)
+      ReviewDialog.tsx       Review & write: TriStateCheckbox ticks (useFieldSelection),
+                             RenameOptions (renaming.ts), TextExport, WriteBar
+      TextExport.tsx         Mp3tag rows: preview, copy, save
+      useTagWriter.ts        what will be written, and the write
+    folder/                  FolderBar (choose, recent, reload) and useAudioFolder
+    player/                  PlayerBar and useTrackPlayer
+    finder/                  the setlist.fm search
+      FinderDialog.tsx       the search in a dialog that keeps its state while closed
+      ShowFinder.tsx         search form, band picker, browsing (state in finder-state.ts)
+      YearBrowser.tsx        years with show counts, expandable
+      ShowList.tsx           shows in date order with Open buttons
+      TitlePrompt.tsx        album-title dialog
+      useOpenShow.ts         the open show (or the files' own tags), its edits, the title prompt
+    ThemeSwitch.tsx          light/dark toggle (theme.ts remembers the choice)
+    useApiKeyPrompt.ts       asks for the setlist.fm key at the start and when it's needed
+    ApiKeyPrompt.tsx         asks for the API key, checks it with setlist.fm and saves it
+    HelpDialog.tsx           the help (? button, F1); HelpTip opens it at a section (help.ts, with useHelpDialog)
     Modal.tsx                dialog used by the title prompt, the count warning and the review
     icons.tsx                SVG icons
     errors.ts                plain messages from IPC errors
-    ProblemsNote.tsx         what to fix before exporting
-    TextExport.tsx           Mp3tag rows: preview, copy, save
-    TitlePrompt.tsx          album-title dialog
-    ApiKeyPrompt.tsx         asks for the API key, checks it with setlist.fm and saves it
-    HelpDialog.tsx           the help (? button, F1); HelpTip opens it at a section (help.ts, with useHelpDialog)
+    stored.ts                values remembered in localStorage
     index.css                shared styles: theme, layout, form controls, utility classes
   shared/                    pure logic and types used by both sides
     types.ts                 shared types

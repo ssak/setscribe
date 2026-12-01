@@ -2,9 +2,9 @@
 import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { ArtistSearch, LookupResult, ShowSummary } from '../../shared/types'
+import type { ArtistSearch, LookupResult, ShowSummary } from '../../../shared/types'
 import { ShowFinder } from './ShowFinder'
-import { deferred, mockApi } from './test-utils/api-mock'
+import { deferred, mockApi } from '../test-utils/api-mock'
 
 const GD = { mbid: '6faa7ca7-0d99-4a5e-bfa6-1fd5037520c6', name: 'Grateful Dead' }
 const GENESIS = {

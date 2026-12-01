@@ -2,9 +2,9 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { Album } from '../../shared/types'
+import type { Album } from '../../../shared/types'
 import { TextExport } from './TextExport'
-import { mockApi } from './test-utils/api-mock'
+import { mockApi } from '../test-utils/api-mock'
 
 const request: Album = {
   albumTitle: 'Album',

@@ -1,6 +1,6 @@
-import { describePlace } from '../../shared/album-title'
-import type { ShowSummary } from '../../shared/types'
-import { plural } from '../../shared/text'
+import { describePlace } from '../../../shared/album-title'
+import type { ShowSummary } from '../../../shared/types'
+import { plural } from '../../../shared/text'
 import styles from './ShowList.module.css'
 
 interface Props {

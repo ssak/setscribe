@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
-import type { ArtistMatch, ShowSummary } from '../../shared/types'
-import { cleanError } from './errors'
+import type { ArtistMatch, ShowSummary } from '../../../shared/types'
+import { cleanError } from '../errors'
 import { ShowList } from './ShowList'
-import { plural } from '../../shared/text'
+import { plural } from '../../../shared/text'
 import styles from './YearBrowser.module.css'
 
 interface Props {
