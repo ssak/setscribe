@@ -9,20 +9,14 @@ import {
   type TagKey
 } from '../../../shared/tag-fields'
 import type { AudioFileInfo, SharedKey } from '../../../shared/types'
-import {
-  duplicateTrack,
-  insertTrack,
-  moveItem,
-  withTrackValue,
-  type EditableAlbum,
-  type EditableTrack
-} from '../album'
+import { withTrackValue, type EditableAlbum, type EditableTrack } from '../album'
 import { HelpTip } from '../HelpTip'
 import { DuplicateIcon, GripIcon, InsertAboveIcon } from '../icons'
 import { dropMarks, useTrackDrag } from './useTrackDrag'
 import type { ColumnKey } from './columns'
 import { FileSummary, type FilePlayback } from './FileSummary'
 import styles from './LineUpTable.module.css'
+import { duplicateTrack, insertTrack, moveItem } from './track-list'
 
 const SHARED = new Set<string>(SHARED_FIELDS.map((f) => f.key))
 const LABEL = new Map<string, string>(TAG_FIELDS.map((f) => [f.key, f.label]))

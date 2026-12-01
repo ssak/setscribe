@@ -37,7 +37,8 @@ src/
   preload/                   window.api bridge: typed calls through the IPC contract
   renderer/src/              React UI (each component's styles in its .module.css)
     App.tsx                  layout: header with the folder, the tags (or a start panel), player
-    album.ts                 the editable album: shared and per-track values, problems, sources
+    album.ts                 the editable album: shared and per-track values, problems
+    sources.ts               tags from a folder's own files or a setlist text file
     editor/                  the open folder's tags
       TagEditor.tsx          source, shared values, table, write bar
       SourceBar.tsx          Tag Source: setlist.fm or a text file; LineUpBar (line up by titles)
@@ -49,6 +50,7 @@ src/
       ProblemsNote.tsx       what to fix before writing
       pairing.ts             pure pairing and write summary
       lineup.ts              line up by titles (useLineUp applies and undoes it)
+      track-list.ts          inserting, duplicating and moving tracks
       ReviewDialog.tsx       Review & write: TriStateCheckbox ticks (useFieldSelection),
                              RenameOptions (renaming.ts), TextExport, WriteBar
       TextExport.tsx         Mp3tag rows: preview, copy, save
