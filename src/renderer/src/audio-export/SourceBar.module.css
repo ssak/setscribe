@@ -47,10 +47,6 @@ button.card svg {
   color: var(--accent);
 }
 
-button.card.current {
-  border-color: var(--border-strong);
-}
-
 .line {
   display: flex;
   align-items: center;
@@ -114,4 +110,8 @@ button.card.current {
 
 .menu button {
   justify-content: flex-start;
+}
+
+.source h2 + p {
+  margin: -0.4rem 0 0;
 }

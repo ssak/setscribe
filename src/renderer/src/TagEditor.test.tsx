@@ -67,7 +67,7 @@ beforeEach(() => {
   sources.onText.mockReset().mockResolvedValue(undefined)
 })
 
-const sources = { onSearch: vi.fn(), onText: vi.fn(), onManual: vi.fn() }
+const sources = { onSearch: vi.fn(), onText: vi.fn() }
 
 interface HarnessProps {
   album?: EditableAlbum
@@ -117,7 +117,6 @@ function Harness({
         onWritingChange={onWriting}
         onSearch={sources.onSearch}
         onText={sources.onText}
-        onManual={sources.onManual}
         searchHint={searchHint}
         textHint={textHint}
       />
@@ -165,14 +164,10 @@ describe('TagEditor: where the new tags come from', () => {
     const bar = screen.getByRole('region', { name: 'Where the new tags come from' })
     expect(bar).toHaveTextContent('Grateful Dead · 1977-05-08, from the folder.')
     expect(bar).toHaveTextContent('gd77.txt lists 3 tracks')
-    expect(within(bar).getByRole('button', { name: /^Tag manually/ })).toHaveAttribute(
-      'aria-pressed',
-      'true'
-    )
+    expect(bar).toHaveTextContent('Or just type over the files’ own tags below.')
+    expect(within(bar).queryByRole('button', { name: /Tag manually/ })).toBeNull()
     await user.click(within(bar).getByRole('button', { name: /^Search setlist.fm/ }))
-    await user.click(within(bar).getByRole('button', { name: /^Tag manually/ }))
     expect(sources.onSearch).toHaveBeenCalledOnce()
-    expect(sources.onManual).toHaveBeenCalledOnce()
   })
 
   it('says which show is in use, with a menu to change the source', async () => {

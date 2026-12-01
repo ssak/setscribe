@@ -38,9 +38,7 @@ const CONTENT: Record<HelpTopic, React.JSX.Element> = {
               with the one that best fits the files already selected. The date, venue and city come
               from the top of the file.
             </li>
-            <li>
-              <em>Tag manually</em> keeps the files’ own tags, ready to type over.
-            </li>
+            <li>Or just type over the files’ own tags.</li>
           </ul>
           Then <em>Change source</em> switches. If a show doesn’t fit the album title format{' '}
           <code>yyyy-mm-dd Venue - City, State</code>, you’re asked for a title.

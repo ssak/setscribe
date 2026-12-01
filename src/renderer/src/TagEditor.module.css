@@ -6,6 +6,15 @@
   gap: 1rem;
 }
 
+/* Between the tag source and the shared values. */
+.divider {
+  width: 100%;
+  margin: 0.25rem 0;
+  border: 0;
+  border-top: 2px solid color-mix(in srgb, var(--accent) 55%, var(--border-strong));
+  border-radius: 1px;
+}
+
 .table {
   display: flex;
   flex-direction: column;

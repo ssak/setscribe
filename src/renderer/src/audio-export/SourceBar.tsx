@@ -1,7 +1,7 @@
 import { describePlace } from '../../../shared/album-title'
 import type { LookupResult } from '../../../shared/types'
 import { describeTrackCount, type EditableAlbum } from '../album'
-import { SearchIcon, TagIcon } from '../icons'
+import { SearchIcon } from '../icons'
 import styles from './SourceBar.module.css'
 
 /** Where the new tags came from. */
@@ -27,7 +27,6 @@ interface Props {
   textHint?: string
   onSearch: () => void
   onText: () => void
-  onManual: () => void
   /** Line up by titles, and its undo. */
   lineUp?: React.ReactNode
   /** Why the last choice couldn't be used. */
@@ -36,10 +35,10 @@ interface Props {
 }
 
 /**
- * Where the new tags come from. While they're the files' own (tagging by
- * hand), three choices: search setlist.fm, open a text file, or keep tagging
- * by hand. Once a show or text file is used, one line says which, with Line
- * up by titles and a menu to change the source.
+ * Where the new tags come from. While they're the files' own (which can be
+ * typed over), two choices: search setlist.fm, or open a text file. Once a
+ * show or text file is used, one line says which, with Line up by titles and
+ * a menu to change the source.
  *
  * @param props - The component's props.
  * @param props.result - The show, as it was opened.
@@ -48,7 +47,6 @@ interface Props {
  * @param props.textHint - The text file that would be selected first.
  * @param props.onSearch - Opens the setlist.fm search.
  * @param props.onText - Asks for a setlist text file.
- * @param props.onManual - Goes back to the files' own tags.
  * @param props.lineUp - Line up by titles, and its undo.
  * @param props.warning - Why the last choice couldn't be used.
  * @param props.disabled - Blocks the choices (while writing).
@@ -61,7 +59,6 @@ export function SourceBar({
   textHint,
   onSearch,
   onText,
-  onManual,
   lineUp,
   warning,
   disabled = false
@@ -76,7 +73,8 @@ export function SourceBar({
   if (source === 'files') {
     return (
       <section aria-label="Where the new tags come from" className={styles.source}>
-        <h2>Where should the new tags come from?</h2>
+        <h2>Tag Source</h2>
+        <p className="muted small">Or just type over the files’ own tags below.</p>
         <div className={styles.cards}>
           <button type="button" className={styles.card} disabled={disabled} onClick={onSearch}>
             <SearchIcon />
@@ -94,19 +92,6 @@ export function SourceBar({
               <span className="muted small">
                 {textHint ?? 'Read the setlist from a text file kept with the recording.'}
               </span>
-            </span>
-          </button>
-          <button
-            type="button"
-            className={`${styles.card} ${styles.current}`}
-            disabled={disabled}
-            aria-pressed
-            onClick={onManual}
-          >
-            <TagIcon />
-            <span>
-              <strong>Tag manually</strong>
-              <span className="muted small">Start from the tags below and type over them.</span>
             </span>
           </button>
         </div>
@@ -143,9 +128,6 @@ export function SourceBar({
             </button>
             <button type="button" disabled={disabled} onClick={onText}>
               Open text file
-            </button>
-            <button type="button" disabled={disabled} onClick={onManual}>
-              Tag manually (the files’ own tags)
             </button>
           </div>
         </details>

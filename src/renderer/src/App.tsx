@@ -200,7 +200,6 @@ export default function App(): React.JSX.Element {
               onWritingChange={setWriting}
               onSearch={() => setFinding(true)}
               onText={useTextFile}
-              onManual={() => openOwnTags(folderName, files)}
               searchHint={searchHint}
               textHint={textHint}
             />
