@@ -637,14 +637,16 @@ describe('AudioExport: writing', () => {
 })
 
 describe('AudioExport: layout', () => {
-  it('folds the field-by-field grid away behind Review changes', async () => {
-    await openFolder()
+  it('shows the field-by-field grid under Review changes, open to start with and foldable', async () => {
+    const user = await openFolder()
     const review = screen.getByText('Review changes').closest('details')!
-    expect(review).not.toHaveAttribute('open')
+    expect(review).toHaveAttribute('open')
     expect(review).toContainElement(grid())
+    await user.click(screen.getByText('Review changes'))
+    expect(review).not.toHaveAttribute('open')
   })
 
-  it('keeps the write button outside the folded grid', async () => {
+  it('keeps the write button outside the foldable grid', async () => {
     await openFolder()
     expect(screen.getByText('Review changes').closest('details')).not.toContainElement(
       writeButton()

@@ -208,7 +208,8 @@ export function AudioExport({
       {hasFiles && (
         // Writing stays disabled (not unmounted) while there are problems.
         <fieldset className="plain" disabled={blocked}>
-          <details className={styles.review}>
+          {/* Open to start with; it can be folded away to keep the page short. */}
+          <details className={styles.review} open>
             <summary>
               <span className={styles.reviewTitle}>
                 Review changes

@@ -54,7 +54,7 @@ The header shows how far you've got through the three steps (**Folder**, **Show*
 
 4. **Line the setlist up with your files.** Your files are on the left, in folder order, and setlist.fm's tracks on the right; the track in each row is written to the file in that row. Drag tracks, insert or duplicate rows, and tick **Not a song** for tuning or crowd files until each track sits beside its file. When the files' titles match the setlist, **Line up by titles** does this in one click (and can be undone). Edit the album title, artist, album artist, date and track titles as needed.
 5. Choose how to export with **Export as**:
-   - **Write to audio files** (the default): click **Write N fields to M files** in the write bar pinned above the player. To check each file's current and new values, or to write only some fields, open **Review changes** first.
+   - **Write to audio files** (the default): click **Write N fields to M files** in the write bar pinned above the player. **Review changes**, open to start with, shows each file's current and new values; untick fields there to write only some.
    - **Text file for Mp3tag**: copy the rows or save them as a `.txt` file.
 
 ---
@@ -347,7 +347,7 @@ Pairing is by position: your files are listed on the left of the track list in f
 
 ### 6. Comparing and writing tags
 
-The write bar, pinned above the player, says how many fields go to how many files and how many values will change. Once every file is written (and renamed), the steps in the header start over for the next show, until the show is edited again. Under **Review changes** (folded away until you open it), the comparison grid shows the new value and the file's current value for each file and field. Changed cells are highlighted and the old value is struck through.
+The write bar, pinned above the player, says how many fields go to how many files and how many values will change. Once every file is written (and renamed), the steps in the header start over for the next show, until the show is edited again. Under **Review changes** (open to start with; click it to fold it away), the comparison grid shows the new value and the file's current value for each file and field. Changed cells are highlighted and the old value is struck through.
 
 - **Fields written:** TITLE, TRACKNUMBER, TRACKTOTAL, DISCNUMBER, DISCTOTAL, ALBUM, ARTIST, ALBUMARTIST and DATE (`yyyy-mm-dd`, or as much as is known).
 - **Choosing fields:** every field starts ticked, except **Album** and **Date** in files that already have them, so values you chose aren't overwritten unless you tick them. Files that turn up after **Reload** get the same defaults; files already shown keep your choices. Every cell has a checkbox, with _select all_ per column, a global **Select all**, and **Select changed only**.

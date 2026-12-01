@@ -103,10 +103,11 @@ const CONTENT: Record<HelpTopic, React.JSX.Element> = {
       </p>
       <ul>
         <li>
-          <strong>Review changes</strong> (folded away until you open it) shows each file’s new
-          value with its current value under it; changed values are highlighted. Every field starts
-          ticked, except <em>Album</em> and <em>Date</em> in files that already have them. Tick only
-          the fields you want written, or use <em>Select all</em> and <em>Select changed only</em>.
+          <strong>Review changes</strong> (open to start with; click it to fold it away) shows each
+          file’s new value with its current value under it; changed values are highlighted. Every
+          field starts ticked, except <em>Album</em> and <em>Date</em> in files that already have
+          them. Tick only the fields you want written, or use <em>Select all</em> and{' '}
+          <em>Select changed only</em>.
         </li>
         <li>
           <strong>Fields written:</strong> title, track and disc numbers and totals, album, artist,
