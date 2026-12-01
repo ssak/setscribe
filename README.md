@@ -261,6 +261,8 @@ There are about 900 Vitest unit tests, with every function covered. `npm run cov
 
 Tests sit next to the code they cover (`*.test.ts` / `*.test.tsx`). Shared helpers live in `src/main/test-utils/` and `src/renderer/src/test-utils/`.
 
+CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs the typecheck, lint, tests with coverage and the build on every pull request and on pushes to `main`.
+
 ---
 
 ## License
