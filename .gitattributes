@@ -1,4 +1,19 @@
+# Text files use LF everywhere, including Windows checkouts (this overrides
+# core.autocrlf), so Prettier, ESLint and the Docker build see the same bytes.
+* text=auto eol=lf
+
 # Windows scripts need CRLF; shell scripts must keep LF.
 *.cmd text eol=crlf
+*.bat text eol=crlf
 *.ps1 text eol=crlf
 *.sh text eol=lf
+
+# Binary files: never convert or diff as text.
+*.png binary
+*.ico binary
+*.icns binary
+*.jpg binary
+*.flac binary
+*.mp3 binary
+*.m4a binary
+*.aac binary
