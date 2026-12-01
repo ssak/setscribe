@@ -128,7 +128,7 @@ const CONTENT: Record<HelpTopic, React.JSX.Element> = {
   writing: (
     <>
       <p>
-        The bar under the table says how many values will change in how many files.{' '}
+        The bar pinned above the player says how many values will change in how many files.{' '}
         <strong>Review &amp; write</strong> shows exactly what will be written, then writes it.
       </p>
       <ul>

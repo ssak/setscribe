@@ -1,13 +1,13 @@
 # SetScribe
 
-A desktop app that looks up a concert on [setlist.fm](https://www.setlist.fm) and uses the setlist to tag a recording of that show. It can:
+A desktop app for tagging live recordings. Open a show's folder and its files' tags appear in an editable table, one row per file. Fill in the new tags from [setlist.fm](https://www.setlist.fm), from a setlist text file kept with the recording, or by typing. Check every change, then:
 
-- **Export an Mp3tag import file**: a text file of `date|album|title|track|disc` rows for Mp3tag's _Text file → Tag_ import.
-- **Write tags straight into audio files**: FLAC, MP3, AAC, and AAC or ALAC in M4A. It compares each file's existing tags with the new values field by field and writes only the fields you tick.
+- **Write the tags straight into the files**: FLAC, MP3, AAC, and AAC or ALAC in M4A. Only the fields you tick are written, and files can be renamed from their new tags at the same time.
+- **Or export an Mp3tag import file**: `date|album|title|track|disc` rows for Mp3tag's _Text file → Tag_ import.
 
-It's built for live-recording collections (Grateful Dead tapes in particular). Those folders often have a tuning track, songs split across several files, odd track numbering and typo-ridden titles. So the setlist is shown beside the folder's files, row by row, and you line the two up before anything is written.
+It's built for live-recording collections (Grateful Dead tapes in particular). Those folders often have a tuning track, songs split across several files, odd track numbering and typo-ridden titles. So the new tags sit beside the folder's files, row by row, and you line the two up before anything is written.
 
-Built with Electron 45, React 19, TypeScript 6 and electron-vite, with tag writing for MP3/AAC/M4A by [node-taglib-sharp](https://github.com/benrr101/node-taglib-sharp).
+Built with Electron 45, React 19, TypeScript 6 and electron-vite, with tag writing for MP3/AAC/M4A by [node-taglib-sharp](https://github.com/benrr101/node-taglib-sharp) and for FLAC by its own Vorbis comment writer.
 
 Copyright © 2026 Steve Sak. SetScribe is free software under the GNU General Public License v3 or later; see [LICENSE](LICENSE). It comes with no warranty.
 
@@ -34,19 +34,21 @@ npm install
 npm run dev   # asks for your setlist.fm API key the first time (see below)
 ```
 
-The header holds the folder (**Choose folder…**, **Recent folders…**, **Reload**) and, on the right, help (**?**), the API key and a light/dark theme toggle. **Help** (the **?** button or <kbd>F1</kbd>) explains each part, lining up, writing and the API key, and lists common problems; the small ⓘ buttons beside the trickier controls open it at the matching section.
+The header holds the folder (**Choose folder…**, **Recent folders…**, **Reload**) and, on the right, help (**?** or <kbd>F1</kbd>), the API key and a light/dark theme toggle. Help walks through each step and lists common problems; the small ⓘ buttons beside headings open it at the matching section.
 
-1. **Open the show's folder** with **Choose folder…**. The dialog starts beside the last folder you opened, and **Recent folders…** reopens one directly. **Reload** reads the files again (after you've changed them in another program), keeping your edits. The folder's files and their tags show at once, one row per file; click a file's ▶ to listen. The player is docked at the bottom of the window, plays the next file when one ends, and **+30s** skips past crowd noise.
-2. **Choose where the new tags come from.** Two choices sit above the table:
-   - **Search setlist.fm** opens the search in a dialog, filled in from the folder (the band from the files' artist tags or the folder name, `gd85-09-03…` → Grateful Dead; the date from the files' date tags or the folder name), ready for you to check and click **Find shows**. Nothing is searched until you do. No date browses every year the band played; a year (`1977`) or year and month (`1977-05`) lists those shows; a full date (`1977-05-08`) finds that day's show. If one show is found it opens straight away; otherwise click **Open** on the one you want. An ambiguous band name ("grateful") gives you a list of bands to choose from. Closing the dialog keeps your search for next time.
-   - **Open text file** opens a file chooser in the folder with the most likely setlist text file selected (such as an etree.org info file; of several, the one whose track count best fits the files), and fills the tags in from the one you choose: track titles from its list, the date, venue and city from its header. See [Setlist text files](docs/setlist-text-files.md).
-   - Or just type over the files' own tags, which is what you see when the folder opens.
+1. **Open the show's folder** with **Choose folder…** (it starts beside the last folder you opened), or pick it from **Recent folders…**. The files and their current tags show at once, one row per file. **Reload** reads them again after you've changed them in another program, keeping your edits.
+2. **Pick a tag source.** Under **Tag Source**, above the table:
+   - **Search setlist.fm** opens the search in a dialog. The band and date are filled in when the files' tags or the folder's name give them (`gd85-09-03…` → Grateful Dead, 1985-09-03); otherwise the band starts empty. Nothing is searched until you click **Find shows**. No date browses every year the band played; `1977` or `1977-05` lists that year's or month's shows; `1977-05-08` finds that day's show. One match opens straight away; otherwise click **Open**. If several bands share the name, you pick one. Closing the dialog keeps your search.
+   - **Open text file** opens a file chooser in the folder with the most likely setlist text file selected (such as an etree.org info file; of several, the one whose track count best fits the files). The track titles come from its list, and the date, venue and city from its header. See [Setlist text files](docs/setlist-text-files.md).
+   - Or **just type over the files' own tags**; no source is needed.
 
-   Once a show or text file is used, the choices fold into one line naming it, with **Line up by titles** and **Change source**. If the show doesn't fit the album title format `yyyy-mm-dd Venue - City, State`, you're asked for a title. setlist.fm doesn't know the genre, so the one your files share is kept.
+   Once a show or text file is used, the cards fold into one line naming it, with **Line up by titles** (when the files' titles match) and **Change source**. The album title is built as `yyyy-mm-dd Venue - City, State`; if the show's details don't fit, you're asked for one. setlist.fm doesn't know the genre, so the files' shared genre is kept.
 
-3. **Edit what every file shares** in the strip above the table: album, artist, album artist, date and genre. A field the rows disagree on shows _Mixed_. Edits wait, marked, until you click **Apply to all rows** (or press Enter), which gives every row that value.
-4. **Line the tracks up with your files.** Your files stay on the left in folder order; the tags to write are on the right, and each row's tags go into the file beside it. Drag tracks (or press ↑/↓ on a handle), insert, duplicate or delete rows until each sits beside its file; **Line up by titles** does it in one click when the files' titles match (and can be undone). Every value can be edited in its row, e.g. one track with a guest artist. A new value that differs from the file's is highlighted, with the file's current value struck through under it. **Columns** chooses which fields show (remembered for next time).
-5. **Review & write**, in the bar pinned above the player, shows what will be written: each field with how many files it changes (untick a field to leave it alone), and each file's changes, one by one. **Rename files too** is there, and so is **Or save a text file for Mp3tag instead**.
+3. **Edit what every file shares** in **Shared by every file**: album, artist, album artist, date and genre. A field the rows disagree on shows _Mixed_. Edits wait, marked, until you click **Apply to all rows** (or press <kbd>Enter</kbd>).
+4. **Line the tracks up with the files.** Your files stay on the left in folder order; each row's new tags go into the file beside it. Drag tracks (or press ↑/↓ on a handle), insert, duplicate, delete or add rows until each sits beside its file. Any cell can be edited in its row, e.g. one track with a guest artist. A new value that differs from the file's is highlighted, with the current value struck through. **Columns** chooses which fields show and their order (remembered).
+5. **Review & write**, in the bar pinned above the player, shows exactly what will be written: each field with how many files it changes, and each file's changes, each with its own tick. **Rename files when writing** and **Or save a text file for Mp3tag instead** are there too.
+
+Click a file's ▶ to listen at any point. The player docked at the bottom has **+30s** to skip crowd noise, **Next file** and **Stop**, and plays the next file when one ends unless you untick **Play next file automatically**.
 
 ---
 
@@ -233,7 +235,7 @@ Files: [`packaging/docker/Dockerfile`](packaging/docker/Dockerfile), [`packaging
 
 What _can_ run on a server:
 
-- **Building installers on a build server or CI:** `npm ci && npm test && npm run dist` on runners for each OS (Windows, macOS, Linux), keeping the files under `dist/` as build artifacts. The tests don't need network access or an API key.
+- **Building installers on a build server or CI:** the [CI workflow](.github/workflows/ci.yml) already typechecks, lints, tests and builds every pull request; for installers, run `npm ci && npm test && npm run dist` on runners for each OS (Windows, macOS, Linux), keeping the files under `dist/` as build artifacts. The tests don't need network access or an API key.
 - **Tagging files that live on a NAS or file server:** run the desktop app on a workstation that has the share mounted, and choose the folder on the share. Writes are safe over network shares (see [Safety](docs/how-it-works.md#safety)). The app does need write permission on the folder, because it creates a temporary file there.
 
 Running it headless (for example as a scheduled job on a server) isn't supported. Electron needs a display, and lining tracks up with files and choosing fields are manual steps. The core logic is in plain TypeScript modules that don't depend on the UI (`src/main/audio/`, `src/main/setlistfm/`, `src/shared/`), so a command-line or service front end could be built on them.
@@ -253,7 +255,7 @@ More detail lives in [`docs/`](docs/):
 
 ## Testing
 
-There are about 900 Vitest unit tests, with every function covered. `npm run coverage` reports coverage and fails below 99% of lines, statements and functions or 97% of branches.
+There are about 1,070 Vitest unit tests. `npm run coverage` reports coverage and fails below 100% of lines and functions, 99% of statements or 98% of branches.
 
 - **Shared logic and the main process** run in Node. The audio tests build small but valid FLAC, MP3, ADTS-AAC and M4A files (AAC and ALAC, with the movie header first or last, 64-bit offsets, and existing tags). They write to them, read the tags back, and check that the audio bytes and chunk offsets are intact and that failures leave files unchanged.
 - **Electron** (dialogs, IPC, `net.fetch`) is mocked, and the setlist.fm client takes its fetch function as an option, so tests need no network or API key.
