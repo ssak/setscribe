@@ -176,10 +176,10 @@ export function findDate(line: string): { date: string; at: number } | undefined
 
 /**
  * "City, ST", "City ST" or "City, Country", alone or after the venue
- * ("Fox Theater, St. Louis MO").
+ * ("Fox Theater, St. Louis MO", "Cat's Cradle; Chapel Hill, NC").
  */
 const PLACE =
-  /^(.*?),?\s*([A-Z][A-Za-z.' -]{1,40}?)(?:,\s*([A-Z]{2}|[A-Z][a-z]+(?: [A-Z][a-z]+){0,2})|\s+([A-Z]{2}))\.?\s*$/
+  /^(.*?)[,;]?\s*([A-Z][A-Za-z.' -]{1,40}?)(?:,\s*([A-Z]{2}|[A-Z][a-z]+(?: [A-Z][a-z]+){0,2})|\s+([A-Z]{2}))\.?\s*$/
 
 /** Lines in a header that aren't the show's details. */
 const NOT_DETAILS =
@@ -277,14 +277,18 @@ const REGIONS = new Set(
   ].map((r) => r.toLowerCase())
 )
 
+/** Notes after the place: "(2 CDs*)", "[SBD]", "*". */
+const TRAILING_NOTES = /(?:\s*(?:\([^()]*\)|\[[^[\]]*\])|\s*\*+)+\s*$/
+
 /**
- * Reads a venue and place from a line, if it has a place.
+ * Reads a venue and place from a line, if it has a place. Notes in brackets
+ * (or asterisks) after the place are ignored.
  *
- * @param line - e.g. "Fox Theater, St. Louis MO" or "Olympia Theatre - Paris, France".
+ * @param line - e.g. "Fox Theater, St. Louis MO", "Olympia Theatre - Paris, France" or "Cat's Cradle; Chapel Hill, NC (2 CDs*)".
  * @returns The venue (if on the line), city and state; undefined if there's no place.
  */
 function readPlace(line: string): { venue?: string; city: string; state: string } | undefined {
-  const place = PLACE.exec(line.replace(/,\s*$/, ''))
+  const place = PLACE.exec(line.replace(TRAILING_NOTES, '').replace(/[,;]\s*$/, ''))
   if (!place) return undefined
   const [, venueBefore, city, state, bareState] = place
   // After a comma, a word that isn't a state or country is more of the venue ("Gym, Colgate University").
@@ -292,7 +296,7 @@ function readPlace(line: string): { venue?: string; city: string; state: string 
   // "Olympia Theatre - Paris, France": the venue comes before " - ".
   const dash = city.lastIndexOf(' - ')
   const venue = (
-    venueBefore.replace(/[,\s-]+$/, '') || (dash < 0 ? '' : city.slice(0, dash))
+    venueBefore.replace(/[,;\s-]+$/, '') || (dash < 0 ? '' : city.slice(0, dash))
   ).trim()
   return {
     ...(venue ? { venue } : {}),

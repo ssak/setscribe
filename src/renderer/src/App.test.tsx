@@ -351,17 +351,33 @@ describe('App: setlist text files', () => {
     ]
   }
 
-  it('asks for the file with the best one selected, and fills the tags in from it', async () => {
+  it('opens the best file straight away, and fills the tags in from it', async () => {
     const user = start()
     await choose(user, taped)
-    expect(sourceBar()).toHaveTextContent('gd77-05-08.txt lists 2 tracks; it opens selected.')
-    mock.api.audio.pickSetlist.mockResolvedValueOnce(taped.setlists[1])
+    expect(sourceBar()).toHaveTextContent('Opens gd77-05-08.txt, which lists 2 tracks.')
     await user.click(screen.getByRole('button', { name: /^Open text file/ }))
-    expect(mock.api.audio.pickSetlist).toHaveBeenCalledWith('gd77-05-08.txt')
+    expect(mock.api.audio.pickSetlist).not.toHaveBeenCalled()
     await waitFor(() => expect(sourceBar()).toHaveTextContent('from gd77-05-08.txt'))
     expect(screen.getByLabelText('Shared album')).toHaveValue('1977-05-08 Barton Hall - Ithaca, NY')
     expect(screen.getByLabelText('Title of track 1')).toHaveValue('New Minglewood Blues')
     expect(screen.getByLabelText('Shared genre')).toHaveValue('Rock')
+  })
+
+  it('lets another file be chosen, with the best one selected', async () => {
+    const user = start()
+    await choose(user, taped)
+    await user.click(screen.getByRole('button', { name: /^Open text file/ }))
+    await waitFor(() => expect(sourceBar()).toHaveTextContent('from gd77-05-08.txt'))
+    const other = {
+      name: 'other.txt',
+      setlist: { ...taped.setlists[1].setlist, tracks: [{ title: 'Bertha' }, { title: 'Deal' }] }
+    }
+    mock.api.audio.pickSetlist.mockResolvedValueOnce(other)
+    await user.click(within(sourceBar()).getByText('Change source'))
+    await user.click(within(sourceBar()).getByRole('button', { name: 'Choose text file…' }))
+    expect(mock.api.audio.pickSetlist).toHaveBeenCalledWith('gd77-05-08.txt')
+    await waitFor(() => expect(sourceBar()).toHaveTextContent('from other.txt'))
+    expect(screen.getByLabelText('Title of track 1')).toHaveValue('Bertha')
   })
 
   it('selects nothing without a setlist file, and warns if the chosen one lists none', async () => {

@@ -63,18 +63,20 @@ const CONTENT: Record<HelpTopic, React.JSX.Element> = {
         <li>
           <strong>Open text file</strong> reads the setlist from a taper’s text file in the folder (
           <code>d1t01 - Bertha</code>, <code>101 - Bertha</code>, <code>01. Bertha</code>…). The
-          file that best fits the number of audio files is selected for you. The date, venue and
-          city come from the top of the file. When the tracks’ numbers match the file names (
-          <code>d1t03</code>), each goes beside its file; otherwise they pair in order.
+          card names the file that best fits the number of audio files, and clicking it reads that
+          file straight away; with none, it opens a file chooser. The date, venue and city come from
+          the top of the file. When the tracks’ numbers match the file names (<code>d1t03</code>),
+          each goes beside its file; otherwise they pair in order.
         </li>
         <li>
           <strong>Type over the files’ own tags:</strong> no source needed; just edit the table.
         </li>
       </ul>
       <p>
-        Once a source is used, it’s shown in one line; <em>Change source</em> switches to the other.
-        The album title is built as <code>yyyy-mm-dd Venue - City, State</code>; if the show’s
-        details don’t fit that, you’re asked for a title.
+        Once a source is used, it’s shown in one line; <em>Change source</em> switches to the
+        search, or <em>Choose text file…</em> picks a different text file. The album title is built
+        as <code>yyyy-mm-dd Venue - City, State</code>; if the show’s details don’t fit that, you’re
+        asked for a title.
       </p>
     </>
   ),
