@@ -471,7 +471,7 @@ src/
     folder-hints.ts          band and date to search for, from a folder's name and tags
     tag-fields.ts            the fields written, comparison helpers
     text.ts                  plural helpers
-    defaults.ts              the default band
+    defaults.ts              the built-in band (Grateful Dead, known without a lookup)
 docker/
   Dockerfile                 test → build → dist / runtime images (see Docker)
   Dockerfile.dockerignore    what's kept out of the build context

@@ -61,10 +61,11 @@ async function find(
   user: ReturnType<typeof userEvent.setup>,
   { band, date }: { band?: string; date?: string }
 ): Promise<void> {
-  if (band !== undefined) {
-    await user.clear(screen.getByLabelText('Band'))
-    if (band) await user.type(screen.getByLabelText('Band'), band)
-  }
+  // The band box starts empty; most tests search for the Grateful Dead.
+  const box = screen.getByLabelText('Band')
+  const name = band ?? ((box as HTMLInputElement).value || 'Grateful Dead')
+  await user.clear(box)
+  if (name) await user.type(box, name)
   if (date !== undefined) {
     await user.clear(screen.getByLabelText('Date (optional)'))
     if (date) await user.type(screen.getByLabelText('Date (optional)'), date)
@@ -98,17 +99,18 @@ describe('ShowFinder: the date box', () => {
 })
 
 describe('ShowFinder: choosing the band', () => {
-  it('searches for Grateful Dead by default', async () => {
+  it('starts with no band, and can’t search until one is typed', async () => {
     const { user } = setup()
-    mock.api.setlist.findArtists.mockResolvedValueOnce(exact())
-    await find(user, {})
-    expect(mock.api.setlist.findArtists).toHaveBeenCalledWith('Grateful Dead')
-  })
+    expect(screen.getByLabelText('Band')).toHaveValue('')
+    expect(screen.getByRole('button', { name: 'Find shows' })).toBeDisabled()
+    await user.type(screen.getByLabelText('Band'), '   ')
+    expect(screen.getByRole('button', { name: 'Find shows' })).toBeDisabled()
+    // Enter in the box doesn't search either.
+    await user.type(screen.getByLabelText('Band'), '{Enter}')
+    expect(mock.api.setlist.findArtists).not.toHaveBeenCalled()
 
-  it('treats a blank band as Grateful Dead', async () => {
-    const { user } = setup()
     mock.api.setlist.findArtists.mockResolvedValueOnce(exact())
-    await find(user, { band: '' })
+    await find(user, { band: 'Grateful Dead' })
     expect(mock.api.setlist.findArtists).toHaveBeenCalledWith('Grateful Dead')
   })
 
@@ -430,9 +432,10 @@ describe('ShowFinder: starting values', () => {
     expect(mock.api.setlist.findArtists).not.toHaveBeenCalled()
   })
 
-  it('keeps the defaults for values that aren’t given', () => {
+  it('leaves the band empty when only a date is given', () => {
     render(<ShowFinder onOpen={vi.fn()} onSearch={vi.fn()} initial={{ date: '1985' }} />)
-    expect(screen.getByLabelText('Band')).toHaveValue('Grateful Dead')
+    expect(screen.getByLabelText('Band')).toHaveValue('')
+    expect(screen.getByLabelText('Date (optional)')).toHaveValue('1985')
   })
 
   it('doesn’t search until Find shows is clicked, even with values filled in', async () => {

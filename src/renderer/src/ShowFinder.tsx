@@ -5,7 +5,6 @@ import { finderReducer, initialFinderState } from './finder-state'
 import { cleanError } from './errors'
 import { ShowList } from './ShowList'
 import { YearBrowser } from './YearBrowser'
-import { DEFAULT_BAND } from '../../shared/defaults'
 import { plural } from '../../shared/text'
 import styles from './ShowFinder.module.css'
 
@@ -68,7 +67,7 @@ export function ShowFinder({
   editTagsBlocked,
   note
 }: Props): React.JSX.Element {
-  const [band, setBand] = useState<string>(initial?.band ?? DEFAULT_BAND.name)
+  const [band, setBand] = useState<string>(initial?.band ?? '')
   const [dateText, setDateText] = useState(initial?.date ?? '')
   const [state, dispatch] = useReducer(finderReducer, initialFinderState)
   const { stage, openedId, openingId, openError, collapsed } = state
@@ -155,12 +154,12 @@ export function ShowFinder({
    * @returns Resolves when results (or an error) are shown.
    */
   async function search(): Promise<void> {
-    if (!query) return
+    const name = band.trim()
+    if (!query || !name) return
     const searchId = ++latestSearch.current
     // A new search never carries over the open show.
     onSearch()
     dispatch({ type: 'search', searchId })
-    const name = band.trim() || DEFAULT_BAND.name
     try {
       const found = await window.api.setlist.findArtists(name)
       if (found.exact) await browse(searchId, found.exact, query)
@@ -229,11 +228,7 @@ export function ShowFinder({
       >
         <label>
           Band
-          <input
-            value={band}
-            onChange={(e) => setBand(e.target.value)}
-            placeholder={DEFAULT_BAND.name}
-          />
+          <input value={band} onChange={(e) => setBand(e.target.value)} placeholder="e.g. Phish" />
         </label>
         <label>
           Date (optional)
@@ -246,7 +241,7 @@ export function ShowFinder({
             aria-describedby="date-help"
           />
         </label>
-        <button type="submit" className="primary" disabled={busy || !query}>
+        <button type="submit" className="primary" disabled={busy || !query || !band.trim()}>
           {busy ? 'Searching…' : 'Find shows'}
         </button>
         <button

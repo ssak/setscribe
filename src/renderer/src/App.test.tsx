@@ -61,6 +61,9 @@ async function search(
   // With a show open, the search is behind "Change show".
   const change = screen.queryByRole('button', { name: 'Change show' })
   if (change) await user.click(change)
+  // The band box starts empty (a folder may fill it in).
+  const band = screen.getByLabelText('Band')
+  if (!(band as HTMLInputElement).value) await user.type(band, result.show.artist)
   const date = screen.getByLabelText('Date (optional)')
   await user.clear(date)
   await user.type(date, result.show.date)
