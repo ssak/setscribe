@@ -148,12 +148,18 @@ export default function App(): React.JSX.Element {
   }
 
   /**
-   * Asks for the setlist text file, with the most likely one in the folder
-   * selected, and fills in the tags from it.
+   * Fills in the tags from a setlist text file: the most likely one in the
+   * folder straight away, or the one chosen in a file picker (with the most
+   * likely one selected) when asked to choose or when there's none.
    *
+   * @param choose - True to pick the file, even when one is likely.
    * @returns Why the chosen file can't be used, if it can't.
    */
-  async function useTextFile(): Promise<string | undefined> {
+  async function useTextFile(choose = false): Promise<string | undefined> {
+    if (!choose && textFiles[0]) {
+      openShow(lookupFromText(folderName, files, textFiles[0]))
+      return undefined
+    }
     try {
       const chosen = await window.api.audio.pickSetlist(textFiles[0]?.name ?? null)
       if (!chosen) return undefined
@@ -170,7 +176,7 @@ export default function App(): React.JSX.Element {
     ? `${[finder.initial.band, finder.initial.date].filter(Boolean).join(' · ')}, from the folder.`
     : undefined
   const textHint = textFiles[0]
-    ? `${textFiles[0].name} lists ${plural(textFiles[0].setlist.tracks.length, 'track')}; it opens selected.`
+    ? `Opens ${textFiles[0].name}, which lists ${plural(textFiles[0].setlist.tracks.length, 'track')}.`
     : undefined
   const chooseFromPicker = (): void => void chooseFolder(() => window.api.audio.pickFolder())
 

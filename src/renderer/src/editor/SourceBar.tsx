@@ -24,10 +24,11 @@ interface Props {
   album: EditableAlbum
   /** What a setlist.fm search would start with, e.g. "Grateful Dead · 1977-05-08". */
   searchHint?: string
-  /** The text file that would be selected first, e.g. "gd77-05-08.txt lists 20 tracks". */
+  /** The text file the card opens, e.g. "Opens gd77-05-08.txt, which lists 20 tracks." */
   textHint?: string
   onSearch: () => void
-  onText: () => void
+  /** Reads a text file: the likely one, or (with `choose`) one picked in a file chooser. */
+  onText: (choose: boolean) => void
   /** Line up by titles, and its undo. */
   lineUp?: React.ReactNode
   /** Why the last choice couldn't be used. */
@@ -45,9 +46,9 @@ interface Props {
  * @param props.result - The show, as it was opened.
  * @param props.album - The album being edited.
  * @param props.searchHint - What a search would start with.
- * @param props.textHint - The text file that would be selected first.
+ * @param props.textHint - The text file the card opens.
  * @param props.onSearch - Opens the setlist.fm search.
- * @param props.onText - Asks for a setlist text file.
+ * @param props.onText - Reads a setlist text file (the likely one, or one chosen).
  * @param props.lineUp - Line up by titles, and its undo.
  * @param props.warning - Why the last choice couldn't be used.
  * @param props.disabled - Blocks the choices (while writing).
@@ -89,7 +90,12 @@ export function SourceBar({
               </span>
             </span>
           </button>
-          <button type="button" className={styles.card} disabled={disabled} onClick={onText}>
+          <button
+            type="button"
+            className={styles.card}
+            disabled={disabled}
+            onClick={() => onText(false)}
+          >
             <TextIcon />
             <span>
               <strong>Open text file</strong>
@@ -130,8 +136,8 @@ export function SourceBar({
             <button type="button" disabled={disabled} onClick={onSearch}>
               Search setlist.fm
             </button>
-            <button type="button" disabled={disabled} onClick={onText}>
-              Open text file
+            <button type="button" disabled={disabled} onClick={() => onText(true)}>
+              Choose text file…
             </button>
           </div>
         </details>

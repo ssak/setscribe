@@ -159,15 +159,18 @@ describe('TagEditor: where the new tags come from', () => {
     const user = open({
       result: { ...setlistShow, fromFolder: 'gd77-05-08' },
       searchHint: 'Grateful Dead · 1977-05-08, from the folder.',
-      textHint: 'gd77.txt lists 3 tracks; it opens selected.'
+      textHint: 'Opens gd77.txt, which lists 3 tracks.'
     })
     const bar = screen.getByRole('region', { name: 'Where the new tags come from' })
     expect(bar).toHaveTextContent('Grateful Dead · 1977-05-08, from the folder.')
-    expect(bar).toHaveTextContent('gd77.txt lists 3 tracks')
+    expect(bar).toHaveTextContent('Opens gd77.txt, which lists 3 tracks.')
     expect(bar).toHaveTextContent('Or just type over the files’ own tags below.')
     expect(within(bar).queryByRole('button', { name: /Tag manually/ })).toBeNull()
     await user.click(within(bar).getByRole('button', { name: /^Search setlist.fm/ }))
     expect(sources.onSearch).toHaveBeenCalledOnce()
+    // The card opens the likely text file itself, without a file chooser.
+    await user.click(within(bar).getByRole('button', { name: /^Open text file/ }))
+    expect(sources.onText).toHaveBeenCalledWith(false)
   })
 
   it('says which show is in use, with a menu to change the source', async () => {
@@ -177,8 +180,8 @@ describe('TagEditor: where the new tags come from', () => {
     expect(bar).toHaveTextContent('Grateful Dead · 1977-05-08')
     expect(bar).toHaveTextContent('Barton Hall · Ithaca, NY · 3 songs')
     await user.click(within(bar).getByText('Change source'))
-    await user.click(within(bar).getByRole('button', { name: 'Open text file' }))
-    expect(sources.onText).toHaveBeenCalled()
+    await user.click(within(bar).getByRole('button', { name: 'Choose text file…' }))
+    expect(sources.onText).toHaveBeenCalledWith(true)
   })
 
   it('names the text file the show came from, and shows why a chosen file couldn’t be used', async () => {
@@ -190,12 +193,12 @@ describe('TagEditor: where the new tags come from', () => {
     expect(bar).toHaveTextContent('Text file')
     expect(bar).toHaveTextContent('from gd77.txt')
     await user.click(within(bar).getByText('Change source'))
-    await user.click(within(bar).getByRole('button', { name: 'Open text file' }))
+    await user.click(within(bar).getByRole('button', { name: 'Choose text file…' }))
     expect(await screen.findByText('notes.txt doesn’t list a setlist.')).toHaveAttribute(
       'role',
       'alert'
     )
-    await user.click(within(bar).getByRole('button', { name: 'Open text file' }))
+    await user.click(within(bar).getByRole('button', { name: 'Choose text file…' }))
     await act(async () => {})
     expect(screen.queryByText('notes.txt doesn’t list a setlist.')).toBeNull()
   })

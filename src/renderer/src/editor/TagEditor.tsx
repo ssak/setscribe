@@ -34,10 +34,10 @@ interface Props {
   /** Opens the setlist.fm search. */
   onSearch: () => void
   /** Asks for a setlist text file; resolves with why it can't be used, if it can't. */
-  onText: () => Promise<string | undefined>
+  onText: (choose?: boolean) => Promise<string | undefined>
   /** What a setlist.fm search would start with. */
   searchHint?: string
-  /** The text file that would be selected first. */
+  /** The text file the Open text file card opens. */
   textHint?: string
 }
 
@@ -57,9 +57,9 @@ interface Props {
  * @param props.onRescan - Reads the folder again.
  * @param props.onWritingChange - Told when writing starts and ends.
  * @param props.onSearch - Opens the setlist.fm search.
- * @param props.onText - Asks for a setlist text file.
+ * @param props.onText - Reads a setlist text file (the likely one, or one chosen).
  * @param props.searchHint - What a search would start with.
- * @param props.textHint - The text file that would be selected first.
+ * @param props.textHint - The text file the card opens.
  * @returns The editor.
  */
 export function TagEditor({
@@ -103,9 +103,9 @@ export function TagEditor({
         searchHint={searchHint}
         textHint={textHint}
         onSearch={onSearch}
-        onText={() => {
+        onText={(choose) => {
           setTextWarning(undefined)
-          void onText().then(setTextWarning)
+          void onText(choose).then(setTextWarning)
         }}
         disabled={writing}
         warning={textWarning}
