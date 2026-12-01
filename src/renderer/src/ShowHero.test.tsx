@@ -56,6 +56,27 @@ describe('ShowHero', () => {
     expect(screen.getByRole('heading', { name: 'No album title yet' })).toBeInTheDocument()
   })
 
+  it('names the folder, and offers Find the show, when editing files without a show', async () => {
+    const onChangeShow = vi.fn()
+    render(
+      <ShowHero
+        show={{ artist: '', date: '', venue: '', city: '' }}
+        fromFolder="basement"
+        artist="The Band"
+        date=""
+        title="Basement Tapes"
+        trackCount="2 songs"
+        onChangeShow={onChangeShow}
+      />
+    )
+    expect(screen.getByRole('region', { name: 'Open show' })).toHaveTextContent(
+      'From the files in basement'
+    )
+    expect(screen.queryByRole('button', { name: 'Change show' })).toBeNull()
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Find the show' }))
+    expect(onChangeShow).toHaveBeenCalledOnce()
+  })
+
   it('goes back to the search on Change show', async () => {
     const onChangeShow = vi.fn()
     render(

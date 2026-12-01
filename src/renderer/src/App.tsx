@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { describeHints, showHints, type ShowHints } from '../../shared/folder-hints'
 import type { AudioFolder } from '../../shared/types'
 import type { EditableAlbum } from './album'
-import { albumProblems } from './album'
+import { albumProblems, lookupFromFiles } from './album'
 import { AlbumPanel, type ExportMode } from './AlbumPanel'
 import { ApiKeyPrompt } from './ApiKeyPrompt'
 import { FolderBar, splitPath } from './audio-export/FolderBar'
@@ -29,7 +29,6 @@ interface FinderSetup {
   /** Changes to restart the finder with these values. */
   key: number
   initial?: { band?: string; date?: string }
-  autoSearch: boolean
   note?: string
 }
 
@@ -52,7 +51,7 @@ export default function App(): React.JSX.Element {
   const files = folders.folder?.files ?? NO_FILES
   const player = useTrackPlayer((name) => nextPlayable(files, name))
   const [writing, setWriting] = useState(false)
-  const [finder, setFinder] = useState<FinderSetup>({ key: 0, autoSearch: false })
+  const [finder, setFinder] = useState<FinderSetup>({ key: 0 })
   const apiKey = useApiKeyPrompt()
   /** The album as it was last written in full; the steps start over while it's unchanged. */
   const [written, setWritten] = useState<EditableAlbum | null>(null)
@@ -61,8 +60,8 @@ export default function App(): React.JSX.Element {
   /**
    * Starts the page over for a newly chosen folder: closes any open show and
    * restarts the show finder with only what the folder suggests (an earlier
-   * search, typed or suggested, is cleared). If the folder suggests the band
-   * or date, the search runs straight away (a single match opens by itself).
+   * search, typed or suggested, is cleared). Nothing is searched until Find
+   * shows is clicked.
    *
    * @param hints - What the folder suggests.
    */
@@ -72,7 +71,6 @@ export default function App(): React.JSX.Element {
     setFinder((f) => ({
       key: f.key + 1,
       initial: known ? { band: hints.band?.value, date: hints.date?.value } : undefined,
-      autoSearch: known,
       note: describeHints(hints) ?? undefined
     }))
   }
@@ -80,7 +78,7 @@ export default function App(): React.JSX.Element {
   /**
    * Opens a folder (from the picker or the recent menu). The page starts over
    * with just this folder: any open show is closed, its files are shown, and
-   * the search is filled in from it and run. Nothing happens if the picker is
+   * the search is filled in from it (but not run). Nothing happens if the picker is
    * cancelled; errors are shown (by the folder bar, from `folders.error`).
    *
    * @param get - Fetches the folder, or null if the user cancelled.
@@ -94,8 +92,9 @@ export default function App(): React.JSX.Element {
   }
 
   const playback = { file: player.file, playing: player.playing, onToggle: player.toggle }
+  const folderName = folders.folder ? splitPath(folders.folder.folder).name : ''
   const steps = describeSteps({
-    folderName: folders.folder ? splitPath(folders.folder.folder).name : '',
+    folderName,
     fileCount: files.length,
     show: album,
     problemCount: album ? albumProblems(album).length : 0,
@@ -183,7 +182,14 @@ export default function App(): React.JSX.Element {
                 <ShowFinder
                   key={finder.key}
                   initial={finder.initial}
-                  autoSearch={finder.autoSearch}
+                  onEditTags={() => show.open(lookupFromFiles(folderName, files))}
+                  editTagsBlocked={
+                    !folders.folder
+                      ? 'Choose a folder first: Edit tags edits the tags its files already have.'
+                      : files.length === 0
+                        ? 'There are no audio files in this folder to edit.'
+                        : undefined
+                  }
                   note={finder.note}
                   onOpen={show.open}
                   onSearch={show.close}

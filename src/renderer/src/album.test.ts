@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { LookupResult } from '../../shared/types'
+import type { AudioFileInfo, LookupResult } from '../../shared/types'
 import {
   NOT_A_SONG_TITLE,
   describeTrackCount,
@@ -9,9 +9,11 @@ import {
   albumFromLookup,
   albumProblems,
   insertionIndex,
+  lookupFromFiles,
   moveItem,
   movesItem,
   nextTrackId,
+  titleFromFileName,
   type EditableAlbum
 } from './album'
 
@@ -193,5 +195,83 @@ describe('row actions', () => {
     expect(describeTrackCount([{ ...tracks[0], notSong: true }, tracks[1]])).toBe(
       '1 song · 1 other track'
     )
+  })
+})
+
+describe('titleFromFileName', () => {
+  it.each([
+    ['01 Loser.flac', 'Loser'],
+    ['01. Loser.flac', 'Loser'],
+    ['01-Loser.mp3', 'Loser'],
+    ['3) Deal.m4a', 'Deal'],
+    ['gd77d1t03.flac', 'gd77d1t03'],
+    ['03.flac', '03'],
+    ['01 - .flac', '01 -'],
+    ['1977-05-08 Loser.flac', '1977-05-08 Loser']
+  ])('%s → %s', (name, title) => {
+    expect(titleFromFileName(name)).toBe(title)
+  })
+})
+
+describe('lookupFromFiles', () => {
+  const tagged = (name: string, title: string | undefined, tags = {}): AudioFileInfo => ({
+    name,
+    title,
+    tags: { ...(title ? { TITLE: [title] } : {}), ...tags }
+  })
+  const show = { ALBUM: ['Barton Hall'], ARTIST: ['Grateful Dead'], DATE: ['1977-05-08'] }
+
+  it('gives each file a track, titled from its tag or else its name', () => {
+    const result = lookupFromFiles('gd77-05-08', [
+      tagged('01.flac', 'tuning', show),
+      tagged('02 Minglewood.flac', undefined, show),
+      tagged('03.flac', 'Track 03', show),
+      { ...tagged('04 Loser.flac', 'Loser', show), discNumber: 2 },
+      { name: '05 Deal.flac', error: 'Couldn’t read it' }
+    ])
+    expect(albumFromLookup(result, result.suggestedTitle).tracks).toEqual([
+      { id: 1, title: 'tuning', track: 1, disc: 1, notSong: true },
+      { id: 2, title: 'Minglewood', track: 2, disc: 1 },
+      { id: 3, title: '03', track: 3, disc: 1 },
+      { id: 4, title: 'Loser', track: 4, disc: 2 },
+      // Unreadable: titled from its name, with no disc number to go by.
+      { id: 5, title: 'Deal', track: 5, disc: 1 }
+    ])
+  })
+
+  it('takes the album, artist, album artist and date the files share', () => {
+    const files = [
+      tagged('01.flac', 'A', { ...show, ALBUMARTIST: ['Dead'] }),
+      tagged('02.flac', 'B', { ...show, ALBUMARTIST: ['Dead'] }),
+      tagged('03.flac', 'C', { ALBUM: ['Other'] })
+    ]
+    const result = lookupFromFiles('folder', files)
+    expect(result).toMatchObject({
+      suggestedTitle: 'Barton Hall',
+      titleIssues: [],
+      fromFolder: 'folder',
+      show: { artist: 'Grateful Dead', date: '1977-05-08', venue: '', city: '' }
+    })
+    expect(albumFromLookup(result, result.suggestedTitle)).toMatchObject({
+      albumTitle: 'Barton Hall',
+      artist: 'Grateful Dead',
+      albumArtist: 'Dead',
+      date: '1977-05-08'
+    })
+  })
+
+  it('falls back to the folder name for the artist and date, and leaves the album empty', () => {
+    const result = lookupFromFiles('gd77-05-08', [tagged('01.flac', 'Minglewood')])
+    expect(result.show).toMatchObject({ artist: 'Grateful Dead', date: '1977-05-08' })
+    expect(result.suggestedTitle).toBe('')
+    expect(result).not.toHaveProperty('albumArtist')
+    expect(albumFromLookup(result, '').albumArtist).toBe('Grateful Dead')
+  })
+
+  it('leaves the artist and date empty when nothing suggests them', () => {
+    expect(lookupFromFiles('stuff', [tagged('01.flac', 'A')]).show).toMatchObject({
+      artist: '',
+      date: ''
+    })
   })
 })
