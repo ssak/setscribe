@@ -65,6 +65,12 @@
   max-width: 100%;
 }
 
+/* Stacked full width, the buttons start their text where the menu's does. */
+.sidebar :global(.actions) button {
+  justify-content: flex-start;
+  padding-inline: 0.6rem;
+}
+
 .sidebar :global(.path) {
   font-size: 0.8rem;
 }
