@@ -10,52 +10,71 @@ const CONTENT: Record<HelpTopic, React.JSX.Element> = {
   start: (
     <>
       <p>
-        SetScribe tags a live recording: open its folder, fill in the tags (from setlist.fm, a text
-        file kept with the recording, or by hand), and write them.
+        SetScribe tags a live recording: open its folder, fill in the new tags (from setlist.fm, a
+        setlist text file kept with the recording, or by typing), check what will change, and write
+        it.
       </p>
       <ol>
         <li>
-          <strong>Open the show’s folder</strong> with <em>Choose folder…</em> (or{' '}
-          <em>Recent folders…</em>) at the top. Its files and their tags show straight away, one row
-          per file; click a file’s ▶ to listen. The player at the bottom plays the next file when
-          one ends, and has <em>+30s</em> to skip crowd noise. Changed the files in another program?{' '}
-          <em>Reload</em> reads them again, keeping your edits.
+          <strong>Open the show’s folder</strong> with <em>Choose folder…</em> at the top, or pick
+          it from <em>Recent folders…</em>. Its files and their current tags show straight away, one
+          row per file. Changed the files in another program? <em>Reload</em> reads them again,
+          keeping your edits.
         </li>
         <li>
-          <strong>Choose where the new tags come from:</strong>
-          <ul>
-            <li>
-              <em>Search setlist.fm</em> opens the search, filled in from the folder (the files’
-              artist and date tags, or a folder name like <code>gd85-09-03</code>). Nothing is
-              searched until you click <em>Find shows</em>. An empty date browses the band’s years;{' '}
-              <code>1977</code> or <code>1977-05</code> lists that year or month;{' '}
-              <code>1977-05-08</code> finds that day’s show. One match opens by itself; otherwise
-              click <em>Open</em>. If the band name is ambiguous, you choose from a list.
-            </li>
-            <li>
-              <em>Open text file</em> reads the setlist from a taper’s text file (
-              <code>d1t01 - Bertha</code>, <code>101 - Bertha</code>, <code>01. Bertha</code>…),
-              with the one that best fits the files already selected. The date, venue and city come
-              from the top of the file.
-            </li>
-            <li>Or just type over the files’ own tags.</li>
-          </ul>
-          Then <em>Change source</em> switches. If a show doesn’t fit the album title format{' '}
-          <code>yyyy-mm-dd Venue - City, State</code>, you’re asked for a title.
+          <strong>Pick a tag source</strong> (see <em>Tag source</em>): search setlist.fm, open a
+          setlist text file, or just type over the files’ own tags.
         </li>
         <li>
-          <strong>Edit the shared values</strong> (album, artist, album artist, date, genre) once,
-          and click <em>Apply to all rows</em>.
+          <strong>Edit the tags</strong> (see <em>Editing tags</em>): set the values every file
+          shares once, and line the tracks up with the files.
         </li>
         <li>
-          <strong>Line up and write.</strong> Line the tracks up with your files (see below), then{' '}
-          <em>Review &amp; write</em>. A text file for Mp3tag’s <em>Text file → Tag</em> import can
-          be saved there instead.
+          <strong>Review &amp; write</strong> (see <em>Reviewing and writing tags</em>): check each
+          change, optionally rename the files, and write. Or save a text file for Mp3tag instead.
         </li>
       </ol>
       <p>
-        Press <kbd>F1</kbd> to open this help at any time, or click an ⓘ beside a control to open it
+        <strong>Listening:</strong> click a file’s ▶ to play it. The player at the bottom has{' '}
+        <em>+30s</em> to skip crowd noise, <em>Next file</em> and <em>Stop</em>, and can play the
+        next file when one ends (<em>Play next file automatically</em>).
+      </p>
+      <p>
+        Press <kbd>F1</kbd> to open this help at any time, or click an ⓘ beside a heading to open it
         at the matching section.
+      </p>
+    </>
+  ),
+  source: (
+    <>
+      <p>
+        <strong>Tag Source</strong>, above the table, fills in the new tags from somewhere other
+        than the files themselves. Nothing is written until you review and write.
+      </p>
+      <ul>
+        <li>
+          <strong>Search setlist.fm</strong> opens the search, with the band and date filled in when
+          the files’ tags or the folder’s name give them (e.g. <code>gd85-09-03</code>). Nothing is
+          searched until you click <em>Find shows</em>. An empty date browses the band’s years;{' '}
+          <code>1977</code> or <code>1977-05</code> lists that year or month;{' '}
+          <code>1977-05-08</code> finds that day’s show. One match opens by itself; otherwise click{' '}
+          <em>Open</em>. If several bands share the name, you choose one. The files’ genre is kept.
+        </li>
+        <li>
+          <strong>Open text file</strong> reads the setlist from a taper’s text file in the folder (
+          <code>d1t01 - Bertha</code>, <code>101 - Bertha</code>, <code>01. Bertha</code>…). The
+          file that best fits the number of audio files is selected for you. The date, venue and
+          city come from the top of the file. When the tracks’ numbers match the file names (
+          <code>d1t03</code>), each goes beside its file; otherwise they pair in order.
+        </li>
+        <li>
+          <strong>Type over the files’ own tags:</strong> no source needed; just edit the table.
+        </li>
+      </ul>
+      <p>
+        Once a source is used, it’s shown in one line; <em>Change source</em> switches to the other.
+        The album title is built as <code>yyyy-mm-dd Venue - City, State</code>; if the show’s
+        details don’t fit that, you’re asked for a title.
       </p>
     </>
   ),
@@ -69,13 +88,15 @@ const CONTENT: Record<HelpTopic, React.JSX.Element> = {
       </p>
       <ul>
         <li>
-          <strong>Shared values</strong> (album, artist, album artist, date, genre) are edited once
-          above the table and applied to every row. Any row can also have its own, e.g. a track with
-          a guest artist; the shared field then shows <em>Mixed</em>.
+          <strong>Shared by every file</strong> (album, artist, album artist, date, genre): type a
+          value once and click <em>Apply to all rows</em> (or press <kbd>Enter</kbd>). Values not
+          yet applied are marked. When rows differ, the field shows <em>Mixed</em>.
         </li>
         <li>
-          <strong>Edit titles</strong> by typing in them. <kbd>Enter</kbd> moves to the next title (
-          <kbd>Shift</kbd>+<kbd>Enter</kbd> the one before), ready to type over.
+          <strong>Edit any cell</strong> in its row, e.g. a guest artist on one track; that row then
+          keeps its own value until shared values are applied again. In titles, <kbd>Enter</kbd>{' '}
+          moves to the next title (<kbd>Shift</kbd>+<kbd>Enter</kbd> the one before), ready to type
+          over.
         </li>
         <li>
           <strong>Move a track</strong> by dragging its handle, or focus the handle and press{' '}
@@ -83,20 +104,22 @@ const CONTENT: Record<HelpTopic, React.JSX.Element> = {
         </li>
         <li>
           <strong>Insert above</strong> adds an empty row; <strong>Duplicate</strong> copies a track
-          for a song split across two files; ✕ deletes a track.
+          for a song split across two files; ✕ deletes a track; <em>Add track</em> adds one at the
+          end.
         </li>
         <li>
-          <strong>Columns</strong> chooses which fields show, and their order. It’s remembered.
+          <strong>Columns</strong> chooses which fields show (Genre is off at first) and their
+          order. It’s remembered; <em>Reset to defaults</em> puts it back.
         </li>
         <li>
           <strong>Line up by titles</strong> appears when the files already have titles that match
-          the setlist. It lines everything up in one click, and <em>Undo line-up</em> puts it back
-          until you edit the tracks again.
+          the new tracks. It lines everything up in one click, and <em>Undo line-up</em> puts it
+          back until you edit the tracks again.
         </li>
         <li>
           <strong>Different counts:</strong> a banner warns when the folder has more files or fewer
-          than there are tracks. Extra files are left untagged, extra tracks aren’t written, and{' '}
-          <em>Write</em> asks you to confirm.
+          than there are tracks. A file with no track beside it isn’t tagged, a track with no file
+          isn’t written, and writing asks you to confirm (<em>Write anyway</em>).
         </li>
       </ul>
       <p>Not sure what a file is? Click its ▶ and listen.</p>
@@ -105,8 +128,8 @@ const CONTENT: Record<HelpTopic, React.JSX.Element> = {
   writing: (
     <>
       <p>
-        The bar above the player says how many values will change in how many files.{' '}
-        <strong>Review &amp; write</strong> shows what will be written, then writes it.
+        The bar under the table says how many values will change in how many files.{' '}
+        <strong>Review &amp; write</strong> shows exactly what will be written, then writes it.
       </p>
       <ul>
         <li>
@@ -114,6 +137,10 @@ const CONTENT: Record<HelpTopic, React.JSX.Element> = {
           field starts ticked, except <em>Album</em>, <em>Date</em> and <em>Genre</em> in files that
           already have them. Untick a field, a file or a single value to leave it alone, or use{' '}
           <em>Tick all</em> and <em>Only changed</em>.
+        </li>
+        <li>
+          <strong>Changes by file</strong> shows each file’s new values with the current ones struck
+          through; <em>Only files with changes</em> hides the rest.
         </li>
         <li>
           <strong>Fields written:</strong> title, track and disc numbers and totals, album, artist,
@@ -129,7 +156,8 @@ const CONTENT: Record<HelpTopic, React.JSX.Element> = {
         </li>
         <li>
           <strong>Mp3tag instead:</strong> <em>Or save a text file for Mp3tag instead</em> copies or
-          saves rows for Mp3tag’s <em>Text file → Tag</em> import.
+          saves <code>date|album|title|track|disc</code> rows for Mp3tag’s <em>Text file → Tag</em>{' '}
+          import.
         </li>
         <li>
           <strong>Everything else is kept:</strong> other tags (comments, composer…) and cover art.
@@ -141,9 +169,13 @@ const CONTENT: Record<HelpTopic, React.JSX.Element> = {
         <li>
           <strong>Safe writes:</strong> each file is written to a temporary copy, checked, and only
           then swapped in. If anything fails, the original is left exactly as it was. The audio is
-          never re-encoded. Playback stops while files are written.
+          never re-encoded. Playback stops while files are written, and the folder is read again
+          afterwards.
         </li>
       </ul>
+      <p>
+        <em>Back to editing</em> closes the review without writing.
+      </p>
     </>
   ),
   key: (
@@ -200,6 +232,12 @@ const CONTENT: Record<HelpTopic, React.JSX.Element> = {
         SetScribe reads FLAC, MP3, AAC and M4A files directly in the chosen folder. Choose the
         folder that holds the tracks.
       </dd>
+      <dt>Lots of changes as soon as a folder opens</dt>
+      <dd>
+        Files often store the track number as <code>3/12</code>, or have no track or disc totals.
+        SetScribe writes the number and the total as separate tags, so those count as changes. Use{' '}
+        <em>Only changed</em> in the review, or untick the fields you want to leave alone.
+      </dd>
       <dt>Files get the wrong songs</dt>
       <dd>
         Track N is written to file N. Drag tracks until each sits beside its file; ▶ plays a file to
@@ -230,8 +268,9 @@ interface Props {
 }
 
 /**
- * The help: contents links, then a section per topic (getting started, lining
- * up, writing, the API key, troubleshooting). Opens scrolled to `topic`.
+ * The help: contents links, then a section per topic (getting started, the
+ * tag source, editing, writing, the API key, troubleshooting). Opens
+ * scrolled to `topic`.
  *
  * @param props - The component's props.
  * @param props.topic - The section to show first.
