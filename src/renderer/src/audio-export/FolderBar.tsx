@@ -51,7 +51,7 @@ export function FolderBar({
   return (
     <div className="actions">
       <button onClick={onChoose} disabled={disabled}>
-        {folder ? 'Choose a different folder…' : 'Choose folder…'}
+        Choose folder…
       </button>
       {others.length > 0 && (
         <select

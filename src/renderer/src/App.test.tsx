@@ -364,7 +364,7 @@ describe('App: choosing the folder first', () => {
     folder: { folder: string; files: unknown[] }
   ): Promise<void> {
     mock.api.audio.pickFolder.mockResolvedValueOnce(folder)
-    await user.click(screen.getByRole('button', { name: /^Choose (a different )?folder…$/ }))
+    await user.click(screen.getByRole('button', { name: 'Choose folder…' }))
     await screen.findByText(folder.folder)
   }
 
@@ -624,9 +624,9 @@ describe('App: choosing the folder first', () => {
     mock.api.audio.write.mockReturnValueOnce(pending.promise)
     await user.click(screen.getByRole('button', { name: /^Write \d+ fields to 1 file$/ }))
     await user.click(screen.getByRole('button', { name: 'Write anyway' }))
-    expect(screen.getByRole('button', { name: 'Choose a different folder…' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Choose folder…' })).toBeDisabled()
     await act(async () => pending.resolve([{ file: '01.flac', ok: true }]))
-    expect(screen.getByRole('button', { name: 'Choose a different folder…' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Choose folder…' })).toBeEnabled()
   })
 
   it('offers Reload only once a folder is open', async () => {
