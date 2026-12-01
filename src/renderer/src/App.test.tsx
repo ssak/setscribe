@@ -149,10 +149,10 @@ describe('App: before a folder is opened', () => {
 })
 
 describe('App: opening a folder', () => {
-  it('shows its files’ own tags straight away, ready to tag by hand', async () => {
+  it('shows its files’ own tags straight away, ready to type over', async () => {
     const user = start()
     await choose(user, gdFolder)
-    expect(sourceBar()).toHaveTextContent('Where should the new tags come from?')
+    expect(sourceBar()).toHaveTextContent('Tag Source')
     expect(sourceBar()).toHaveTextContent('Grateful Dead · 1977-05-08, from the folder.')
     expect(screen.getByLabelText('Title of track 1')).toHaveValue('tuning')
     expect(screen.getByLabelText('Title of track 2')).toHaveValue('Minglewood')
@@ -326,16 +326,6 @@ describe('App: searching setlist.fm', () => {
     await user.click(screen.getByRole('button', { name: 'Cancel' }))
     expect(screen.getByLabelText('Shared album')).toHaveValue('')
     expect(screen.getByText('Set an album title to export this show.')).toBeInTheDocument()
-  })
-
-  it('goes back to the files’ own tags on Tag manually', async () => {
-    const user = start()
-    await choose(user, gdFolder)
-    await search(user, fits)
-    await user.click(screen.getByText('Change source'))
-    await user.click(screen.getByRole('button', { name: /^Tag manually/ }))
-    expect(screen.getByLabelText('Title of track 1')).toHaveValue('tuning')
-    expect(sourceBar()).toHaveTextContent('Where should the new tags come from?')
   })
 })
 

@@ -36,8 +36,6 @@ interface Props {
   onSearch: () => void
   /** Asks for a setlist text file; resolves with why it can't be used, if it can't. */
   onText: () => Promise<string | undefined>
-  /** Goes back to the files' own tags. */
-  onManual: () => void
   /** What a setlist.fm search would start with. */
   searchHint?: string
   /** The text file that would be selected first. */
@@ -61,7 +59,6 @@ interface Props {
  * @param props.onWritingChange - Told when writing starts and ends.
  * @param props.onSearch - Opens the setlist.fm search.
  * @param props.onText - Asks for a setlist text file.
- * @param props.onManual - Goes back to the files' own tags.
  * @param props.searchHint - What a search would start with.
  * @param props.textHint - The text file that would be selected first.
  * @returns The editor.
@@ -77,7 +74,6 @@ export function TagEditor({
   onWritingChange,
   onSearch,
   onText,
-  onManual,
   searchHint,
   textHint
 }: Props): React.JSX.Element {
@@ -112,7 +108,6 @@ export function TagEditor({
           setTextWarning(undefined)
           void onText().then(setTextWarning)
         }}
-        onManual={onManual}
         disabled={writing}
         warning={textWarning}
         lineUp={
@@ -128,7 +123,12 @@ export function TagEditor({
         }
       />
 
-      {hasFiles && <PairingNotes files={files} tracks={album.tracks} />}
+      {/* Sets the tag source apart from the values and table below it. */}
+      <hr className={styles.divider} />
+
+      {hasFiles && files.length !== album.tracks.length && (
+        <PairingNotes files={files} tracks={album.tracks} />
+      )}
 
       <SharedFields album={album} onChange={onChange} disabled={writing} />
       <ProblemsNote problems={problems} />

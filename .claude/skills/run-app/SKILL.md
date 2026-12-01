@@ -22,5 +22,7 @@ Uses WSLg's display (DISPLAY=:0) and Chrome DevTools over Node's built-in WebSoc
      The temp profile has no API key: first click "Not now". To open the folder,
      set the "Recent folders" select to option 1 and dispatch `change`; then wait
      for `table[aria-label=Tracks]`.
-5. Read the screenshot. Then stop the app: kill the process whose command line has
-   `remote-debugging-port=9333` (check with curl, not pgrep, which matches itself).
+5. Read the screenshot. Then close the app with
+   `node .claude/skills/run-app/cdp.mjs eval "window.close()"` and confirm with curl
+   that port 9333 is gone. Never kill by process name or `pkill -f`: VS Code is
+   also Electron, and `-f` patterns match the calling shell.
