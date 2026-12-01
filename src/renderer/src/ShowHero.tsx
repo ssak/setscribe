@@ -21,6 +21,8 @@ interface Props {
   show: ShowInfo
   /** The folder's name, when the files' own tags are being edited without a show. */
   fromFolder?: string
+  /** The text file the setlist was read from, if it was. */
+  fromText?: string
   /** The artist and date as edited. */
   artist: string
   date: string
@@ -39,6 +41,7 @@ interface Props {
  * @param props - The component's props.
  * @param props.show - The show as setlist.fm described it.
  * @param props.fromFolder - The folder's name, when there's no show.
+ * @param props.fromText - The text file the setlist came from, if it did.
  * @param props.artist - The artist, as edited.
  * @param props.date - The date, as edited.
  * @param props.title - The album title, as edited.
@@ -49,6 +52,7 @@ interface Props {
 export function ShowHero({
   show,
   fromFolder,
+  fromText,
   artist,
   date,
   title,
@@ -69,9 +73,11 @@ export function ShowHero({
             <span className={styles.artist}>{artist}</span>
             {title.trim() ? <h2>{title}</h2> : <h2 className="muted">No album title yet</h2>}
             <span className="muted">
-              {fromFolder !== undefined
-                ? `From the files in ${fromFolder}`
-                : [show.venue, describePlace(show)].filter(Boolean).join(' · ')}
+              {fromText !== undefined
+                ? [show.venue, describePlace(show), `from ${fromText}`].filter(Boolean).join(' · ')
+                : fromFolder !== undefined
+                  ? `From the files in ${fromFolder}`
+                  : [show.venue, describePlace(show)].filter(Boolean).join(' · ')}
             </span>
             <span className={styles.count}>{trackCount}</span>
           </div>

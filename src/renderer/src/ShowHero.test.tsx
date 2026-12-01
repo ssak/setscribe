@@ -77,6 +77,25 @@ describe('ShowHero', () => {
     expect(onChangeShow).toHaveBeenCalledOnce()
   })
 
+  it('names the text file the setlist came from, after the venue and place', () => {
+    render(
+      <ShowHero
+        show={show}
+        fromFolder="gd77-05-08"
+        fromText="gd77-05-08.txt"
+        artist="Grateful Dead"
+        date="1977-05-08"
+        title="t"
+        trackCount=""
+        onChangeShow={vi.fn()}
+      />
+    )
+    expect(screen.getByRole('region', { name: 'Open show' })).toHaveTextContent(
+      'Barton Hall · Ithaca, NY · from gd77-05-08.txt'
+    )
+    expect(screen.getByRole('button', { name: 'Find the show' })).toBeInTheDocument()
+  })
+
   it('goes back to the search on Change show', async () => {
     const onChangeShow = vi.fn()
     render(

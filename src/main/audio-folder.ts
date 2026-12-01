@@ -2,7 +2,7 @@
 
 import { randomBytes } from 'node:crypto'
 import { lstat, rename } from 'node:fs/promises'
-import { dirname, extname, join } from 'node:path'
+import { basename, dirname, extname, join } from 'node:path'
 import { app, dialog, type BrowserWindow } from 'electron'
 import { parseNumbersFromName, parseTrackTags } from '../shared/audio-match'
 import { isSafeFileName } from '../shared/file-names'
@@ -13,10 +13,12 @@ import type {
   AudioRenameRequest,
   AudioRenameResult,
   AudioWriteRequest,
-  AudioWriteResult
+  AudioWriteResult,
+  SetlistFile
 } from '../shared/types'
 import { detectFormat, listAudioFiles, readAudioTags, writeAudioTags } from './audio'
 import { RecentFolders } from './recent-folders'
+import { readSetlistFile, readSetlistFiles } from './setlist-files'
 
 /**
  * Reads every audio file in a folder: its format (from content, else
@@ -65,7 +67,7 @@ export async function scanFolder(folder: string): Promise<AudioFolder> {
       }
     })
   )
-  return { folder, files }
+  return { folder, files, setlists: await readSetlistFiles(folder) }
 }
 
 /**
@@ -151,6 +153,38 @@ export class AudioFolderSession {
    */
   async rescan(): Promise<AudioFolder | null> {
     return this.folder ? scanFolder(this.folder) : null
+  }
+
+  /**
+   * Shows a file picker in the chosen folder, with the most likely setlist
+   * file selected, and reads the file chosen as a setlist.
+   *
+   * @param win - Window to attach the dialog to (null: no parent).
+   * @param suggested - The name of the file to select (in the folder), if any.
+   * @returns The file's name and its setlist, or null if the user cancelled.
+   * @throws If no folder is chosen, or the file can't be read.
+   */
+  async pickSetlist(
+    win: BrowserWindow | null,
+    suggested: string | null
+  ): Promise<SetlistFile | null> {
+    const folder = this.folder
+    if (!folder) throw new Error('Choose the folder first.')
+    const options: Electron.OpenDialogOptions = {
+      title: 'Choose the text file with the setlist',
+      // Only a name in the folder is selected, never a path the page made up.
+      defaultPath: suggested ? join(folder, basename(suggested)) : folder,
+      properties: ['openFile'],
+      filters: [
+        { name: 'Text files', extensions: ['txt'] },
+        { name: 'All files', extensions: ['*'] }
+      ]
+    }
+    const { canceled, filePaths } = win
+      ? await dialog.showOpenDialog(win, options)
+      : await dialog.showOpenDialog(options)
+    if (canceled || !filePaths[0]) return null
+    return readSetlistFile(filePaths[0])
   }
 
   /**

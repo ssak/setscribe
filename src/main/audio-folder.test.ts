@@ -46,6 +46,66 @@ describe('AudioFolderSession.trackPath', () => {
   })
 })
 
+describe('AudioFolderSession.pickSetlist', () => {
+  it('needs a folder first', async () => {
+    await expect(new AudioFolderSession().pickSetlist(null, null)).rejects.toThrow(
+      'Choose the folder first.'
+    )
+    expect(showOpenDialog).not.toHaveBeenCalled()
+  })
+
+  it('opens in the folder with the suggested file selected, and reads the one chosen', async () => {
+    await dir.put('a.flac', makeFlac().file)
+    const list = await dir.put(
+      'gd77.txt',
+      'Grateful Dead\n5/8/77\nd1t01 - Minglewood\nd1t02 - Loser'
+    )
+    const session = new AudioFolderSession()
+    showOpenDialog.mockResolvedValueOnce({ canceled: false, filePaths: [dir.path] })
+    await session.pick(null)
+
+    showOpenDialog.mockResolvedValueOnce({ canceled: false, filePaths: [list] })
+    const chosen = await session.pickSetlist(null, 'gd77.txt')
+    expect(chosen).toMatchObject({
+      name: 'gd77.txt',
+      setlist: { date: '1977-05-08', tracks: [{ title: 'Minglewood' }, { title: 'Loser' }] }
+    })
+    const [options] = showOpenDialog.mock.calls[1]
+    expect(options).toMatchObject({
+      defaultPath: join(dir.path, 'gd77.txt'),
+      properties: ['openFile'],
+      filters: [
+        { name: 'Text files', extensions: ['txt'] },
+        { name: 'All files', extensions: ['*'] }
+      ]
+    })
+  })
+
+  it('selects only a name in the folder, opens in the folder without one, and returns null when cancelled', async () => {
+    const session = new AudioFolderSession()
+    showOpenDialog.mockResolvedValueOnce({ canceled: false, filePaths: [dir.path] })
+    await session.pick(null)
+
+    showOpenDialog.mockResolvedValue({ canceled: true, filePaths: [] })
+    expect(await session.pickSetlist(null, '../../etc/x.txt')).toBeNull()
+    expect(showOpenDialog.mock.calls[1][0].defaultPath).toBe(join(dir.path, 'x.txt'))
+    await session.pickSetlist(null, null)
+    expect(showOpenDialog.mock.calls[2][0].defaultPath).toBe(dir.path)
+  })
+
+  it('reads a file too large to be a setlist as listing no tracks', async () => {
+    const session = new AudioFolderSession()
+    showOpenDialog.mockResolvedValueOnce({ canceled: false, filePaths: [dir.path] })
+    await session.pick(null)
+    const big = await dir.put('big.txt', `1. Bertha\n2. Loser\n${'x'.repeat(600 * 1024)}`)
+    showOpenDialog.mockResolvedValueOnce({ canceled: false, filePaths: [big] })
+    expect(await session.pickSetlist(null, null)).toEqual({
+      name: 'big.txt',
+      setlist: { tracks: [] }
+    })
+  })
+})
+
 describe('AudioFolderSession.rename', () => {
   /**
    * Opens the temp folder, with these files in it.

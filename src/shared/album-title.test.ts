@@ -108,4 +108,12 @@ describe('describePlace', () => {
     expect(describePlace({ city: ' ' })).toBe('')
     expect(describePlace({ city: 'Oakland' })).toBe('Oakland')
   })
+
+  it('names where the details came from', () => {
+    const { issues } = buildAlbumTitle({ ...ithaca, venue: '', city: '' }, 'The text file')
+    expect(issues).toEqual([
+      'The text file doesn’t know the venue.',
+      'The text file doesn’t list a city.'
+    ])
+  })
 })

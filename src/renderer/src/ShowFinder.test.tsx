@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, render, screen, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ArtistSearch, LookupResult, ShowSummary } from '../../shared/types'
@@ -485,5 +485,51 @@ describe('ShowFinder: starting values', () => {
     expect(onEditTags).toHaveBeenCalledOnce()
     // It edits tags; it doesn't submit the search.
     expect(mock.api.setlist.findArtists).not.toHaveBeenCalled()
+  })
+
+  it('offers Use text file, warning when it can’t be used yet', async () => {
+    const user = userEvent.setup()
+    const onUseText = vi.fn(async (): Promise<string | undefined> => undefined)
+    const { rerender } = render(
+      <ShowFinder
+        onOpen={vi.fn()}
+        onSearch={vi.fn()}
+        onUseText={onUseText}
+        useTextBlocked="Choose a folder first."
+      />
+    )
+    const button = screen.getByRole('button', { name: 'Use text file' })
+    expect(button).toHaveClass('primary')
+    await user.click(button)
+    expect(screen.getByRole('alert')).toHaveTextContent('Choose a folder first.')
+    expect(onUseText).not.toHaveBeenCalled()
+
+    // Once it can be used, it asks for the file; nothing to warn about.
+    rerender(<ShowFinder onOpen={vi.fn()} onSearch={vi.fn()} onUseText={onUseText} />)
+    expect(screen.queryByRole('alert')).toBeNull()
+    await user.click(button)
+    expect(onUseText).toHaveBeenCalledOnce()
+    expect(screen.queryByRole('alert')).toBeNull()
+    // It reads a file; it doesn't submit the search.
+    expect(mock.api.setlist.findArtists).not.toHaveBeenCalled()
+  })
+
+  it('shows why the chosen file couldn’t be used, until the next try', async () => {
+    const user = userEvent.setup()
+    const onUseText = vi
+      .fn<() => Promise<string | undefined>>()
+      .mockResolvedValueOnce('notes.txt doesn’t list a setlist.')
+      .mockResolvedValueOnce(undefined)
+    render(<ShowFinder onOpen={vi.fn()} onSearch={vi.fn()} onUseText={onUseText} />)
+    await user.click(screen.getByRole('button', { name: 'Use text file' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('notes.txt doesn’t list a setlist.')
+    await user.click(screen.getByRole('button', { name: 'Use text file' }))
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
+  })
+
+  it('does nothing without a way to use a text file', async () => {
+    render(<ShowFinder onOpen={vi.fn()} onSearch={vi.fn()} />)
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Use text file' }))
+    expect(screen.queryByRole('alert')).toBeNull()
   })
 })

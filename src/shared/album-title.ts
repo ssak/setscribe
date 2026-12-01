@@ -7,20 +7,24 @@ import type { ShowInfo } from './types'
  * that stops it fitting that format cleanly, so the user can be asked instead.
  *
  * @param show - The show's date, venue, city, state and country.
+ * @param source - Where the details came from, for the issues (e.g. "The text file").
  * @returns A best-effort title (the country stands in for a missing state) and the issues found: a bad date, unknown venue, " - " in the venue, no city, or no state. No issues means the title can be used as is.
  */
-export function buildAlbumTitle(show: ShowInfo): { title: string; issues: string[] } {
+export function buildAlbumTitle(
+  show: ShowInfo,
+  source = 'setlist.fm'
+): { title: string; issues: string[] } {
   const issues: string[] = []
   if (!/^\d{4}-\d{2}-\d{2}$/.test(show.date))
     issues.push(`The show date "${show.date}" isn't a valid date.`)
 
   const venue = show.venue.trim()
-  if (!venue || /^unknown venue$/i.test(venue)) issues.push('setlist.fm doesn’t know the venue.')
+  if (!venue || /^unknown venue$/i.test(venue)) issues.push(`${source} doesn’t know the venue.`)
   else if (venue.includes(' - '))
     issues.push('The venue name contains " - ", which makes the title ambiguous.')
 
   const city = show.city.trim()
-  if (!city) issues.push('setlist.fm doesn’t list a city.')
+  if (!city) issues.push(`${source} doesn’t list a city.`)
 
   const state = show.state?.trim()
   if (!state) {

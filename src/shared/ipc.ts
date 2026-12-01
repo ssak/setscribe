@@ -12,6 +12,7 @@ import type {
   AudioWriteRequest,
   AudioWriteResult,
   LookupResult,
+  SetlistFile,
   ShowQuery,
   ShowSummary,
   YearRange
@@ -29,6 +30,7 @@ export interface IpcChannels {
   'audio:recent-folders': () => string[]
   'audio:open-recent': (folder: string) => AudioFolder
   'audio:rescan': () => AudioFolder | null
+  'audio:pick-setlist': (suggested: string | null) => SetlistFile | null
   'audio:write': (request: AudioWriteRequest) => AudioWriteResult[]
   'audio:rename': (request: AudioRenameRequest) => AudioRenameResult[]
   'key:status': () => ApiKeyStatus

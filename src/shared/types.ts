@@ -77,6 +77,8 @@ export interface LookupResult {
    * rather than found on setlist.fm (see lookupFromFiles).
    */
   fromFolder?: string
+  /** The text file the setlist was read from, when it came from one (see lookupFromText). */
+  fromText?: string
 }
 
 /**
@@ -98,6 +100,35 @@ export interface AudioFolder {
   folder: string
   /** .flac files in the folder, in natural sort order ("2.flac" before "10.flac"). */
   files: AudioFileInfo[]
+  /** Text files in the folder that list a setlist (e.g. a taper's info file). */
+  setlists?: SetlistFile[]
+}
+
+/** One track listed in the text, in the order it's listed. */
+export interface TextTrack {
+  title: string
+  /** The disc and track the line names (from "d1t02", "s2t03" or "102"), if it does. */
+  disc?: number
+  track?: number
+}
+
+/** What a text file says about the show. */
+export interface TextSetlist {
+  tracks: TextTrack[]
+  artist?: string
+  /** yyyy-mm-dd. */
+  date?: string
+  venue?: string
+  city?: string
+  /** Usually a two-letter state; a country or a spelled-out state for some shows. */
+  state?: string
+}
+
+/** A text file in the folder and the setlist read from it. */
+export interface SetlistFile {
+  /** The file's name. */
+  name: string
+  setlist: TextSetlist
 }
 
 /** Exactly which tags to write into which files. An empty value removes that tag. */

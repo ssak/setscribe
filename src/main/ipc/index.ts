@@ -42,6 +42,7 @@ export function registerIpcHandlers({ setlist, folders, keys, verifyKey }: Servi
   handle('audio:recent-folders', () => folders.recentFolders())
   handle('audio:open-recent', (_e, folder) => folders.openRecent(folder))
   handle('audio:rescan', () => folders.rescan())
+  handle('audio:pick-setlist', (e, suggested) => folders.pickSetlist(windowOf(e), suggested))
   handle('audio:write', (e, request) =>
     folders.write(request, (progress) => e.sender.send(WRITE_PROGRESS, progress))
   )

@@ -119,6 +119,7 @@ describe('registerIpcHandlers', () => {
     expect([...m.handlers.keys()].sort()).toEqual([
       'audio:open-recent',
       'audio:pick-folder',
+      'audio:pick-setlist',
       'audio:recent-folders',
       'audio:rename',
       'audio:rescan',
@@ -357,6 +358,8 @@ describe('audio:pick-folder', () => {
 
     expect(await pickFolder()).toEqual({
       folder: dir,
+      // No text file lists a setlist.
+      setlists: [],
       files: [
         {
           name: '01 x.flac',
@@ -468,6 +471,29 @@ describe('audio:pick-folder with combined disc/track numbers', () => {
       ['gd73d1t01.flac', 1, 1, 'tag'],
       ['gd73d3t02.flac', 3, 2, 'tag']
     ])
+  })
+})
+
+describe('audio:pick-setlist', () => {
+  it('asks for a folder first, and accepts only a file name or nothing to select', async () => {
+    await expect(invoke('audio:pick-setlist', null)).rejects.toThrow('Choose the folder first.')
+    await expect(invoke('audio:pick-setlist', '')).rejects.toThrow()
+    await expect(invoke('audio:pick-setlist', 'x'.repeat(256))).rejects.toThrow()
+    expect(m.showOpenDialog).not.toHaveBeenCalled()
+  })
+
+  it('reads the text file chosen in the picked folder', async () => {
+    await pickFolder()
+    const list = join(dir, 'gd77.txt')
+    await writeFile(list, '1. Bertha\n2. Loser')
+    m.showOpenDialog.mockResolvedValueOnce({ canceled: false, filePaths: [list] })
+    expect(await invoke('audio:pick-setlist', 'gd77.txt')).toEqual({
+      name: 'gd77.txt',
+      setlist: { tracks: [{ title: 'Bertha' }, { title: 'Loser' }] }
+    })
+    const [win, options] = m.showOpenDialog.mock.calls.at(-1)!
+    expect(win).toBe(m.window)
+    expect(options.defaultPath).toBe(list)
   })
 })
 

@@ -53,6 +53,14 @@ const CONTENT: Record<HelpTopic, React.JSX.Element> = {
         </li>
       </ol>
       <p>
+        <strong>Have the taper’s text file?</strong> Many recordings come with a text file listing
+        the setlist (<code>d1t01 - Bertha</code>, <code>101 - Bertha</code>, <code>01. Bertha</code>
+        …). <em>Use text file</em>, beside <em>Find shows</em>, asks for the file, with the one in
+        the folder that best fits the audio files already selected, and fills in the show from it:
+        each track goes beside the file its number names (else in order), and the date, venue and
+        city come from the top of the file.
+      </p>
+      <p>
         <strong>No show on setlist.fm?</strong> Choose <em>Edit tags</em>, beside{' '}
         <em>Find shows</em>, to edit and write the tags the files already have, without a setlist.
         You get a track per file, titled from its title tag (or its name), with tuning and crowd
