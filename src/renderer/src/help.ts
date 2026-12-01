@@ -3,7 +3,8 @@ import { createContext, useCallback, useContext, useEffect, useState } from 'rea
 /** The help dialog's sections. */
 export const HELP_TOPICS = [
   { id: 'start', title: 'Getting started' },
-  { id: 'lineup', title: 'Lining up files' },
+  { id: 'source', title: 'Tag source' },
+  { id: 'lineup', title: 'Editing tags' },
   { id: 'writing', title: 'Reviewing and writing tags' },
   { id: 'key', title: 'setlist.fm API key' },
   { id: 'trouble', title: 'Troubleshooting' }

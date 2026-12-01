@@ -27,7 +27,7 @@ describe('HelpDialog', () => {
     Element.prototype.scrollIntoView = scroll
     try {
       render(<HelpDialog topic="lineup" onClose={() => {}} />)
-      const lineup = screen.getByRole('region', { name: 'Lining up files' })
+      const lineup = screen.getByRole('region', { name: 'Editing tags' })
       expect(scroll.mock.contexts[0]).toBe(lineup)
       expect(lineup).toHaveClass('current')
 

@@ -42,7 +42,7 @@ export function FinderDialog({ open, onClose, children }: Props): React.JSX.Elem
       <div className={styles.head}>
         <h2>
           <SearchIcon /> Search setlist.fm
-          <HelpTip topic="start" />
+          <HelpTip topic="source" />
         </h2>
         <button type="button" onClick={onClose}>
           Close

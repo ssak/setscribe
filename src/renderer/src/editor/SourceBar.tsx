@@ -2,6 +2,7 @@ import { describePlace } from '../../../shared/album-title'
 import type { LookupResult } from '../../../shared/types'
 import { describeTrackCount, type EditableAlbum } from '../album'
 import { SearchIcon } from '../icons'
+import { HelpTip } from '../HelpTip'
 import styles from './SourceBar.module.css'
 
 /** Where the new tags came from. */
@@ -73,7 +74,10 @@ export function SourceBar({
   if (source === 'files') {
     return (
       <section aria-label="Where the new tags come from" className={styles.source}>
-        <h2>Tag Source</h2>
+        <h2>
+          Tag Source
+          <HelpTip topic="source" />
+        </h2>
         <p className="muted small">Or just type over the files’ own tags below.</p>
         <div className={styles.cards}>
           <button type="button" className={styles.card} disabled={disabled} onClick={onSearch}>
