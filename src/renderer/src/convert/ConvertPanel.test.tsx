@@ -1,0 +1,201 @@
+// @vitest-environment jsdom
+import { act, render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { ConvertibleFile } from '../../../shared/types'
+import { deferred, mockApi } from '../test-utils/api-mock'
+import { ConvertPanel } from './ConvertPanel'
+
+const files: ConvertibleFile[] = [
+  { name: 'd1t01.shn', format: 'shn' },
+  { name: 'd1t02.shn', format: 'shn' }
+]
+let mock: ReturnType<typeof mockApi>
+
+beforeEach(() => {
+  localStorage.clear()
+  mock = mockApi()
+})
+
+/**
+ * Renders the panel.
+ *
+ * @param props - Overrides.
+ * @returns The callbacks and a user.
+ */
+function open(props: Partial<Parameters<typeof ConvertPanel>[0]> = {}): {
+  onBusyChange: ReturnType<typeof vi.fn>
+  onFinished: ReturnType<typeof vi.fn>
+  user: ReturnType<typeof userEvent.setup>
+} {
+  const onBusyChange = vi.fn()
+  const onFinished = vi.fn()
+  render(
+    <ConvertPanel
+      folder="/music/gd84"
+      files={files}
+      about={{ sampleRate: 44100, channels: 2, bits: 16 }}
+      onBusyChange={onBusyChange}
+      onFinished={onFinished}
+      {...props}
+    />
+  )
+  return { onBusyChange, onFinished, user: userEvent.setup() }
+}
+
+const convertButton = (): HTMLElement => screen.getByRole('button', { name: 'Convert 2 files' })
+
+describe('ConvertPanel: choices', () => {
+  it('says what was found, and starts with FLAC level 5 and a subfolder named after the format', () => {
+    open()
+    expect(screen.getByText('2 SHN files')).toBeInTheDocument()
+    expect(screen.getByText(/16-bit 44.1 kHz stereo/)).toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: 'FLAC (lossless)' })).toBeChecked()
+    expect(screen.getByRole('combobox', { name: 'Compression' })).toHaveValue('5')
+    expect(screen.getByRole('radio', { name: 'Move them into a subfolder' })).toBeChecked()
+    expect(screen.getByRole('textbox', { name: 'Subfolder name' })).toHaveValue('shn')
+    expect(screen.getByText(/text and checksum files are copied there too/)).toBeInTheDocument()
+  })
+
+  it('leaves out what ffmpeg couldn’t read', () => {
+    open({ about: undefined })
+    expect(screen.queryByText(/kHz/)).toBeNull()
+  })
+
+  it('asks for MP3 at a quality, keeping the originals, and remembers the choices', async () => {
+    const { user } = open()
+    mock.api.audio.convert.mockResolvedValue([])
+    await user.click(screen.getByRole('radio', { name: 'MP3' }))
+    expect(screen.queryByRole('combobox', { name: 'Compression' })).toBeNull()
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Quality' }), '320')
+    await user.click(screen.getByRole('radio', { name: 'Leave them where they are' }))
+    expect(screen.queryByRole('textbox', { name: 'Subfolder name' })).toBeNull()
+    await user.click(convertButton())
+    expect(mock.api.audio.convert).toHaveBeenCalledWith({
+      folder: '/music/gd84',
+      files: ['d1t01.shn', 'd1t02.shn'],
+      output: { format: 'mp3', quality: '320' },
+      originals: { mode: 'keep' }
+    })
+    expect(localStorage.getItem('setscribe.convert.format')).toBe('"mp3"')
+    expect(localStorage.getItem('setscribe.convert.originals')).toBe('"keep"')
+  })
+
+  it('asks for FLAC at the chosen level, into the named subfolder', async () => {
+    const { user } = open()
+    mock.api.audio.convert.mockResolvedValue([])
+    await user.click(screen.getByRole('radio', { name: 'MP3' }))
+    await user.click(screen.getByRole('radio', { name: 'FLAC (lossless)' }))
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Compression' }), '8')
+    await user.clear(screen.getByRole('textbox', { name: 'Subfolder name' }))
+    await user.type(screen.getByRole('textbox', { name: 'Subfolder name' }), 'old shn')
+    await user.click(screen.getByRole('radio', { name: 'Leave them where they are' }))
+    await user.click(screen.getByRole('radio', { name: 'Move them into a subfolder' }))
+    await user.click(convertButton())
+    expect(mock.api.audio.convert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        output: { format: 'flac', level: 8 },
+        originals: { mode: 'subfolder', name: 'old shn' }
+      })
+    )
+  })
+
+  it('won’t convert into a subfolder name that can’t be used', async () => {
+    const { user } = open()
+    await user.clear(screen.getByRole('textbox', { name: 'Subfolder name' }))
+    await user.type(screen.getByRole('textbox', { name: 'Subfolder name' }), 'a/b')
+    expect(screen.getByText('That can’t be used as a folder name.')).toBeInTheDocument()
+    expect(convertButton()).toBeDisabled()
+  })
+
+  it('offers Not now when it can be closed', async () => {
+    const onClose = vi.fn()
+    const { user } = open({ onClose })
+    await user.click(screen.getByRole('button', { name: 'Not now' }))
+    expect(onClose).toHaveBeenCalled()
+  })
+})
+
+describe('ConvertPanel: converting', () => {
+  it('shows progress, can be cancelled, and blocks the choices meanwhile', async () => {
+    const reply = deferred<never[]>()
+    mock.api.audio.convert.mockReturnValue(reply.promise)
+    const { user, onBusyChange } = open()
+    await user.click(convertButton())
+    expect(onBusyChange).toHaveBeenLastCalledWith(true)
+    expect(screen.getByRole('radio', { name: 'MP3' })).toBeDisabled()
+    expect(screen.getByRole('status')).toHaveTextContent('Converting (1 of 2)…')
+    act(() => mock.emitConvertProgress({ done: 1, total: 2, file: 'd1t02.shn' }))
+    expect(screen.getByRole('status')).toHaveTextContent('Converting d1t02.shn (2 of 2)…')
+    expect(screen.getByRole('progressbar')).toHaveAttribute('value', '1')
+    act(() => mock.emitConvertProgress({ done: 2, total: 2 }))
+    expect(screen.getByRole('status')).toHaveTextContent('(2 of 2)')
+
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(mock.api.audio.cancelConvert).toHaveBeenCalled()
+    expect(screen.getByRole('status')).toHaveTextContent('Cancelling…')
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled()
+    await act(async () => reply.resolve([]))
+    expect(onBusyChange).toHaveBeenLastCalledWith(false)
+  })
+
+  it('ignores progress when nothing is converting', () => {
+    open()
+    act(() => mock.emitConvertProgress({ done: 1, total: 2, file: 'x.shn' }))
+    expect(screen.queryByRole('status')).toBeNull()
+  })
+
+  it('sums up a full conversion and carries on', async () => {
+    const results = [
+      { file: 'd1t01.shn', ok: true, output: 'd1t01.flac', checksum: 'ok', moved: true },
+      { file: 'd1t02.shn', ok: true, output: 'd1t02.flac', checksum: 'none', moved: true }
+    ]
+    mock.api.audio.convert.mockResolvedValue(results)
+    const { user, onFinished } = open()
+    await user.click(convertButton())
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Converted 2 files. 1 matched the folder’s checksums. 2 originals moved to shn/.'
+    )
+    await user.click(screen.getByRole('button', { name: 'Show the converted files' }))
+    expect(onFinished).toHaveBeenCalledWith(results)
+  })
+
+  it('lists the files that didn’t convert', async () => {
+    mock.api.audio.convert.mockResolvedValue([
+      { file: 'd1t01.shn', ok: true, output: 'd1t01.flac', checksum: 'none' },
+      { file: 'd1t02.shn', ok: false, error: 'It doesn’t match its checksum in “gd.md5”.' }
+    ])
+    const { user } = open()
+    await user.click(screen.getByRole('radio', { name: 'Leave them where they are' }))
+    await user.click(convertButton())
+    expect(screen.getByRole('status')).toHaveTextContent('Converted 1 of 2 files.')
+    expect(screen.getByRole('list', { name: 'Files not converted' })).toHaveTextContent(
+      'd1t02.shn: It doesn’t match its checksum in “gd.md5”.'
+    )
+  })
+
+  it('offers Close when nothing converted', async () => {
+    mock.api.audio.convert.mockResolvedValue([{ file: 'd1t01.shn', ok: false, error: 'Bad.' }])
+    const { user, onFinished } = open({ files: [files[0]] })
+    await user.click(screen.getByRole('button', { name: 'Convert 1 file' }))
+    await user.click(screen.getByRole('button', { name: 'Close' }))
+    expect(onFinished).toHaveBeenCalled()
+  })
+
+  it('shows why it couldn’t start', async () => {
+    mock.api.audio.convert.mockRejectedValue(new Error('Files are already being converted.'))
+    const { user } = open()
+    await user.click(convertButton())
+    expect(screen.getByText('Files are already being converted.')).toBeInTheDocument()
+    expect(convertButton()).toBeEnabled()
+  })
+
+  it('unsubscribes from progress when closed', () => {
+    const { unmount } = render(
+      <ConvertPanel folder="/f" files={files} onBusyChange={vi.fn()} onFinished={vi.fn()} />
+    )
+    expect(mock.convertListeners()).toBe(1)
+    unmount()
+    expect(mock.convertListeners()).toBe(0)
+  })
+})

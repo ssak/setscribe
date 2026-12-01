@@ -5,9 +5,11 @@ A desktop app for tagging live recordings. Open a show's folder and its files' t
 - **Write the tags straight into the files**: FLAC, MP3, AAC, and AAC or ALAC in M4A. Only the fields you tick are written, and files can be renamed from their new tags at the same time.
 - **Or export an Mp3tag import file**: `date|album|title|track|disc` rows for Mp3tag's _Text file → Tag_ import.
 
+Older trades in **SHN** (Shorten), **APE**, **WavPack**, **WAV** or **AIFF** can be converted to FLAC or MP3 first: a folder of only such files offers it straight away. FLAC results are checked to hold exactly the same audio, and any `.md5` or `.st5` checksums in the folder are checked first. The originals can go into a subfolder with copies of the text files. SHN files carry no tags, so afterwards the artist, date and titles come from a text file in the folder that lists the tracks; without one, the setlist.fm search opens, filled in from the folder's name.
+
 It's built for live-recordings of shows which often have tuning, banter, or audience noise as tracks. So the new tags sit beside the folder's files, row by row, and you line the two up before anything is written.
 
-Built with Electron 45, React 19, TypeScript 6 and electron-vite, with tag writing for MP3/AAC/M4A by [node-taglib-sharp](https://github.com/benrr101/node-taglib-sharp) and for FLAC by its own Vorbis comment writer.
+Built with Electron 45, React 19, TypeScript 6 and electron-vite, with tag writing for MP3/AAC/M4A by [node-taglib-sharp](https://github.com/benrr101/node-taglib-sharp), for FLAC by its own Vorbis comment writer, and conversion by a bundled [ffmpeg](https://ffmpeg.org) ([ffmpeg-static](https://github.com/eugeneware/ffmpeg-static)).
 
 Copyright © 2026 Steve Sak. SetScribe is free software under the GNU General Public License v3 or later; see [LICENSE](LICENSE). It comes with no warranty.
 
@@ -32,9 +34,9 @@ Copyright © 2026 Steve Sak. SetScribe is free software under the GNU General Pu
 
 **With an installer, nothing else is needed**: no Node.js, npm or build tools. Use the one for your system (made with `npm run dist`; see [Packaging a standalone app](#packaging-a-standalone-app)):
 
-- **Windows:** run `SetScribe Setup 0.2.0.exe`. It asks whether to install for just you or for all users, and adds Start menu and desktop shortcuts.
-- **macOS:** open `SetScribe-0.2.0.dmg` and drag SetScribe to Applications.
-- **Linux:** make `SetScribe-0.2.0.AppImage` executable (`chmod +x`) and run it.
+- **Windows:** run `SetScribe Setup 0.3.0.exe`. It asks whether to install for just you or for all users, and adds Start menu and desktop shortcuts.
+- **macOS:** open `SetScribe-0.3.0.dmg` and drag SetScribe to Applications.
+- **Linux:** make `SetScribe-0.3.0.AppImage` executable (`chmod +x`) and run it.
 
 The builds aren't signed, so Windows SmartScreen and macOS Gatekeeper warn the first time; choose to run it anyway. On first start, SetScribe asks for your [setlist.fm API key](#the-setlistfm-api-key). It's only needed to search setlist.fm, so you can choose **Not now** and add it later.
 
@@ -125,7 +127,7 @@ Packaging uses [electron-builder](https://www.electron.build), configured in the
 | `npm run dist`                                     | The installer for the current OS: **Windows** NSIS `.exe`, **macOS** `.dmg`, **Linux** `.AppImage`.                                               |
 | `npx electron-builder --win` / `--mac` / `--linux` | A specific platform (after `npm run build`).                                                                                                      |
 
-What ends up in the package: the built `out/` folder, `package.json`, and the runtime `dependencies` (notably `node-taglib-sharp`), inside `resources/app.asar`. The unpacked Linux app is about 290 MB, mostly Electron itself.
+What ends up in the package: the built `out/` folder, `package.json`, and the runtime `dependencies` (notably `node-taglib-sharp`), inside `resources/app.asar`, plus the ffmpeg binary in `resources/app.asar.unpacked/` (it can't run from inside the archive). The unpacked Linux app is about 365 MB: Electron itself, and about 80 MB of ffmpeg. `npm install` downloads the ffmpeg for the system it runs on, so build each platform's installer from an install on that platform.
 
 **Building for each platform:**
 
@@ -214,5 +216,5 @@ CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs the typecheck, 
 
 Copyright © 2026 Steve Sak. SetScribe is free software under the GNU General Public License v3 or later; see [LICENSE](LICENSE). It comes with no warranty.
 
-- **Dependencies keep their own licenses.** [node-taglib-sharp](https://github.com/benrr101/node-taglib-sharp) is LGPL-2.1-or-later; Electron, zod and the other packages are MIT-style. Electron-builder includes their notices in the packaged app.
+- **Dependencies keep their own licenses.** [node-taglib-sharp](https://github.com/benrr101/node-taglib-sharp) is LGPL-2.1-or-later; the bundled ffmpeg build is GPL-3.0-or-later, like SetScribe; Electron, zod and the other packages are MIT-style. Electron-builder includes their notices in the packaged app.
 - **setlist.fm's API terms apply separately.** The API is free for non-commercial use with your own key (see [The setlist.fm API key](#the-setlistfm-api-key)); the code's license doesn't change that.

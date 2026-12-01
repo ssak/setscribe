@@ -97,6 +97,19 @@ const renameRequest = z.object({
     .min(1, { error: 'There are no files to rename.' })
 })
 
+const convertRequest = z.object({
+  folder: z.string().min(1),
+  files: z.array(z.string().min(1).max(255)).min(1, { error: 'There are no files to convert.' }),
+  output: z.discriminatedUnion('format', [
+    z.object({ format: z.literal('flac'), level: z.number().int().min(0).max(8) }),
+    z.object({ format: z.literal('mp3'), quality: z.enum(['v0', 'v2', '320', '256', '192']) })
+  ]),
+  originals: z.discriminatedUnion('mode', [
+    z.object({ mode: z.literal('keep') }),
+    z.object({ mode: z.literal('subfolder'), name: z.string().min(1).max(255) })
+  ])
+})
+
 /** A setlist.fm API key as typed or pasted: surrounding spaces are dropped. */
 const apiKey = z
   .string()
@@ -120,6 +133,8 @@ export const CHANNEL_ARGS: { [C in Channel]: z.ZodType } = {
   'audio:pick-setlist': z.tuple([z.string().min(1).max(255).nullable()]),
   'audio:write': z.tuple([writeRequest]),
   'audio:rename': z.tuple([renameRequest]),
+  'audio:convert': z.tuple([convertRequest]),
+  'audio:cancel-convert': z.tuple([]),
   'key:status': z.tuple([]),
   'key:save': z.tuple([apiKey]),
   'key:remove': z.tuple([])

@@ -1,0 +1,78 @@
+/* Converting SHN and other lossless files to FLAC or MP3. */
+
+.convert {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.found {
+  margin: 0;
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.group legend {
+  margin-bottom: 0.5rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+
+.group :global(.hint),
+.group :global(.error) {
+  margin: 0 0 0 1.5rem;
+}
+
+.choice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  min-height: 2.25rem;
+}
+
+.option {
+  flex-direction: row;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.9rem;
+}
+
+.option input {
+  width: 12rem;
+  font-family: ui-monospace, 'JetBrains Mono', 'Cascadia Code', monospace;
+}
+
+.progress {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.progress progress {
+  flex: 1 1 12rem;
+  max-width: 24rem;
+  accent-color: var(--accent);
+}
+
+.results p {
+  margin: 0;
+}
+
+.failed {
+  margin: 0.5rem 0 0;
+  padding-left: 1.25rem;
+  font-size: 0.9rem;
+}
+
+.dialog {
+  width: min(40rem, 94vw);
+}

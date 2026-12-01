@@ -32,7 +32,7 @@ export interface AudioFolderState {
    * @returns Resolves when the folder is updated.
    * @throws If reading fails (the caller reports it).
    */
-  rescan(): Promise<void>
+  rescan(): Promise<AudioFolder | null>
 }
 
 /**
@@ -70,9 +70,10 @@ export function useAudioFolder(): AudioFolderState {
   /**
    * Reads the open folder again.
    */
-  async function rescan(): Promise<void> {
+  async function rescan(): Promise<AudioFolder | null> {
     const updated = await window.api.audio.rescan()
     if (updated) setFolder(updated)
+    return updated
   }
 
   return {

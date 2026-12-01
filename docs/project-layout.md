@@ -17,9 +17,10 @@ src/
       shows.ts               year range, year counts, show lists, opening a show
       convert.ts             setlist.fm data → tracks, show details, summaries
       api-types.ts           setlist.fm response shapes
-    audio-folder.ts          AudioFolderSession: scan the picked folder, write tags into it
+    audio-folder.ts          AudioFolderSession: scan the picked folder, write tags into it, convert files
     recent-folders.ts        remembers recently opened folders (user-data JSON)
     setlist-files.ts         reads a folder's text files and keeps those with a setlist
+    checksums.ts             .md5 and .st5 checksum files, checked before converting
     api-key.ts               the API key: environment, else saved (encrypted) in user data
     text-export.ts           save the Mp3tag text file
     track-protocol.ts        serves the picked folder's audio files to the player (setscribe-audio://)
@@ -28,12 +29,13 @@ src/
       types.ts               TagHandler interface every format implements
       detect.ts              folder listing and content-based format detection
       flac.ts                FLAC Vorbis comments
+      convert.ts             SHN, APE, WavPack, WAV, AIFF → FLAC or MP3 with the bundled ffmpeg
       id3.ts                 MP3 and AAC (ID3v2)
       mp4.ts                 M4A/MP4 (AAC, ALAC) and the udta/chunk-offset fix
       taglib.ts              shared node-taglib-sharp plumbing (write to copy, verify)
       safe-write.ts          temp-file-then-rename replacement
       bytes.ts               big-endian integer helpers
-    test-utils/              fixtures (FLAC, MP3, AAC, MP4, ID3, setlist.fm) and temp folders
+    test-utils/              fixtures (FLAC, MP3, AAC, MP4, ID3, SHN, WAV, setlist.fm) and temp folders
   preload/                   window.api bridge: typed calls through the IPC contract
   renderer/src/              React UI (each component's styles in its .module.css)
     App.tsx                  layout: header with the folder, the tags (or a start panel), player
@@ -57,6 +59,7 @@ src/
       useTagWriter.ts        what will be written, and the write
     folder/                  FolderBar (choose, recent, reload) and useAudioFolder
     player/                  PlayerBar and useTrackPlayer
+    convert/                 ConvertPanel (output, quality, where the originals go), useConverter
     finder/                  the setlist.fm search
       FinderDialog.tsx       the search in a dialog that keeps its state while closed
       ShowFinder.tsx         search form, band picker, browsing (state in finder-state.ts)

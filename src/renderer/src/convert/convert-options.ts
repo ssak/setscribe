@@ -1,0 +1,146 @@
+// The choices for converting SHN and other lossless files: their labels,
+// defaults, and how they become a request.
+
+import { plural } from '../../../shared/text'
+import type {
+  AudioFolder,
+  AudioProbe,
+  ConvertibleFile,
+  ConvertibleFormat,
+  ConvertRequest,
+  Mp3Quality
+} from '../../../shared/types'
+
+export const FORMAT_NAMES: Readonly<Record<ConvertibleFormat, string>> = {
+  shn: 'SHN',
+  ape: 'APE',
+  wavpack: 'WavPack',
+  wav: 'WAV',
+  aiff: 'AIFF'
+}
+
+export const MP3_QUALITIES: readonly { id: Mp3Quality; label: string }[] = [
+  { id: 'v0', label: 'VBR V0 (about 245 kbps)' },
+  { id: 'v2', label: 'VBR V2 (about 190 kbps)' },
+  { id: '320', label: '320 kbps' },
+  { id: '256', label: '256 kbps' },
+  { id: '192', label: '192 kbps' }
+]
+
+/** The choices as the panel holds them. */
+export interface ConvertChoices {
+  format: 'flac' | 'mp3'
+  /** FLAC compression level, 0–8. */
+  level: number
+  mp3: Mp3Quality
+  originals: 'subfolder' | 'keep'
+  subfolder: string
+}
+
+export const DEFAULT_LEVEL = 5
+
+/**
+ * Reads a stored FLAC level.
+ *
+ * @param stored - What was remembered.
+ * @returns The level, or the default if it isn't one.
+ */
+export function parseLevel(stored: string): number {
+  return /^[0-8]$/.test(stored) ? Number(stored) : DEFAULT_LEVEL
+}
+
+/**
+ * Reads a stored MP3 quality.
+ *
+ * @param stored - What was remembered.
+ * @returns The quality, or V0 if it isn't one.
+ */
+export function parseMp3(stored: string): Mp3Quality {
+  return MP3_QUALITIES.find((q) => q.id === stored)?.id ?? 'v0'
+}
+
+/**
+ * Lists the folder's convertible files that haven't been converted yet: those
+ * with no audio file of the same name beside them (e.g. "d1t01.shn" once
+ * "d1t01.flac" is there).
+ *
+ * @param folder - The folder as scanned.
+ * @returns The files still to convert.
+ */
+export function pendingConversions(folder: AudioFolder): ConvertibleFile[] {
+  const stem = (name: string): string => name.replace(/\.[^.]*$/, '').toLowerCase()
+  const done = new Set(folder.files.map((f) => stem(f.name)))
+  return (folder.convertible?.files ?? []).filter((f) => !done.has(stem(f.name)))
+}
+
+/**
+ * Names the subfolder the originals go into: the format's usual extension
+ * when they're all one format ("shn"), otherwise "originals".
+ *
+ * @param files - The files to convert.
+ * @returns The suggested name.
+ */
+export function defaultSubfolder(files: ConvertibleFile[]): string {
+  const formats = new Set(files.map((f) => f.format))
+  if (formats.size !== 1) return 'originals'
+  const [format] = formats
+  return format === 'wavpack' ? 'wv' : format
+}
+
+/**
+ * Describes the files found: "14 SHN files", or "12 SHN and 2 WAV files".
+ *
+ * @param files - The files.
+ * @returns The description.
+ */
+export function describeFiles(files: ConvertibleFile[]): string {
+  const counts = new Map<ConvertibleFormat, number>()
+  for (const f of files) counts.set(f.format, (counts.get(f.format) ?? 0) + 1)
+  const parts = [...counts].map(([format, n]) => `${n} ${FORMAT_NAMES[format]}`)
+  const list = parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}` : parts[0]
+  return `${list} ${files.length === 1 ? 'file' : 'files'}`
+}
+
+/**
+ * Describes what a file holds: "16-bit 44.1 kHz stereo".
+ *
+ * @param about - What ffmpeg reported.
+ * @returns The description.
+ */
+export function describeProbe(about: AudioProbe): string {
+  const rate = `${Number((about.sampleRate / 1000).toFixed(1))} kHz`
+  const channels =
+    about.channels === 1
+      ? 'mono'
+      : about.channels === 2
+        ? 'stereo'
+        : plural(about.channels, 'channel')
+  return [about.bits ? `${about.bits}-bit` : '', rate, channels].filter(Boolean).join(' ')
+}
+
+/**
+ * Turns the choices into a request.
+ *
+ * @param folder - The chosen folder.
+ * @param files - The files to convert.
+ * @param choices - The panel's choices.
+ * @returns The request.
+ */
+export function toRequest(
+  folder: string,
+  files: ConvertibleFile[],
+  choices: ConvertChoices
+): ConvertRequest {
+  return {
+    folder,
+    files: files.map((f) => f.name),
+    output:
+      choices.format === 'flac'
+        ? { format: 'flac', level: choices.level }
+        : { format: 'mp3', quality: choices.mp3 },
+    originals:
+      choices.originals === 'subfolder'
+        ? { mode: 'subfolder', name: choices.subfolder.trim() }
+        : { mode: 'keep' }
+  }
+}

@@ -1,4 +1,5 @@
 import { vi } from 'vitest'
+import type { ConvertProgress } from '../../../shared/ipc'
 import type { KeyNeededReason } from '../../../shared/types'
 /** The bridge the preload script exposes (declared in src/preload/index.d.ts). */
 type Api = Window['api']
@@ -20,7 +21,10 @@ export function mockApi(): {
   progressListeners: () => number
   emitKeyNeeded: (reason: KeyNeededReason) => void
   keyListeners: () => number
+  emitConvertProgress: (p: ConvertProgress) => void
+  convertListeners: () => number
 } {
+  const convertListeners = new Set<(p: ConvertProgress) => void>()
   const listeners = new Set<(p: Progress) => void>()
   const keyListeners = new Set<(reason: KeyNeededReason) => void>()
   const api = {
@@ -40,6 +44,12 @@ export function mockApi(): {
       pickSetlist: vi.fn().mockResolvedValue(null),
       write: vi.fn(),
       rename: vi.fn(),
+      convert: vi.fn(),
+      cancelConvert: vi.fn().mockResolvedValue(undefined),
+      onConvertProgress: vi.fn((cb: (p: ConvertProgress) => void) => {
+        convertListeners.add(cb)
+        return () => convertListeners.delete(cb)
+      }),
       onProgress: vi.fn((cb: (p: Progress) => void) => {
         listeners.add(cb)
         return () => listeners.delete(cb)
@@ -87,7 +97,21 @@ export function mockApi(): {
      *
      * @returns The number subscribed.
      */
-    keyListeners: () => keyListeners.size
+    keyListeners: () => keyListeners.size,
+    /**
+     * Sends a conversion-progress event to every subscriber.
+     *
+     * @param p - Files done, the total, and the file being converted.
+     */
+    emitConvertProgress: (p) => {
+      for (const cb of convertListeners) cb(p)
+    },
+    /**
+     * Counts conversion-progress subscribers.
+     *
+     * @returns The number subscribed.
+     */
+    convertListeners: () => convertListeners.size
   }
 }
 

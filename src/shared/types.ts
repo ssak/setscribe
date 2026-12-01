@@ -114,6 +114,53 @@ export interface AudioFolder {
   files: AudioFileInfo[]
   /** Text files in the folder that list a setlist (e.g. a taper's info file). */
   setlists?: SetlistFile[]
+  /** Files SetScribe can't tag but can convert (SHN, APE…), with what the first one holds. */
+  convertible?: { files: ConvertibleFile[]; about?: AudioProbe }
+}
+
+/** Lossless formats that can be converted to FLAC or MP3. */
+export type ConvertibleFormat = 'shn' | 'ape' | 'wavpack' | 'wav' | 'aiff'
+
+export interface ConvertibleFile {
+  name: string
+  format: ConvertibleFormat
+}
+
+/** What an audio file holds, as ffmpeg reports it. */
+export interface AudioProbe {
+  sampleRate: number
+  channels: number
+  /** Bits per sample, when the format has a fixed size (16, 24…). */
+  bits?: number
+}
+
+/** MP3 quality: VBR presets or a constant bitrate. */
+export type Mp3Quality = 'v0' | 'v2' | '320' | '256' | '192'
+
+export type ConvertOutput =
+  { format: 'flac'; level: number } | { format: 'mp3'; quality: Mp3Quality }
+
+/** Where the original files go once converted. */
+export type ConvertOriginals = { mode: 'keep' } | { mode: 'subfolder'; name: string }
+
+export interface ConvertRequest {
+  folder: string
+  /** Convertible files in the folder, by name. */
+  files: string[]
+  output: ConvertOutput
+  originals: ConvertOriginals
+}
+
+export interface ConvertResult {
+  file: string
+  ok: boolean
+  /** The new file's name. */
+  output?: string
+  error?: string
+  /** What a checksum file in the folder said about the original (none: not listed). */
+  checksum?: 'ok' | 'none'
+  /** Set when the original was moved into the subfolder. */
+  moved?: boolean
 }
 
 /** One track listed in the text, in the order it's listed. */

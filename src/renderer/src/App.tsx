@@ -1,9 +1,12 @@
 import { useState } from 'react'
 import { commonTag, describeHints, showHints } from '../../shared/folder-hints'
 import { plural } from '../../shared/text'
-import type { AudioFileInfo, AudioFolder, LookupResult } from '../../shared/types'
+import type { AudioFileInfo, AudioFolder, ConvertResult, LookupResult } from '../../shared/types'
 import { lookupFromFiles, lookupFromText, rankSetlistFiles } from './sources'
 import { ApiKeyPrompt } from './ApiKeyPrompt'
+import { ConvertPanel } from './convert/ConvertPanel'
+import { describeFiles, pendingConversions } from './convert/convert-options'
+import convertStyles from './convert/ConvertPanel.module.css'
 import { FolderBar, splitPath } from './folder/FolderBar'
 import { NO_FILES, nextPlayable } from './editor/pairing'
 import { PlayerBar } from './player/PlayerBar'
@@ -14,6 +17,7 @@ import { FinderDialog } from './finder/FinderDialog'
 import { HelpContext, useHelpDialog } from './help'
 import { HelpDialog } from './HelpDialog'
 import { HelpTip } from './HelpTip'
+import { Modal } from './Modal'
 import { FolderIcon, HelpIcon, KeyIcon } from './icons'
 import { ShowFinder } from './finder/ShowFinder'
 import { TagEditor } from './editor/TagEditor'
@@ -55,6 +59,9 @@ export default function App(): React.JSX.Element {
   const help = useHelpDialog()
 
   const folderName = folders.folder ? splitPath(folders.folder.folder).name : ''
+  // Files that can't be tagged until they're converted (SHN, APE…).
+  const pending = folders.folder ? pendingConversions(folders.folder) : []
+  const [converting, setConverting] = useState(false)
   const textFiles = rankSetlistFiles(folders.folder?.setlists ?? [], files.length)
 
   /**
@@ -62,9 +69,10 @@ export default function App(): React.JSX.Element {
    * the one the folder's files share is kept (an empty genre would remove it).
    *
    * @param found - The show.
+   * @param list - The folder's files (when they've just changed).
    */
-  function openShow(found: LookupResult): void {
-    const genre = found.genre ?? commonTag(files, ['GENRE'])
+  function openShow(found: LookupResult, list: AudioFileInfo[] = files): void {
+    const genre = found.genre ?? commonTag(list, ['GENRE'])
     show.open(genre ? { ...found, genre } : found)
   }
 
@@ -93,14 +101,50 @@ export default function App(): React.JSX.Element {
     if (!opened) return
     player.stop()
     const name = splitPath(opened.folder).name
-    const hints = showHints(name, opened.files)
+    fillSearch(name, opened.files)
+    openOwnTags(name, opened.files)
+  }
+
+  /**
+   * Fills the setlist.fm search in from what the folder suggests (but doesn't run it).
+   *
+   * @param name - The folder's name.
+   * @param list - Its files.
+   */
+  function fillSearch(name: string, list: AudioFileInfo[]): void {
+    const hints = showHints(name, list)
     const known = Boolean(hints.band || hints.date)
     setFinder((f) => ({
       key: f.key + 1,
       initial: known ? { band: hints.band?.value, date: hints.date?.value } : undefined,
       note: describeHints(hints) ?? undefined
     }))
-    openOwnTags(name, opened.files)
+  }
+
+  /**
+   * After converting: reads the folder again and shows the new files. Files
+   * converted from SHN and the like have no tags, so the tags come from a
+   * text file in the folder that lists the tracks (the best fit, as Open text
+   * file would select) or, without one, the setlist.fm search opens, filled
+   * in from the folder's name but not run.
+   *
+   * @param results - What was converted.
+   */
+  async function finishConversion(results: ConvertResult[]): Promise<void> {
+    setConverting(false)
+    const updated = await folders.rescan().catch(() => null)
+    if (!updated) return
+    const name = splitPath(updated.folder).name
+    const [best] = rankSetlistFiles(updated.setlists ?? [], updated.files.length)
+    if (best && updated.files.length > 0) {
+      openShow(lookupFromText(name, updated.files, best), updated.files)
+      return
+    }
+    openOwnTags(name, updated.files)
+    if (results.some((r) => r.ok) && updated.files.length > 0) {
+      fillSearch(name, updated.files)
+      setFinding(true)
+    }
   }
 
   /**
@@ -183,8 +227,35 @@ export default function App(): React.JSX.Element {
 
         <main className={styles.content}>
           {folders.error && <p className="error">{folders.error}</p>}
-          {folders.folder && files.length === 0 && (
-            <p className="error">There are no audio files (FLAC, MP3, AAC, M4A) in that folder.</p>
+          {folders.folder &&
+            files.length === 0 &&
+            (pending.length > 0 ? (
+              <section aria-label="Convert files" className={`panel ${styles.welcome}`}>
+                <h2>
+                  Convert to FLAC or MP3
+                  <HelpTip topic="convert" />
+                </h2>
+                <ConvertPanel
+                  key={folders.openId}
+                  folder={folders.folder.folder}
+                  files={pending}
+                  about={folders.folder.convertible?.about}
+                  onBusyChange={setWriting}
+                  onFinished={(results) => void finishConversion(results)}
+                />
+              </section>
+            ) : (
+              <p className="error">
+                There are no audio files (FLAC, MP3, AAC, M4A) in that folder.
+              </p>
+            ))}
+          {files.length > 0 && pending.length > 0 && (
+            <p className={`notice ${styles.convertNote}`}>
+              {describeFiles(pending)} here can’t be played or tagged until they’re converted.{' '}
+              <button type="button" disabled={writing} onClick={() => setConverting(true)}>
+                Convert…
+              </button>
+            </p>
           )}
 
           {result && album && folders.folder ? (
@@ -196,7 +267,7 @@ export default function App(): React.JSX.Element {
               folder={folders.folder}
               playback={playback}
               player={player}
-              onRescan={folders.rescan}
+              onRescan={async () => void (await folders.rescan())}
               onWritingChange={setWriting}
               onSearch={() => setFinding(true)}
               onText={useTextFile}
@@ -251,6 +322,25 @@ export default function App(): React.JSX.Element {
             onDone={apiKey.done}
             onCancel={apiKey.cancel}
           />
+        )}
+
+        {converting && folders.folder && pending.length > 0 && (
+          <Modal
+            title="Convert to FLAC or MP3"
+            className={convertStyles.dialog}
+            onCancel={() => {
+              if (!writing) setConverting(false)
+            }}
+          >
+            <ConvertPanel
+              folder={folders.folder.folder}
+              files={pending}
+              about={folders.folder.convertible?.about}
+              onBusyChange={setWriting}
+              onFinished={(results) => void finishConversion(results)}
+              onClose={() => setConverting(false)}
+            />
+          </Modal>
         )}
 
         {help.open && <HelpDialog topic={help.open.topic} onClose={help.close} />}
