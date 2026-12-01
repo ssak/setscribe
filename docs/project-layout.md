@@ -77,7 +77,7 @@ src/
     types.ts                 shared types
     ipc.ts                   the IPC contract: channels, arguments, results
     track-url.ts             the player's setscribe-audio:// URLs
-    dates.ts                 the date box, setlist.fm dates
+    dates.ts                 the date box, setlist.fm dates, dates from folder names and text files
     album-title.ts           "yyyy-mm-dd Venue - City, State" rules
     mp3tag.ts                Mp3tag rows
     audio-match.ts           track numbers from tags and names; title similarity and alignment

@@ -4,19 +4,9 @@ import {
   dateFromFolderName,
   dateFromTag,
   describeHints,
-  fullYear,
   showHints
 } from './folder-hints'
 import type { AudioFileInfo } from './types'
-
-describe('fullYear', () => {
-  it('reads up to this year’s two digits as 20xx, and the rest as 19xx', () => {
-    expect(fullYear('85', 2026)).toBe(1985)
-    expect(fullYear('26', 2026)).toBe(2026)
-    expect(fullYear('27', 2026)).toBe(1927)
-    expect(fullYear('07', 2026)).toBe(2007)
-  })
-})
 
 describe('dateFromFolderName', () => {
   it.each([
