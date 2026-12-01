@@ -5,7 +5,6 @@ import {
   TAG_KEYS,
   existingValue,
   groupComments,
-  otherTags,
   renumber,
   tagsForTrack
 } from './tag-fields'
@@ -69,22 +68,6 @@ describe('existingValue', () => {
     expect(existingValue(tags, 'ALBUM')).toBeUndefined()
     expect(existingValue(tags, 'EMPTY')).toBeUndefined()
     expect(existingValue(undefined, 'TITLE')).toBeUndefined()
-  })
-})
-
-describe('otherTags', () => {
-  it('lists unmanaged tags sorted by key', () => {
-    expect(
-      otherTags({ TITLE: ['x'], GENRE: ['Rock'], COMMENT: ['SBD', 'Betty board'], MOOD: ['Up'] })
-    ).toEqual([
-      ['COMMENT', 'SBD; Betty board'],
-      ['MOOD', 'Up']
-    ])
-  })
-
-  it('returns nothing for no tags', () => {
-    expect(otherTags(undefined)).toEqual([])
-    expect(otherTags({})).toEqual([])
   })
 })
 

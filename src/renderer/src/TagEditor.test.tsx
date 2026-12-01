@@ -71,7 +71,7 @@ const sources = { onSearch: vi.fn(), onText: vi.fn() }
 
 interface HarnessProps {
   album?: EditableAlbum
-  folder?: AudioFolder | null
+  folder?: AudioFolder
   result?: LookupResult
   searchHint?: string
   textHint?: string
@@ -83,7 +83,7 @@ interface HarnessProps {
  *
  * @param props - The component's props.
  * @param props.album - The album to start with.
- * @param props.folder - The chosen folder, if any.
+ * @param props.folder - The open folder.
  * @param props.result - The show as opened.
  * @param props.searchHint - What a search would start with.
  * @param props.textHint - The text file that would be selected first.
@@ -98,7 +98,7 @@ function Harness({
 }: HarnessProps): React.JSX.Element {
   const [edited, setEdited] = useState(initial)
   const [current, setCurrent] = useState(f)
-  const list = current?.files ?? []
+  const list = current.files
   const player = useTrackPlayer((name) => nextPlayable(list, name))
   return (
     <>
@@ -224,10 +224,12 @@ describe('TagEditor: the table', () => {
     expect(within(extra).getByText('extra.flac')).toBeInTheDocument()
   })
 
-  it('shows the default columns, and no file side without a folder', () => {
-    open({ folder: null })
+  it('shows the default columns beside the files', () => {
+    open()
     expect(headers()).toEqual([
+      'Your files · folder order',
       'Tags to write',
+      'File',
       'Reorder',
       'Title',
       'Track',
@@ -240,9 +242,6 @@ describe('TagEditor: the table', () => {
       'Date',
       'Actions'
     ])
-    expect(screen.getByRole('region', { name: 'Write' })).toHaveTextContent(
-      'Choose a folder to write these tags, or save them as a text file for Mp3tag.'
-    )
   })
 
   it('shows each file’s format, and a note when its name says otherwise', () => {

@@ -8,7 +8,6 @@ import { CountMismatchPrompt } from './audio-export/CountMismatchPrompt'
 import type { FilePlayback } from './audio-export/FileSummary'
 import { LineUpBar } from './audio-export/LineUpBar'
 import { LineUpTable } from './audio-export/LineUpTable'
-import { NO_FILES } from './audio-export/pairing'
 import { PairingNotes } from './audio-export/PairingNotes'
 import { ReviewDialog } from './audio-export/ReviewDialog'
 import { SharedFields } from './audio-export/SharedFields'
@@ -23,8 +22,8 @@ interface Props {
   result: LookupResult
   album: EditableAlbum
   onChange: (album: EditableAlbum) => void
-  /** The chosen folder, or null before one is chosen. */
-  folder: AudioFolder | null
+  /** The open folder. */
+  folder: AudioFolder
   playback: FilePlayback
   /** Stops the player, and makes it fetch files afresh (around writing). */
   player: { stop: () => void; refresh: () => void }
@@ -52,7 +51,7 @@ interface Props {
  * @param props.result - The show as it was opened.
  * @param props.album - The album being edited.
  * @param props.onChange - Called with the album as it's edited.
- * @param props.folder - The chosen folder, if any.
+ * @param props.folder - The open folder.
  * @param props.playback - What's playing, and how to play a file.
  * @param props.player - Stops the player, and refreshes it after writing.
  * @param props.onRescan - Reads the folder again.
@@ -77,7 +76,7 @@ export function TagEditor({
   searchHint,
   textHint
 }: Props): React.JSX.Element {
-  const files = folder?.files ?? NO_FILES
+  const files = folder.files
   const problems = albumProblems(album)
   const columns = useColumns()
   const lineUp = useLineUp(files, album, onChange)
@@ -126,16 +125,14 @@ export function TagEditor({
       {/* Sets the tag source apart from the values and table below it. */}
       <hr className={styles.divider} />
 
-      {hasFiles && files.length !== album.tracks.length && (
-        <PairingNotes files={files} tracks={album.tracks} />
-      )}
+      {files.length !== album.tracks.length && <PairingNotes files={files} tracks={album.tracks} />}
 
       <SharedFields album={album} onChange={onChange} disabled={writing} />
       <ProblemsNote problems={problems} />
 
       <section aria-label="Files and their tags" className={styles.table}>
         <div className={styles.tableHead}>
-          <h2>{hasFiles ? plural(files.length, 'file') : plural(album.tracks.length, 'track')}</h2>
+          <h2>{plural(files.length, 'file')}</h2>
           <span className={styles.spacer} />
           <ColumnsMenu columns={columns} />
         </div>
@@ -143,7 +140,6 @@ export function TagEditor({
           album={album}
           onChange={onChange}
           files={files}
-          hasFolder={folder !== null}
           playback={playback}
           columns={columns.shown}
           disabled={writing}
@@ -152,11 +148,7 @@ export function TagEditor({
 
       <div className={styles.writeBar} role="region" aria-label="Write">
         <span>
-          {!hasFiles ? (
-            <span className="muted">
-              Choose a folder to write these tags, or save them as a text file for Mp3tag.
-            </span>
-          ) : summary.changedCount > 0 ? (
+          {summary.changedCount > 0 ? (
             <>
               <strong className={styles.changes}>{plural(summary.changedCount, 'change')}</strong>{' '}
               <span className="muted">in {plural(summary.files.length, 'file')}</span>

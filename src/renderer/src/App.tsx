@@ -187,7 +187,7 @@ export default function App(): React.JSX.Element {
             <p className="error">There are no audio files (FLAC, MP3, AAC, M4A) in that folder.</p>
           )}
 
-          {result && album ? (
+          {result && album && folders.folder ? (
             <TagEditor
               key={`${show.lookupId}:${folders.openId}`}
               result={result}

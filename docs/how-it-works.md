@@ -136,6 +136,6 @@ Any failure removes the temp file and leaves the original byte-for-byte unchange
 
 ## Text export
 
-The text export is UTF-8 with a BOM and CRLF line endings, so Mp3tag on Windows reads non-ASCII titles correctly. A `|` inside a field becomes `/`, and line breaks become spaces, so each row always has five columns.
+The text export is UTF-8 with a BOM and CRLF line endings, so Mp3tag on Windows reads non-ASCII titles correctly. A `|` inside a field becomes `/`, and line breaks become spaces, so each row always has five columns. A row whose date or album was edited on its own uses that value.
 
 See also [Setlist text files](setlist-text-files.md) and the [project layout](project-layout.md).

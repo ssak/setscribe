@@ -20,7 +20,7 @@ const start: EditableAlbum = {
 }
 
 /**
- * Renders the table (without a folder) with real state.
+ * Renders the table (for a folder with no files) with real state.
  *
  * @param initial - The album to start with.
  * @returns The latest album.
@@ -35,7 +35,6 @@ function setup(initial: EditableAlbum = start): { latest: () => EditableAlbum } 
         album={album}
         onChange={setAlbum}
         files={[]}
-        hasFolder={false}
         playback={{ file: null, playing: false, onToggle: vi.fn() }}
         columns={[...DEFAULT_COLUMNS]}
       />
@@ -198,11 +197,10 @@ describe('LineUpTable: dragging tracks', () => {
   })
 })
 
-describe('LineUpTable: without a folder', () => {
-  it('shows the tags only, and adds a first track on disc 1 to an empty list', async () => {
+describe('LineUpTable: with no files', () => {
+  it('adds a first track on disc 1 to an empty list', async () => {
     const user = userEvent.setup()
     const { latest } = setup({ ...start, tracks: [] })
-    expect(screen.queryByText('Your files · folder order')).toBeNull()
     await user.click(screen.getByRole('button', { name: 'Add track' }))
     expect(latest().tracks).toEqual([{ id: 1, title: '', track: 1, disc: 1 }])
     // Nothing to compare a value with.

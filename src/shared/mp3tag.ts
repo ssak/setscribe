@@ -1,5 +1,6 @@
 // Rows for Mp3tag's "Text file → Tag" import.
 
+import { trackValue } from './tag-fields'
 import type { Album } from './types'
 
 /**
@@ -18,9 +19,14 @@ function mp3tagField(value: string | number): string {
 /**
  * Formats an album as rows for Mp3tag's "Text file → Tag" import.
  *
- * @param album - The album's date, title and tracks.
- * @returns One "date|album|title|track|disc" row per track, always five columns.
+ * @param album - The album: its date, title and tracks.
+ * @returns One "date|album|title|track|disc" row per track, always five
+ *   columns. A track's own date or album (if it has one) is used over the album's.
  */
-export function formatMp3tagLines({ date, albumTitle, tracks }: Album): string[] {
-  return tracks.map((t) => [date, albumTitle, t.title, t.track, t.disc].map(mp3tagField).join('|'))
+export function formatMp3tagLines(album: Album): string[] {
+  return album.tracks.map((t) =>
+    [trackValue(album, t, 'DATE'), trackValue(album, t, 'ALBUM'), t.title, t.track, t.disc]
+      .map(mp3tagField)
+      .join('|')
+  )
 }
