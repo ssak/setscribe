@@ -30,7 +30,7 @@
     "appId": "com.setscribe.app",
     "productName": "SetScribe",
     "directories": {
-      "buildResources": "build",
+      "buildResources": "packaging",
       "output": "dist"
     },
     "extraFiles": [

@@ -42,7 +42,7 @@ RUN apt-get update \
  && rm -rf /var/lib/apt/lists/*
 
 COPY --from=build /app/dist/linux-unpacked /opt/setscribe
-COPY docker/entrypoint.sh /usr/local/bin/setscribe
+COPY packaging/docker/entrypoint.sh /usr/local/bin/setscribe
 
 # Settings, the recent-folder list and the setlist.fm cache live in /config
 # (mount a volume there to keep them). It's world-writable so the container

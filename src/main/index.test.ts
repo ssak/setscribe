@@ -69,7 +69,7 @@ vi.mock('electron', () => ({
     }
   }
 }))
-vi.mock('../../build/icon.png?asset', () => ({ default: '/app/build/icon.png' }))
+vi.mock('../../packaging/icon.png?asset', () => ({ default: '/app/packaging/icon.png' }))
 vi.mock('./ipc', () => ({ registerIpcHandlers: m.register }))
 vi.mock('./recent-folders', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./recent-folders')>()),
@@ -232,7 +232,7 @@ describe('app startup', () => {
   })
 
   it.each([
-    ['linux', '/app/build/icon.png'],
+    ['linux', '/app/packaging/icon.png'],
     ['win32', undefined],
     ['darwin', undefined]
   ])('gives the window the app icon only on Linux (%s)', async (platform, icon) => {

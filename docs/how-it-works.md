@@ -1,0 +1,141 @@
+# How it works
+
+## Architecture
+
+Electron runs two kinds of process, and this app keeps privileged work in the main one:
+
+```
+┌──────────────── Renderer (React, sandboxed web page) ────────────────┐
+│ App → header (FolderBar), TagEditor (SourceBar, SharedFields,         │
+│       LineUpTable, ReviewDialog), FinderDialog (ShowFinder), PlayerBar │
+│ Calls window.api.* only                                               │
+└──────────────────────────────┬───────────────────────────────────────┘
+        preload: contextBridge exposes window.api; every call goes
+        through the typed IPC contract in shared/ipc.ts
+┌──────────────────────────────┴───────────────────────────────────────┐
+│ Main process (Node)                                                   │
+│ ipc/: checks each call's arguments (zod), runs the handler, and       │
+│       returns { ok, value } or { ok: false, message }                 │
+│ setlistfm/: SetlistService (client with pacing, cache, lookups)       │
+│ audio-folder.ts: AudioFolderSession (the picked folder, writes)       │
+│ text-export.ts: the Mp3tag file                                       │
+│ audio/: format detection and tag reading/writing                      │
+└───────────────────────────────────────────────────────────────────────┘
+```
+
+- **The page can't touch the disk directly.** It runs in Electron's sandbox with `contextIsolation` on, and can only ask the main process to do the specific things `window.api` offers.
+- **Every request is checked at the boundary.** Each IPC channel's arguments are validated against a schema ([`src/main/ipc/schemas.ts`](../src/main/ipc/schemas.ts)) before any handler runs, and failures come back as plain messages rather than Electron's wrapped errors.
+- **The API key stays in the main process.**
+- **Writes are restricted to the folder you picked** in the folder dialog, and only to audio files the main process found there.
+- **Links open in your browser,** and only `http(s)` and `mailto` links are followed.
+
+## 1. Finding the show ([`src/main/setlistfm/`](../src/main/setlistfm/), [`ShowFinder.tsx`](../src/renderer/src/ShowFinder.tsx))
+
+- **Band:** _Grateful Dead_ uses a built-in MusicBrainz ID. Other bands are found with setlist.fm's artist search (`/search/artists`, sorted by relevance).
+  - **Picked automatically** only when exactly one band's name matches what you typed (ignoring case, punctuation and a leading "The") _and_ setlist.fm ranks it first. "phish" goes straight to Phish.
+  - **Otherwise you choose** from a list, with exact name matches first and setlist.fm's description of each band ("English rock band", "Grateful Dead tribute band"). "grateful" matches a tribute band called _Grateful_, so you're asked.
+  - **Page 2 is checked too** when page 1 has no exact name match ("the band" finds _The Band_ there). **More bands…** loads further pages.
+- **Date:** typed as `yyyy`, `yyyy-mm` or `yyyy-mm-dd` (single-digit months and days are accepted); anything else is refused before searching.
+- **Filled in from the folder** ([`src/shared/folder-hints.ts`](../src/shared/folder-hints.ts)), when a folder is chosen; nothing is searched until you click **Find shows**.
+  - **Band:** the files' `ARTIST` (else `ALBUMARTIST`) tag that most files share; otherwise the folder name, either a written-out name before the date ("Grateful Dead - 1985-09-03") or a known taper abbreviation (`gd`, `jgb`, `jg`, `ph`, `abb`, `wsp`, `dmb`, `sci`, `lf`, `rd`, `phil`, `nrps`, `dso`).
+  - **Date:** the files' `DATE` tag (`1985-09-03`, `1985/09/03`, `1985-09` or `1985`) or a date in the folder name (`gd85-09-03`, `1985.09.03`, `ph1997_11_22`), whichever is more specific (tags on a tie). Two-digit years up to this year's are 20xx, the rest 19xx.
+  - Choosing a folder always starts over: any open show is closed, and the search is filled in only from the new folder (an earlier search is cleared). If the folder suggests nothing, the search starts empty and doesn't run.
+  - **Full date:** `/search/setlists?artistMbid=…&date=dd-MM-yyyy`, listed like any other search.
+  - **Year or year and month:** every page of `/search/setlists?artistMbid=…&year=yyyy`, filtered to the month, oldest first.
+  - **No date:** the first and last years come from the newest and oldest pages of `/artist/{mbid}/setlists` (two requests). Each year is then counted in the background with one request, and years with no shows are hidden (for the Grateful Dead, 1996–2014). Expanding a year lists its shows, oldest first.
+- **Opening a show:** a search that finds a single show opens it straight away; otherwise you click **Open**. The list then folds away behind **Choose another show**. Each new search closes the open show (and any unsaved edits to it). Opening uses the copy already fetched for the list, otherwise `/setlist/{id}`.
+- **Pacing:** setlist.fm allows about 2 requests a second, so requests are spaced at least 550 ms apart. Requests you're waiting for go ahead of background year counts, and a _429 Too Many Requests_ is retried once after a pause.
+- **Caching:** everything fetched is kept for the session, so browsing back and forth costs no extra requests.
+- **Track numbers:** songs are numbered continuously across sets (1…N).
+- **Disc numbers:** each new set starts a new disc, and encores stay on the previous set's disc.
+- **Networking:** requests go through Electron's `net.fetch` (Chromium networking). That means IPv4/IPv6 fallback, system proxies and a 15-second timeout. It sends `Accept-Language: en`, because setlist.fm rejects locales such as `en-US` with _406_.
+- **Errors:** 404 means "no results". Other errors become plain-language messages (bad key, rate-limited, offline, timed out, setlist.fm down).
+
+## 2. Album title ([`src/shared/album-title.ts`](../src/shared/album-title.ts))
+
+- **Format:** `yyyy-mm-dd Venue - City, State`, e.g. `1977-05-08 Barton Hall, Cornell University - Ithaca, NY`.
+- **When you're asked instead:** if there's no state (common outside the US), no city, an "Unknown Venue", a venue name already containing " - ", or a date that isn't valid, the app asks you for the title. The suggestion it prefills falls back to the country where the state is missing.
+
+## 3. Editing ([`TagEditor.tsx`](../src/renderer/src/TagEditor.tsx), [`LineUpTable.tsx`](../src/renderer/src/audio-export/LineUpTable.tsx), [`SharedFields.tsx`](../src/renderer/src/audio-export/SharedFields.tsx))
+
+Whatever the source, the tags become one editable album, and both the write and the Mp3tag text file use the edited version.
+
+- **Shared values:** album, artist, album artist, date and genre are kept once for the album, and any track can have its own value instead (editing a shared field in a row). The strip shows the value every row has, or _Mixed_; **Apply to all rows** sets the album's value and drops the rows' own. When a folder opens, a file whose album, artist or other shared tag differs from the rest keeps its own (dates are compared as the date box reads them, so `1977/05/08` matches `1977-05-08`).
+- **Track list:** edit titles and disc numbers (Enter in a title moves to the next one with its text selected, Shift+Enter to the one before), add and delete tracks, and reorder them by dragging a row's handle (mouse, touch or pen) or with ↑/↓ on the focused handle. A line shows where the track will land; Escape cancels a drag.
+- **Row actions:** _Insert above_ adds an empty row at that point; _Duplicate_ copies a track just below itself (for a song split across two files). The new row's title box takes the cursor.
+- **Columns** ([`columns.ts`](../src/renderer/src/audio-export/columns.ts)): the title always shows; Track, Track total, Disc, Disc total, Album, Artist, Album artist and Date show by default, and Genre can be added. The choice and order are remembered.
+- **Numbering:** track numbers always follow list order. Tracks titled tuning, crowd and the like are counted as other tracks, not songs.
+- **Stable ids:** each track has an id that never changes, so React keeps rows (and focus) steady while you edit and reorder.
+- **Writing waits for a complete album:** it's blocked while a track has no album title, there are no tracks, or a track has no title. Editing stays open.
+
+## 4. Choosing the folder ([`src/main/recent-folders.ts`](../src/main/recent-folders.ts))
+
+- The last 10 folders opened are remembered in `recent-folders.json` in the app's user-data folder (e.g. `~/.config/setscribe` on Linux, `%APPDATA%\setscribe` on Windows). Folders that no longer exist are left out of the menu. On first start, a list saved under one of the app's earlier names (`setsage`, `setwise` or `setlistapp`, newest first) is copied over.
+- **Recent folders…** reopens one without the dialog. The main process only opens folders that are in that list, so the page can't ask for an arbitrary path.
+- **Reload** rescans the open folder (the same rescan that runs after writing tags). The open show, its line-up and the search are kept; files are paired by position as before.
+- The folder dialog starts in the parent of the last folder opened, since shows usually sit side by side.
+- On Windows and macOS the folder is also added to the system's recent items. The Linux (GTK) dialog's own _Recent_ list doesn't include folders chosen this way, hence the app's own menu.
+
+## 5. Pairing audio files with tracks ([`src/renderer/src/audio-export/pairing.ts`](../src/renderer/src/audio-export/pairing.ts))
+
+Pairing is by position: your files are listed on the left of the track list in folder order (natural file-name order), and **track N is written to file N**. Nothing is guessed, so you always see exactly what goes where.
+
+- **Lining up by hand:** drag a track (or press ↑/↓ on its handle) to move it beside the right file. Insert rows for files that aren't songs; duplicate a song that's split across two files.
+- **Listening:** ▶ on a file's row plays it, and that row is highlighted. The player has **+30 s** (to skip crowd noise), **Next file**, and _Play next file automatically_ (on by default; unreadable files are skipped).
+- **Line up by titles** ([`lineup.ts`](../src/renderer/src/audio-export/lineup.ts)): offered only when the files' existing titles match at least half the songs (and at least two). The titles are aligned with the setlist like a diff, never out of order. Between matches, files titled tuning, crowd and the like get rows of their own; other files pair with the songs in between when the counts agree, and otherwise get rows titled from the file (e.g. both parts of a split song). Songs no file was found for move to the end. New rows take the disc of the song after them. **Undo line-up** puts the tracks back, until the tracks are edited again. Many tapes have no useful titles; then the button simply doesn't appear.
+- **Extra files** (more files than tracks) are listed below the tracks and aren't tagged. **Extra tracks** show "No file in this position".
+- **Unreadable files** keep their place in the order but aren't written.
+- **Title matching** ([`src/shared/audio-match.ts`](../src/shared/audio-match.ts)), which _Line up by titles_ uses to pair a file's current title with a setlist song. Old titles that differ aren't flagged: in a tagging app they're expected to.
+  - _Similarity_ ignores case, punctuation, accents and filler words.
+  - It accepts subsets: "You Ain't Woman Enough" matches "…(to Take My Man)".
+  - It tolerates one typo per word of five or more letters: "Unclde" matches "Uncle".
+  - Titles scoring below 0.6 count as different songs.
+
+- **Track numbers shown:** each file's own number comes from the `TRACKNUMBER`/`DISCNUMBER` tags, or failing that the file name (`d1t03`, `1-03`, `03 Title`, `t03`). Combined numbers such as `TRACKNUMBER=302` (disc 3, track 2) are decoded. These are shown for reference only; the written numbers follow the track list.
+- **Count check:** a banner warns when the folder's file count differs from the setlist's track count, and **Write** then asks you to confirm (**Go back** / **Write anyway**), explaining which files or tracks will be left out.
+
+## 6. Comparing and writing tags
+
+The bar pinned above the player says how many values will change in how many files. **Review & write** ([`ReviewDialog.tsx`](../src/renderer/src/audio-export/ReviewDialog.tsx)) lists each field with how many files it changes, and each file's changes (the new value, then the current one struck through), each with its own tick; then renaming, the Mp3tag text file, and the write button with its progress and each file's result.
+
+- **Fields written:** TITLE, TRACKNUMBER, TRACKTOTAL, DISCNUMBER, DISCTOTAL, ALBUM, ARTIST, ALBUMARTIST, DATE (`yyyy-mm-dd`, or as much as is known) and GENRE.
+- **Choosing fields:** every field starts ticked, except **Album**, **Date** and **Genre** in files that already have them, so values you chose aren't overwritten unless you tick them. Files that turn up after **Reload** get the same defaults; files already shown keep your choices. Each field, file and value has a tick, with **Tick all** and **Only changed**.
+- **Removing a tag:** a blank value means "remove this tag".
+- **Renaming files** ([`src/shared/file-names.ts`](../src/shared/file-names.ts)): tick **Rename files when writing** and edit the **Name pattern**, which starts as `<track number> <artist> <track name>`. Each `<field>` is replaced by the file's new value, and the angle brackets aren't kept, so a file becomes e.g. `01 Grateful Dead Minglewood.flac`. The fields are `<track number>` (padded to two digits), `<track name>`, `<artist>`, `<disc>`, `<album>` and `<date>`, and the extension is kept. Characters that Windows, macOS or Linux don't allow in file names are dropped or replaced (`:` becomes ` -`, `/` becomes `-`). A preview lists every new name, and writing is blocked while two files would get the same name or a new name belongs to another file in the folder. Files are renamed after their tags are written; a file whose tags failed keeps its name. The main process never replaces an existing file, and moves files to temporary names first, so names can be swapped among the files being renamed. The option and the pattern are remembered.
+- **Other tags are kept:** tags the app doesn't manage (comments, composer, Roon tags…) and cover art are left untouched.
+
+**Format detection** ([`src/main/audio/detect.ts`](../src/main/audio/detect.ts)) reads each file's first bytes: `fLaC`, MPEG or ADTS sync words (also after an ID3 tag), or an MP4 `ftyp`. It falls back to the extension. If the two disagree, the content wins and the file is flagged, e.g. _"Named .mp3 but contains FLAC audio."_
+
+**Tag formats** (one module each in [`src/main/audio/`](../src/main/audio/)):
+
+| Module    | Files                        | Tags                                | Notes                                                                                                                                                                                                                                                                                                               |
+| --------- | ---------------------------- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `flac.ts` | `.flac`                      | Vorbis comments                     | Our own reader/writer. It replaces only the comment block, reuses padding so the file size barely changes, and keeps every other block (pictures, seek tables, cue sheets) and any ID3 prefix.                                                                                                                      |
+| `id3.ts`  | `.mp3`, raw ADTS `.aac`      | ID3v2.3 (v2.4 kept if already used) | Written with node-taglib-sharp. Dates use `TYER` + `TDAT` in the spec's **DDMM** order (the library would write MMDD); v2.4 files get `TDRC`. Artist, album artist and composer are read and written whole, so **AC/DC** isn't split on ID3v2.3's "/" separator. No ID3v1 tag is added if the file didn't have one. |
+| `mp4.ts`  | `.m4a`, `.mp4` (AAC or ALAC) | iTunes-style atoms                  | Written with node-taglib-sharp; the date goes in `©day`. If a file has no `udta` box (the library crashes on those), an empty `udta/meta/ilst` is added first and every `stco`/`co64` chunk offset is moved so the audio is still found.                                                                            |
+
+## Playing a track
+
+Each file has a ▶ button in the table, and the playing file's row is highlighted. The player bar docked at the bottom of the window has play/pause, a position slider with times, **+30s**, **Next file**, **Stop** and _Play next file automatically_. One file plays at a time.
+
+- **How files reach the player:** the page is sandboxed and can't read files, so the main process serves them through a private URL scheme, `setscribe-audio://folder/<file name>` ([`track-protocol.ts`](../src/main/track-protocol.ts)). It serves only audio files directly in the folder you picked, rejects anything else, including other paths or files, with 404, and supports byte ranges so seeking works. The page's Content Security Policy allows that scheme for media only.
+- **Formats:** FLAC, MP3, AAC and AAC in M4A play. Apple Lossless (ALAC) can't be played by Electron's built-in Chromium; the player says so if you try.
+- **Writing while playing:** playback stops before tags are written (Windows can't replace a file that's open), and after writing the player fetches files afresh.
+
+## Safety
+
+Every write goes through [`safe-write.ts`](../src/main/audio/safe-write.ts):
+
+1. **Build a temporary copy** next to the original. FLAC is rewritten as a stream; the other formats are copied and then edited.
+2. **Check it:**
+   - FLAC: the size must equal the new header plus the original audio.
+   - MP3, AAC and M4A: every written field must read back exactly as intended.
+3. **Swap it in,** with the original's permissions, by renaming it over the original.
+
+Any failure removes the temp file and leaves the original byte-for-byte unchanged. The audio data itself is never decoded or re-encoded.
+
+## Text export
+
+The text export is UTF-8 with a BOM and CRLF line endings, so Mp3tag on Windows reads non-ASCII titles correctly. A `|` inside a field becomes `/`, and line breaks become spaces, so each row always has five columns.
+
+See also [Setlist text files](setlist-text-files.md) and the [project layout](project-layout.md).

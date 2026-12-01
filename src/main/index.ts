@@ -1,6 +1,6 @@
 import { dirname, join } from 'node:path'
 import { app, BrowserWindow, protocol, safeStorage, screen, session, shell } from 'electron'
-import icon from '../../build/icon.png?asset'
+import icon from '../../packaging/icon.png?asset'
 import { KEY_NEEDED } from '../shared/ipc'
 import type { KeyNeededReason } from '../shared/types'
 import { ApiKeyStore, storeKeyOptions, systemCrypto, verifyApiKey } from './api-key'

@@ -21,10 +21,8 @@ Copyright © 2026 Steve Sak. SetScribe is free software under the GNU General Pu
 - [Packaging a standalone app](#packaging-a-standalone-app)
 - [Docker](#docker)
 - [Server deployment](#server-deployment)
-- [How it works](#how-it-works)
-- [Project layout](#project-layout)
+- [Documentation](#documentation): how it works, setlist text files, project layout, troubleshooting
 - [Testing](#testing)
-- [Troubleshooting](#troubleshooting)
 - [License](#license)
 
 ---
@@ -41,7 +39,7 @@ The header holds the folder (**Choose folder…**, **Recent folders…**, **Relo
 1. **Open the show's folder** with **Choose folder…**. The dialog starts beside the last folder you opened, and **Recent folders…** reopens one directly. **Reload** reads the files again (after you've changed them in another program), keeping your edits. The folder's files and their tags show at once, one row per file; click a file's ▶ to listen. The player is docked at the bottom of the window, plays the next file when one ends, and **+30s** skips past crowd noise.
 2. **Choose where the new tags come from.** Two choices sit above the table:
    - **Search setlist.fm** opens the search in a dialog, filled in from the folder (the band from the files' artist tags or the folder name, `gd85-09-03…` → Grateful Dead; the date from the files' date tags or the folder name), ready for you to check and click **Find shows**. Nothing is searched until you do. No date browses every year the band played; a year (`1977`) or year and month (`1977-05`) lists those shows; a full date (`1977-05-08`) finds that day's show. If one show is found it opens straight away; otherwise click **Open** on the one you want. An ambiguous band name ("grateful") gives you a list of bands to choose from. Closing the dialog keeps your search for next time.
-   - **Open text file** opens a file chooser in the folder with the most likely setlist text file selected (such as an etree.org info file; of several, the one whose track count best fits the files), and fills the tags in from the one you choose: track titles from its list, the date, venue and city from its header. See [Setlist text files](#setlist-text-files-srcsharedsetlist-textts).
+   - **Open text file** opens a file chooser in the folder with the most likely setlist text file selected (such as an etree.org info file; of several, the one whose track count best fits the files), and fills the tags in from the one you choose: track titles from its list, the date, venue and city from its header. See [Setlist text files](docs/setlist-text-files.md).
    - Or just type over the files' own tags, which is what you see when the folder opens.
 
    Once a show or text file is used, the choices fold into one line naming it, with **Line up by titles** and **Change source**. If the show doesn't fit the album title format `yyyy-mm-dd Venue - City, State`, you're asked for a title. setlist.fm doesn't know the genre, so the one your files share is kept.
@@ -189,7 +187,7 @@ What ends up in the package: the built `out/` folder, `package.json`, and the ru
 - **Build on the target OS** where you can. macOS `.dmg` files can only be built (and signed) on macOS.
 - **Windows installer:** a setup wizard. It asks whether to install for just you (no admin rights needed; default folder `%LOCALAPPDATA%\Programs\setscribe`) or for all users (admin; `C:\Program Files\setscribe`), and lets you change the folder. It adds Start menu and desktop shortcuts and an uninstaller. Settings and recent folders are kept separately in `%APPDATA%\setscribe`, and uninstalling leaves them. The options are in the `nsis` key of package.json.
 - **Windows from WSL:** to build the Windows installer from a WSL checkout, run `npm install` and `npm run dist` from a Windows shell in a Windows-side copy of the repo. Cross-building Windows targets on Linux requires Wine.
-- **No app icon yet:** add `build/icon.png` (512×512), and `build/icon.ico` / `build/icon.icns` for Windows / macOS. `directories.buildResources` already points at `build/`.
+- **App icon:** [`packaging/icon.png`](packaging/icon.png) (1024 px, rendered from [`icon.svg`](packaging/icon.svg) by `npm run icon`); electron-builder makes the Windows and macOS icons from it. `directories.buildResources` points at `packaging/`.
 - **Unsigned builds:** builds are unsigned, so Windows SmartScreen and macOS Gatekeeper will warn. Signing needs a code-signing certificate configured in electron-builder.
 - **Metadata:** `author` and `license` are set in `package.json`; a fuller `description` would help Linux `.deb`/`.rpm` targets.
 
@@ -201,7 +199,7 @@ Remember that the packaged app still needs `SETLISTFM_API_KEY` in its environmen
 
 **Installing Docker (WSL):** run [`scripts/install-docker-wsl.sh`](scripts/install-docker-wsl.sh) as your normal user (it asks for your sudo password). It installs Docker Engine inside WSL from Docker's repository (after checking the signing key's fingerprint), starts it with systemd, sets rotating logs, and adds you to the `docker` group; `--dry-run` shows what it would do. Docker Engine in WSL is preferred over Docker Desktop here: the run script passes WSLg's display and sound through from your distro. Don't use both at once. Note that `docker` group members can get root on that Linux.
 
-A [`Dockerfile`](docker/Dockerfile) builds and runs the app in containers, so nothing but Docker is needed on the machine. It's a desktop app, so the container shows its window on your display (WSLg on Windows 11, or X11 on Linux) and plays sound through PulseAudio.
+A [`Dockerfile`](packaging/docker/Dockerfile) builds and runs the app in containers, so nothing but Docker is needed on the machine. It's a desktop app, so the container shows its window on your display (WSLg on Windows 11, or X11 on Linux) and plays sound through PulseAudio.
 
 | Command                                                          | What it does                                                                                                               |
 | ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
@@ -221,7 +219,7 @@ A [`Dockerfile`](docker/Dockerfile) builds and runs the app in containers, so no
 - **X11 on Linux:** allow the container to connect once per session with `xhost +SI:localuser:$(id -un)`. Sound works when PulseAudio (or PipeWire's Pulse server) is running for your user.
 - **Sandbox:** Chromium's own sandbox needs kernel privileges Docker doesn't grant, so the container runs Electron with `--no-sandbox`. The container is the isolation boundary instead. The page still runs with context isolation and a locked-down preload bridge.
 
-Files: [`docker/Dockerfile`](docker/Dockerfile), [`docker/Dockerfile.dockerignore`](docker/Dockerfile.dockerignore) (keeps `node_modules`, builds, `.git` and any `env.sh`/`.env` files out of the build context; BuildKit reads it because it sits beside the Dockerfile), [`docker/entrypoint.sh`](docker/entrypoint.sh), [`scripts/docker-build.sh`](scripts/docker-build.sh), [`scripts/docker-run.sh`](scripts/docker-run.sh).
+Files: [`packaging/docker/Dockerfile`](packaging/docker/Dockerfile), [`packaging/docker/Dockerfile.dockerignore`](packaging/docker/Dockerfile.dockerignore) (keeps `node_modules`, builds, `.git` and any `env.sh`/`.env` files out of the build context; BuildKit reads it because it sits beside the Dockerfile), [`packaging/docker/entrypoint.sh`](packaging/docker/entrypoint.sh), [`scripts/docker-build.sh`](scripts/docker-build.sh), [`scripts/docker-run.sh`](scripts/docker-run.sh).
 
 ---
 
@@ -236,257 +234,20 @@ Files: [`docker/Dockerfile`](docker/Dockerfile), [`docker/Dockerfile.dockerignor
 What _can_ run on a server:
 
 - **Building installers on a build server or CI:** `npm ci && npm test && npm run dist` on runners for each OS (Windows, macOS, Linux), keeping the files under `dist/` as build artifacts. The tests don't need network access or an API key.
-- **Tagging files that live on a NAS or file server:** run the desktop app on a workstation that has the share mounted, and choose the folder on the share. Writes are safe over network shares (see [Safety](#safety)). The app does need write permission on the folder, because it creates a temporary file there.
+- **Tagging files that live on a NAS or file server:** run the desktop app on a workstation that has the share mounted, and choose the folder on the share. Writes are safe over network shares (see [Safety](docs/how-it-works.md#safety)). The app does need write permission on the folder, because it creates a temporary file there.
 
 Running it headless (for example as a scheduled job on a server) isn't supported. Electron needs a display, and lining tracks up with files and choosing fields are manual steps. The core logic is in plain TypeScript modules that don't depend on the UI (`src/main/audio/`, `src/main/setlistfm/`, `src/shared/`), so a command-line or service front end could be built on them.
 
 ---
 
-## How it works
+## Documentation
 
-### Architecture
+More detail lives in [`docs/`](docs/):
 
-Electron runs two kinds of process, and this app keeps privileged work in the main one:
-
-```
-┌──────────────── Renderer (React, sandboxed web page) ────────────────┐
-│ App → header (FolderBar), TagEditor (SourceBar, SharedFields,         │
-│       LineUpTable, ReviewDialog), FinderDialog (ShowFinder), PlayerBar │
-│ Calls window.api.* only                                               │
-└──────────────────────────────┬───────────────────────────────────────┘
-        preload: contextBridge exposes window.api; every call goes
-        through the typed IPC contract in shared/ipc.ts
-┌──────────────────────────────┴───────────────────────────────────────┐
-│ Main process (Node)                                                   │
-│ ipc/: checks each call's arguments (zod), runs the handler, and       │
-│       returns { ok, value } or { ok: false, message }                 │
-│ setlistfm/: SetlistService (client with pacing, cache, lookups)       │
-│ audio-folder.ts: AudioFolderSession (the picked folder, writes)       │
-│ text-export.ts: the Mp3tag file                                       │
-│ audio/: format detection and tag reading/writing                      │
-└───────────────────────────────────────────────────────────────────────┘
-```
-
-- **The page can't touch the disk directly.** It runs in Electron's sandbox with `contextIsolation` on, and can only ask the main process to do the specific things `window.api` offers.
-- **Every request is checked at the boundary.** Each IPC channel's arguments are validated against a schema ([`src/main/ipc/schemas.ts`](src/main/ipc/schemas.ts)) before any handler runs, and failures come back as plain messages rather than Electron's wrapped errors.
-- **The API key stays in the main process.**
-- **Writes are restricted to the folder you picked** in the folder dialog, and only to audio files the main process found there.
-- **Links open in your browser,** and only `http(s)` and `mailto` links are followed.
-
-### 1. Finding the show ([`src/main/setlistfm/`](src/main/setlistfm/), [`ShowFinder.tsx`](src/renderer/src/ShowFinder.tsx))
-
-- **Band:** _Grateful Dead_ uses a built-in MusicBrainz ID. Other bands are found with setlist.fm's artist search (`/search/artists`, sorted by relevance).
-  - **Picked automatically** only when exactly one band's name matches what you typed (ignoring case, punctuation and a leading "The") _and_ setlist.fm ranks it first. "phish" goes straight to Phish.
-  - **Otherwise you choose** from a list, with exact name matches first and setlist.fm's description of each band ("English rock band", "Grateful Dead tribute band"). "grateful" matches a tribute band called _Grateful_, so you're asked.
-  - **Page 2 is checked too** when page 1 has no exact name match ("the band" finds _The Band_ there). **More bands…** loads further pages.
-- **Date:** typed as `yyyy`, `yyyy-mm` or `yyyy-mm-dd` (single-digit months and days are accepted); anything else is refused before searching.
-- **Filled in from the folder** ([`src/shared/folder-hints.ts`](src/shared/folder-hints.ts)), when a folder is chosen; nothing is searched until you click **Find shows**.
-  - **Band:** the files' `ARTIST` (else `ALBUMARTIST`) tag that most files share; otherwise the folder name, either a written-out name before the date ("Grateful Dead - 1985-09-03") or a known taper abbreviation (`gd`, `jgb`, `jg`, `ph`, `abb`, `wsp`, `dmb`, `sci`, `lf`, `rd`, `phil`, `nrps`, `dso`).
-  - **Date:** the files' `DATE` tag (`1985-09-03`, `1985/09/03`, `1985-09` or `1985`) or a date in the folder name (`gd85-09-03`, `1985.09.03`, `ph1997_11_22`), whichever is more specific (tags on a tie). Two-digit years up to this year's are 20xx, the rest 19xx.
-  - Choosing a folder always starts over: any open show is closed, and the search is filled in only from the new folder (an earlier search is cleared). If the folder suggests nothing, the search starts empty and doesn't run.
-  - **Full date:** `/search/setlists?artistMbid=…&date=dd-MM-yyyy`, listed like any other search.
-  - **Year or year and month:** every page of `/search/setlists?artistMbid=…&year=yyyy`, filtered to the month, oldest first.
-  - **No date:** the first and last years come from the newest and oldest pages of `/artist/{mbid}/setlists` (two requests). Each year is then counted in the background with one request, and years with no shows are hidden (for the Grateful Dead, 1996–2014). Expanding a year lists its shows, oldest first.
-- **Opening a show:** a search that finds a single show opens it straight away; otherwise you click **Open**. The list then folds away behind **Choose another show**. Each new search closes the open show (and any unsaved edits to it). Opening uses the copy already fetched for the list, otherwise `/setlist/{id}`.
-- **Pacing:** setlist.fm allows about 2 requests a second, so requests are spaced at least 550 ms apart. Requests you're waiting for go ahead of background year counts, and a _429 Too Many Requests_ is retried once after a pause.
-- **Caching:** everything fetched is kept for the session, so browsing back and forth costs no extra requests.
-- **Track numbers:** songs are numbered continuously across sets (1…N).
-- **Disc numbers:** each new set starts a new disc, and encores stay on the previous set's disc.
-- **Networking:** requests go through Electron's `net.fetch` (Chromium networking). That means IPv4/IPv6 fallback, system proxies and a 15-second timeout. It sends `Accept-Language: en`, because setlist.fm rejects locales such as `en-US` with _406_.
-- **Errors:** 404 means "no results". Other errors become plain-language messages (bad key, rate-limited, offline, timed out, setlist.fm down).
-
-### Setlist text files ([`src/shared/setlist-text.ts`](src/shared/setlist-text.ts))
-
-Recordings traded on etree.org and the Live Music Archive usually come with a text file describing the show. Their layout varies from taper to taper, so the parser reads what it can and leaves the rest:
-
-- **Which file:** when a folder is opened, its `.txt` files (up to 40, each under 512 KB) are read, as UTF-8 or, if that isn't valid, Windows-1252 ([`setlist-files.ts`](src/main/setlist-files.ts)). Those that list tracks are ranked by how well their track count fits the audio files, and **Open text file** opens the file chooser with the best one selected (or none, if no file lists a setlist). Checksum and `shntool` length listings list no tracks, so they're never preselected. Any file can be chosen; only that file is read.
-- **Track lines:** a number, then the title: `d1t01 - Title`, `s1t01 - Title`, `101-d1t01 - Title`, `101 - Title`, `01 - Title`, `1. Title`, `1) Title` or `01 Title`. Only lines numbered the way most of them are count, so numbered notes ("1) Traffic was confirmed…") and checksum or length lines are left out. When notes mention a track again ("d1t02 - removed click"), the first line wins.
-- **Titles** lose their times (`4:23`, `(4:59)`, `[5:53]`), segue marks (`->`, `>`, `//`, `*`, `%`, `#`) and encore markers (`[enc]`, `E:`, `Encore:`).
-- **Header:** labelled lines win (`Band:`, `Date:`, `Venue:`, `Location:`, `City`, `State`). Otherwise the date is found in any common form (`November 06, 1977`, `11/6/77`, `1977-11-06`), not counting release or seeding dates. The artist is on the line before it, or before it on the same line. The venue and `City, ST` follow it, or come just before it. A place needs a two-letter state, a US state, a Canadian province or a country, so `Cotterrell Gym, Colgate University` stays part of the venue.
-- **Pairing** ([`album.ts`](src/renderer/src/album.ts)): when at least 80% of the listed tracks name a disc and track (`d1t03`, `s2t01`, `103`) that matches a file's name, each goes beside that file. Otherwise they pair in order, so a list numbered by set isn't forced onto files numbered by disc. Each track takes its file's disc. Files the text has no track for keep their own title, tracks left over go at the end, and tuning or crowd tracks are counted as other tracks, not songs.
-- **Album title:** built as for a setlist.fm show; if the text lacks the venue, city or state, you're asked for it. The artist and date fall back to the files' tags or the folder name.
-
-On a collection of 952 Grateful Dead recordings, the chosen file lists exactly as many tracks as the folder has files for 850 of them, and the date, venue and city are found for over 90%.
-
-### 2. Album title ([`src/shared/album-title.ts`](src/shared/album-title.ts))
-
-- **Format:** `yyyy-mm-dd Venue - City, State`, e.g. `1977-05-08 Barton Hall, Cornell University - Ithaca, NY`.
-- **When you're asked instead:** if there's no state (common outside the US), no city, an "Unknown Venue", a venue name already containing " - ", or a date that isn't valid, the app asks you for the title. The suggestion it prefills falls back to the country where the state is missing.
-
-### 3. Editing ([`TagEditor.tsx`](src/renderer/src/TagEditor.tsx), [`LineUpTable.tsx`](src/renderer/src/audio-export/LineUpTable.tsx), [`SharedFields.tsx`](src/renderer/src/audio-export/SharedFields.tsx))
-
-Whatever the source, the tags become one editable album, and both the write and the Mp3tag text file use the edited version.
-
-- **Shared values:** album, artist, album artist, date and genre are kept once for the album, and any track can have its own value instead (editing a shared field in a row). The strip shows the value every row has, or _Mixed_; **Apply to all rows** sets the album's value and drops the rows' own. When a folder opens, a file whose album, artist or other shared tag differs from the rest keeps its own (dates are compared as the date box reads them, so `1977/05/08` matches `1977-05-08`).
-- **Track list:** edit titles and disc numbers (Enter in a title moves to the next one with its text selected, Shift+Enter to the one before), add and delete tracks, and reorder them by dragging a row's handle (mouse, touch or pen) or with ↑/↓ on the focused handle. A line shows where the track will land; Escape cancels a drag.
-- **Row actions:** _Insert above_ adds an empty row at that point; _Duplicate_ copies a track just below itself (for a song split across two files). The new row's title box takes the cursor.
-- **Columns** ([`columns.ts`](src/renderer/src/audio-export/columns.ts)): the title always shows; Track, Track total, Disc, Disc total, Album, Artist, Album artist and Date show by default, and Genre can be added. The choice and order are remembered.
-- **Numbering:** track numbers always follow list order. Tracks titled tuning, crowd and the like are counted as other tracks, not songs.
-- **Stable ids:** each track has an id that never changes, so React keeps rows (and focus) steady while you edit and reorder.
-- **Writing waits for a complete album:** it's blocked while a track has no album title, there are no tracks, or a track has no title. Editing stays open.
-
-### 4. Choosing the folder ([`src/main/recent-folders.ts`](src/main/recent-folders.ts))
-
-- The last 10 folders opened are remembered in `recent-folders.json` in the app's user-data folder (e.g. `~/.config/setscribe` on Linux, `%APPDATA%\setscribe` on Windows). Folders that no longer exist are left out of the menu. On first start, a list saved under one of the app's earlier names (`setsage`, `setwise` or `setlistapp`, newest first) is copied over.
-- **Recent folders…** reopens one without the dialog. The main process only opens folders that are in that list, so the page can't ask for an arbitrary path.
-- **Reload** rescans the open folder (the same rescan that runs after writing tags). The open show, its line-up and the search are kept; files are paired by position as before.
-- The folder dialog starts in the parent of the last folder opened, since shows usually sit side by side.
-- On Windows and macOS the folder is also added to the system's recent items. The Linux (GTK) dialog's own _Recent_ list doesn't include folders chosen this way, hence the app's own menu.
-
-### 5. Pairing audio files with tracks ([`src/renderer/src/audio-export/pairing.ts`](src/renderer/src/audio-export/pairing.ts))
-
-Pairing is by position: your files are listed on the left of the track list in folder order (natural file-name order), and **track N is written to file N**. Nothing is guessed, so you always see exactly what goes where.
-
-- **Lining up by hand:** drag a track (or press ↑/↓ on its handle) to move it beside the right file. Insert rows for files that aren't songs; duplicate a song that's split across two files.
-- **Listening:** ▶ on a file's row plays it, and that row is highlighted. The player has **+30 s** (to skip crowd noise), **Next file**, and _Play next file automatically_ (on by default; unreadable files are skipped).
-- **Line up by titles** ([`lineup.ts`](src/renderer/src/audio-export/lineup.ts)): offered only when the files' existing titles match at least half the songs (and at least two). The titles are aligned with the setlist like a diff, never out of order. Between matches, files titled tuning, crowd and the like get rows of their own; other files pair with the songs in between when the counts agree, and otherwise get rows titled from the file (e.g. both parts of a split song). Songs no file was found for move to the end. New rows take the disc of the song after them. **Undo line-up** puts the tracks back, until the tracks are edited again. Many tapes have no useful titles; then the button simply doesn't appear.
-- **Extra files** (more files than tracks) are listed below the tracks and aren't tagged. **Extra tracks** show "No file in this position".
-- **Unreadable files** keep their place in the order but aren't written.
-- **Title matching** ([`src/shared/audio-match.ts`](src/shared/audio-match.ts)), which _Line up by titles_ uses to pair a file's current title with a setlist song. Old titles that differ aren't flagged: in a tagging app they're expected to.
-  - _Similarity_ ignores case, punctuation, accents and filler words.
-  - It accepts subsets: "You Ain't Woman Enough" matches "…(to Take My Man)".
-  - It tolerates one typo per word of five or more letters: "Unclde" matches "Uncle".
-  - Titles scoring below 0.6 count as different songs.
-
-- **Track numbers shown:** each file's own number comes from the `TRACKNUMBER`/`DISCNUMBER` tags, or failing that the file name (`d1t03`, `1-03`, `03 Title`, `t03`). Combined numbers such as `TRACKNUMBER=302` (disc 3, track 2) are decoded. These are shown for reference only; the written numbers follow the track list.
-- **Count check:** a banner warns when the folder's file count differs from the setlist's track count, and **Write** then asks you to confirm (**Go back** / **Write anyway**), explaining which files or tracks will be left out.
-
-### 6. Comparing and writing tags
-
-The bar pinned above the player says how many values will change in how many files. **Review & write** ([`ReviewDialog.tsx`](src/renderer/src/audio-export/ReviewDialog.tsx)) lists each field with how many files it changes, and each file's changes (the new value, then the current one struck through), each with its own tick; then renaming, the Mp3tag text file, and the write button with its progress and each file's result.
-
-- **Fields written:** TITLE, TRACKNUMBER, TRACKTOTAL, DISCNUMBER, DISCTOTAL, ALBUM, ARTIST, ALBUMARTIST, DATE (`yyyy-mm-dd`, or as much as is known) and GENRE.
-- **Choosing fields:** every field starts ticked, except **Album**, **Date** and **Genre** in files that already have them, so values you chose aren't overwritten unless you tick them. Files that turn up after **Reload** get the same defaults; files already shown keep your choices. Each field, file and value has a tick, with **Tick all** and **Only changed**.
-- **Removing a tag:** a blank value means "remove this tag".
-- **Renaming files** ([`src/shared/file-names.ts`](src/shared/file-names.ts)): tick **Rename files when writing** and edit the **Name pattern**, which starts as `<track number> <artist> <track name>`. Each `<field>` is replaced by the file's new value, and the angle brackets aren't kept, so a file becomes e.g. `01 Grateful Dead Minglewood.flac`. The fields are `<track number>` (padded to two digits), `<track name>`, `<artist>`, `<disc>`, `<album>` and `<date>`, and the extension is kept. Characters that Windows, macOS or Linux don't allow in file names are dropped or replaced (`:` becomes ` -`, `/` becomes `-`). A preview lists every new name, and writing is blocked while two files would get the same name or a new name belongs to another file in the folder. Files are renamed after their tags are written; a file whose tags failed keeps its name. The main process never replaces an existing file, and moves files to temporary names first, so names can be swapped among the files being renamed. The option and the pattern are remembered.
-- **Other tags are kept:** tags the app doesn't manage (comments, composer, Roon tags…) and cover art are left untouched.
-
-**Format detection** ([`src/main/audio/detect.ts`](src/main/audio/detect.ts)) reads each file's first bytes: `fLaC`, MPEG or ADTS sync words (also after an ID3 tag), or an MP4 `ftyp`. It falls back to the extension. If the two disagree, the content wins and the file is flagged, e.g. _"Named .mp3 but contains FLAC audio."_
-
-**Tag formats** (one module each in [`src/main/audio/`](src/main/audio/)):
-
-| Module    | Files                        | Tags                                | Notes                                                                                                                                                                                                                                                                                                               |
-| --------- | ---------------------------- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `flac.ts` | `.flac`                      | Vorbis comments                     | Our own reader/writer. It replaces only the comment block, reuses padding so the file size barely changes, and keeps every other block (pictures, seek tables, cue sheets) and any ID3 prefix.                                                                                                                      |
-| `id3.ts`  | `.mp3`, raw ADTS `.aac`      | ID3v2.3 (v2.4 kept if already used) | Written with node-taglib-sharp. Dates use `TYER` + `TDAT` in the spec's **DDMM** order (the library would write MMDD); v2.4 files get `TDRC`. Artist, album artist and composer are read and written whole, so **AC/DC** isn't split on ID3v2.3's "/" separator. No ID3v1 tag is added if the file didn't have one. |
-| `mp4.ts`  | `.m4a`, `.mp4` (AAC or ALAC) | iTunes-style atoms                  | Written with node-taglib-sharp; the date goes in `©day`. If a file has no `udta` box (the library crashes on those), an empty `udta/meta/ilst` is added first and every `stco`/`co64` chunk offset is moved so the audio is still found.                                                                            |
-
-### Playing a track
-
-Each file has a ▶ button in the table, and the playing file's row is highlighted. The player bar docked at the bottom of the window has play/pause, a position slider with times, **+30s**, **Next file**, **Stop** and _Play next file automatically_. One file plays at a time.
-
-- **How files reach the player:** the page is sandboxed and can't read files, so the main process serves them through a private URL scheme, `setscribe-audio://folder/<file name>` ([`track-protocol.ts`](src/main/track-protocol.ts)). It serves only audio files directly in the folder you picked, rejects anything else, including other paths or files, with 404, and supports byte ranges so seeking works. The page's Content Security Policy allows that scheme for media only.
-- **Formats:** FLAC, MP3, AAC and AAC in M4A play. Apple Lossless (ALAC) can't be played by Electron's built-in Chromium; the player says so if you try.
-- **Writing while playing:** playback stops before tags are written (Windows can't replace a file that's open), and after writing the player fetches files afresh.
-
-### Safety
-
-Every write goes through [`safe-write.ts`](src/main/audio/safe-write.ts):
-
-1. **Build a temporary copy** next to the original. FLAC is rewritten as a stream; the other formats are copied and then edited.
-2. **Check it:**
-   - FLAC: the size must equal the new header plus the original audio.
-   - MP3, AAC and M4A: every written field must read back exactly as intended.
-3. **Swap it in,** with the original's permissions, by renaming it over the original.
-
-Any failure removes the temp file and leaves the original byte-for-byte unchanged. The audio data itself is never decoded or re-encoded.
-
-### Text export
-
-The text export is UTF-8 with a BOM and CRLF line endings, so Mp3tag on Windows reads non-ASCII titles correctly. A `|` inside a field becomes `/`, and line breaks become spaces, so each row always has five columns.
-
----
-
-## Project layout
-
-```
-src/
-  main/                      Electron main process (Node)
-    index.ts                 window creation (sandboxed), services, DevTools in dev
-    ipc/
-      index.ts               wires each IPC channel to a service
-      handle.ts              runs a handler: check arguments, return { ok, value | message }
-      schemas.ts             what each channel accepts (zod)
-    setlistfm/
-      index.ts               SetlistService: the lookups the app makes
-      client.ts              SetlistClient: API key, timeout, retries, plain-language errors
-      pacing.ts              Pacer: ~2 requests/second, user requests first
-      cache.ts               SetlistCache: everything fetched, for the session
-      artists.ts             band search
-      shows.ts               year range, year counts, show lists, opening a show
-      convert.ts             setlist.fm data → tracks, show details, summaries
-      api-types.ts           setlist.fm response shapes
-    audio-folder.ts          AudioFolderSession: scan the picked folder, write tags into it
-    recent-folders.ts        remembers recently opened folders (user-data JSON)
-    setlist-files.ts         reads a folder's text files and keeps those with a setlist
-    api-key.ts               the API key: environment, else saved (encrypted) in user data
-    text-export.ts           save the Mp3tag text file
-    track-protocol.ts        serves the picked folder's audio files to the player (setscribe-audio://)
-    audio/
-      index.ts               public API: listAudioFiles, detectFormat, readAudioTags, writeAudioTags
-      types.ts               TagHandler interface every format implements
-      detect.ts              folder listing and content-based format detection
-      flac.ts                FLAC Vorbis comments
-      id3.ts                 MP3 and AAC (ID3v2)
-      mp4.ts                 M4A/MP4 (AAC, ALAC) and the udta/chunk-offset fix
-      taglib.ts              shared node-taglib-sharp plumbing (write to copy, verify)
-      safe-write.ts          temp-file-then-rename replacement
-      bytes.ts               big-endian integer helpers
-    test-utils/              fixtures (FLAC, MP3, AAC, MP4, ID3, setlist.fm) and temp folders
-  preload/                   window.api bridge: typed calls through the IPC contract
-  renderer/src/              React UI (each component's styles in its .module.css)
-    App.tsx                  layout: header with the folder, the tags (or a start panel), player
-    ThemeSwitch.tsx          light/dark toggle (theme.ts remembers the choice)
-    useOpenShow.ts           the open show (or the files' own tags), its edits, the title prompt
-    useApiKeyPrompt.ts       asks for the setlist.fm key at the start and when it's needed
-    FinderDialog.tsx         the setlist.fm search in a dialog that keeps its state while closed
-    ShowFinder.tsx           search form, band picker, browsing (state in finder-state.ts)
-    YearBrowser.tsx          years with show counts, expandable
-    ShowList.tsx             shows in date order with Open buttons
-    TagEditor.tsx            the open folder's tags: source, shared values, table, write bar
-    useTrackDrag.ts          drag (and ↑/↓) to reorder the track list
-    album.ts                 the editable album: shared and per-track values, problems, sources
-    audio-export/            LineUpTable (files beside the tags to write), SharedFields,
-                             SourceBar, ColumnsMenu (columns.ts), ReviewDialog, useTagWriter,
-                             pairing.ts (pure pairing and write summary), lineup.ts (line up
-                             by titles; useLineUp applies and undoes it), useAudioFolder,
-                             useFieldSelection, useTrackPlayer, FileSummary (a file with its
-                             ▶), FileDetails, FolderBar, PairingNotes, LineUpBar,
-                             CountMismatchPrompt, TriStateCheckbox, WriteBar, RenameOptions,
-                             PlayerBar
-    Modal.tsx                dialog used by the title prompt, the count warning and the review
-    icons.tsx                SVG icons
-    errors.ts                plain messages from IPC errors
-    ProblemsNote.tsx         what to fix before exporting
-    TextExport.tsx           Mp3tag rows: preview, copy, save
-    TitlePrompt.tsx          album-title dialog
-    ApiKeyPrompt.tsx         asks for the API key, checks it with setlist.fm and saves it
-    HelpDialog.tsx           the help (? button, F1); HelpTip opens it at a section (help.ts, with useHelpDialog)
-    index.css                shared styles: theme, layout, form controls, utility classes
-  shared/                    pure logic and types used by both sides
-    types.ts                 shared types
-    ipc.ts                   the IPC contract: channels, arguments, results
-    track-url.ts             the player's setscribe-audio:// URLs
-    dates.ts                 the date box, setlist.fm dates
-    album-title.ts           "yyyy-mm-dd Venue - City, State" rules
-    mp3tag.ts                Mp3tag rows
-    audio-match.ts           track numbers from tags and names; title similarity and alignment
-    folder-hints.ts          band and date to search for, from a folder's name and tags
-    setlist-text.ts          reading a setlist text file: tracks, date, venue, place
-    tag-fields.ts            the fields written, comparison helpers
-    text.ts                  plural helpers
-    defaults.ts              the built-in band (Grateful Dead, known without a lookup)
-docker/
-  Dockerfile                 test → build → dist / runtime images (see Docker)
-  Dockerfile.dockerignore    what's kept out of the build context
-  entrypoint.sh              starts the app inside the container
-build/
-  icon.svg                   the app icon: the header's level meter on the dark background
-  icon.png                   1024 px render of it, from which electron-builder makes each platform's icon
-scripts/                     docker-build.sh, docker-run.sh, install-docker-wsl.sh,
-                             set-api-key.sh / .ps1 / .cmd (ask for the key and set it),
-                             make-icon.mjs (npm run icon: renders icon.svg to icon.png with Electron)
-```
+- [How it works](docs/how-it-works.md): architecture, finding the show, the album title, editing, pairing files with tracks, writing tags, playback and safety.
+- [Setlist text files](docs/setlist-text-files.md): the text-file formats read and how their tracks are paired with files.
+- [Project layout](docs/project-layout.md): what each folder and file is for.
+- [Troubleshooting](docs/troubleshooting.md): common messages and their fixes.
 
 ---
 
@@ -499,22 +260,6 @@ There are about 900 Vitest unit tests, with every function covered. `npm run cov
 - **React components** run in jsdom with Testing Library, against a mocked `window.api`. CSS Modules are applied with unscoped class names, so tests can check state classes such as `changed` or `unpaired`.
 
 Tests sit next to the code they cover (`*.test.ts` / `*.test.tsx`). Shared helpers live in `src/main/test-utils/` and `src/renderer/src/test-utils/`.
-
----
-
-## Troubleshooting
-
-| Symptom                                                           | Cause / fix                                                                                                                                                                                |
-| ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| "There’s no setlist.fm API key yet…"                              | You closed the key dialog. Click the key button at the top and enter your key, or set `SETLISTFM_API_KEY` (see [the API key section](#the-setlistfm-api-key)).                             |
-| "setlist.fm rejected the API key"                                 | The key is wrong or revoked; check it on setlist.fm. A saved key: enter a new one in the dialog that opens. A key from `SETLISTFM_API_KEY`: fix the variable, which wins over a saved key. |
-| "Couldn't reach setlist.fm…" / "…didn't answer within 15 seconds" | You're offline, or a firewall or proxy is blocking `api.setlist.fm`.                                                                                                                       |
-| "No shows found for … in/on …"                                    | setlist.fm has no show for that band and date. Check the date, or leave it empty to browse the band's years.                                                                               |
-| `npm run dev`: "Electron uninstall"                               | Electron's binary didn't download: `node node_modules/electron/install.js`.                                                                                                                |
-| WSL: `libnspr4.so: cannot open shared object file`                | `sudo apt install -y libnss3 libnspr4 libasound2t64`                                                                                                                                       |
-| Files pair with the wrong songs                                   | Track N goes into file N. Drag tracks until each sits beside its file; ▶ plays a file to check which song it is.                                                                           |
-| A write fails with "…didn't save correctly"                       | The read-back check caught a value the format couldn't store (e.g. track number 0). The original file is unchanged.                                                                        |
-| A write fails with `EBUSY` / `EPERM`                              | Another program (a player, Roon, Mp3tag) has the file open, or the folder is read-only. Close it and try again.                                                                            |
 
 ---
 
