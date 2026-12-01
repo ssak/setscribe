@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
-import { insertionIndex, movesItem } from '../album'
+import { insertionIndex, movesItem } from './track-list'
 
 /** A drag in progress: the row being dragged and where it would land. */
 export interface DragState {

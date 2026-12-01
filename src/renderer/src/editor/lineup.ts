@@ -3,7 +3,8 @@
 
 import { alignByTitles, isMeaningfulTitle, isNotASongTitle } from '../../../shared/audio-match'
 import type { AudioFileInfo } from '../../../shared/types'
-import { nextTrackId, type EditableTrack } from '../album'
+import type { EditableTrack } from '../album'
+import { nextTrackId } from './track-list'
 
 /** A suggested track list and how many songs the titles placed. */
 export interface LineUp {
