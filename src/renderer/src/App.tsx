@@ -35,7 +35,7 @@ interface FinderSetup {
 /**
  * The whole app: a header with the steps, a sidebar with the folder (its
  * files can be played straight away), and a main area that shows either the
- * search for the show on setlist.fm (filled in from the folder and run) or,
+ * search for the show on setlist.fm (filled in from the folder) or,
  * once a show is open, the show with the setlist lined up beside the folder's
  * files, ready to write the tags (or save an Mp3tag text file instead).
  * "Change show" goes back to the search without closing the show.

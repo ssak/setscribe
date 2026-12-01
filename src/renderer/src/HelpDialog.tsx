@@ -17,25 +17,30 @@ const CONTENT: Record<HelpTopic, React.JSX.Element> = {
         <li>
           <strong>Choose the show’s folder</strong> in the sidebar (<em>Choose folder…</em>, or{' '}
           <em>Recent folders…</em>). Its audio files are listed at once; click a file’s ▶ to listen.
-          The player at the bottom has <em>+30s</em> to skip crowd noise. Changed the files in
-          another program? <em>Reload</em> reads them again without closing the show.
+          The player at the bottom plays the next file when one ends, and has <em>+30s</em> to skip
+          crowd noise. Changed the files in another program? <em>Reload</em> reads them again
+          without closing the show.
         </li>
         <li>
-          <strong>Find the show.</strong> The search is filled in from the folder (the files’ artist
-          and date tags, or a folder name like <code>gd85-09-03</code>); check it and click{' '}
-          <em>Find shows</em>. You can also type a band and a date:
+          <strong>Find the show.</strong> The folder fills in the band and date (from the files’
+          artist and date tags, or a folder name like <code>gd85-09-03</code>), and a note says
+          where each came from. Nothing is searched yet: check them and click <em>Find shows</em>.
+          You can also search without a folder; <em>Find shows</em> waits until a band is typed. The
+          date can be:
           <ul>
-            <li>no date: browse the band’s years, then expand one to see its shows;</li>
+            <li>empty: browse the band’s years, then expand one to see its shows;</li>
             <li>
               <code>1977</code> or <code>1977-05</code>: every show that year or month;
             </li>
             <li>
-              <code>1977-05-08</code>: that day’s show.
+              <code>1977-05-08</code>: that day’s show (or its early and late shows).
             </li>
           </ul>
           A single match opens by itself; otherwise click <em>Open</em>. If the band name is
-          ambiguous, you choose from a list. <em>Change show</em> goes back to the search without
-          closing the show.
+          ambiguous, you choose from a list. The open show is headed by a ticket with its date,
+          venue and track count. <em>Change show</em> goes back to the search without closing the
+          show, and <em>← Back to …</em> returns to it. A new search, or choosing another folder,
+          closes the open show.
         </li>
         <li>
           <strong>Check the album title.</strong> If the show doesn’t fit{' '}
@@ -50,9 +55,14 @@ const CONTENT: Record<HelpTopic, React.JSX.Element> = {
       <p>
         <strong>No show on setlist.fm?</strong> Choose <em>Edit tags</em>, beside{' '}
         <em>Find shows</em>, to edit and write the tags the files already have, without a setlist.
+        You get a track per file, titled from its title tag (or its name), with tuning and crowd
+        files marked <em>Not a song</em>, and the album, artist, album artist and date the files
+        share (the artist and date otherwise come from the folder name). <em>Find the show</em> goes
+        back to the search. It needs an open folder with audio files in it.
       </p>
       <p>
-        Press <kbd>F1</kbd> to open this help at any time.
+        Press <kbd>F1</kbd> to open this help at any time, or click an ⓘ beside a control to open it
+        at the matching section.
       </p>
     </>
   ),
@@ -64,6 +74,10 @@ const CONTENT: Record<HelpTopic, React.JSX.Element> = {
         guessed, so you always see what goes where.
       </p>
       <ul>
+        <li>
+          <strong>Album details</strong> (album title, artist, album artist and date) are above the
+          table; edit them as needed. They’re written to every file.
+        </li>
         <li>
           <strong>Edit titles</strong> by typing in them. <kbd>Enter</kbd> moves to the next title (
           <kbd>Shift</kbd>+<kbd>Enter</kbd> the one before), ready to type over.
@@ -181,6 +195,15 @@ const CONTENT: Record<HelpTopic, React.JSX.Element> = {
       <dd>Wait a minute and try again.</dd>
       <dt>“No shows found…”</dt>
       <dd>Check the date, or leave it empty to browse the band’s years.</dd>
+      <dt>
+        <em>Find shows</em> is greyed out
+      </dt>
+      <dd>Type a band first; the folder fills it in only when its tags or name give one.</dd>
+      <dt>“There are no audio files…” in a folder</dt>
+      <dd>
+        SetScribe reads FLAC, MP3, AAC and M4A files directly in the chosen folder. Choose the
+        folder that holds the tracks.
+      </dd>
       <dt>Files get the wrong songs</dt>
       <dd>
         Track N is written to file N. Drag tracks until each sits beside its file; ▶ plays a file to

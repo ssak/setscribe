@@ -44,7 +44,7 @@ The header shows how far you've got through the three steps (**Folder**, **Show*
    - **A year (`1977`) or year and month (`1977-05`):** all matching shows, in date order.
    - **A full date (`1977-05-08`):** that day's show (or early and late shows).
 
-   If a search finds exactly one show, it opens straight away; otherwise click **Open** on the one you want. The open show replaces the search in the main area, headed by a ticket with its date, band, album title, venue and track count. **Change show** goes back to the search just as you left it, without closing the show (**← Back to …** returns to it). Each new search closes the show that was open. Choosing another folder starts over: any open show is closed and the search is filled in from that folder and run.
+   If a search finds exactly one show, it opens straight away; otherwise click **Open** on the one you want. The open show replaces the search in the main area, headed by a ticket with its date, band, album title, venue and track count. **Change show** goes back to the search just as you left it, without closing the show (**← Back to …** returns to it). Each new search closes the show that was open. Choosing another folder starts over: any open show is closed and the search is filled in from that folder.
 
    If the band name is ambiguous ("grateful", "genesis"), you choose from a list of bands with setlist.fm's description of each.
 
