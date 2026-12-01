@@ -435,32 +435,52 @@ describe('ShowFinder: starting values', () => {
     expect(screen.getByLabelText('Band')).toHaveValue('Grateful Dead')
   })
 
-  it('searches once straight away when asked, opening nothing while several shows match', async () => {
+  it('doesn’t search until Find shows is clicked, even with values filled in', async () => {
+    const user = userEvent.setup()
     mock.api.setlist.findArtists.mockResolvedValueOnce({ exact: GD, candidates: [] })
     mock.api.setlist.shows.mockResolvedValueOnce([show('a', '1985-09-03'), show('b', '1985-09-03')])
     const onSearch = vi.fn()
-    const onOpen = vi.fn()
     render(
       <ShowFinder
-        onOpen={onOpen}
+        onOpen={vi.fn()}
         onSearch={onSearch}
         initial={{ band: 'Grateful Dead', date: '1985-09-03' }}
-        autoSearch
       />
-    )
-    expect(await screen.findAllByRole('button', { name: /^Open / })).toHaveLength(2)
-    expect(mock.api.setlist.findArtists).toHaveBeenCalledOnce()
-    expect(mock.api.setlist.shows).toHaveBeenCalledWith(GD.mbid, { date: '1985-09-03' })
-    expect(onSearch).toHaveBeenCalledOnce()
-    expect(onOpen).not.toHaveBeenCalled()
-  })
-
-  it('doesn’t search straight away with a date the box rejects', async () => {
-    render(
-      <ShowFinder onOpen={vi.fn()} onSearch={vi.fn()} initial={{ date: '85-9-3' }} autoSearch />
     )
     await act(async () => {})
     expect(mock.api.setlist.findArtists).not.toHaveBeenCalled()
-    expect(screen.getByRole('button', { name: 'Find shows' })).toBeDisabled()
+    expect(onSearch).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: 'Find shows' }))
+    expect(await screen.findAllByRole('button', { name: /^Open / })).toHaveLength(2)
+    expect(mock.api.setlist.shows).toHaveBeenCalledWith(GD.mbid, { date: '1985-09-03' })
+  })
+
+  it('always offers Edit tags beside Find shows, warning when it can’t be used yet', async () => {
+    const user = userEvent.setup()
+    const onEditTags = vi.fn()
+    const blocked = 'Choose a folder first.'
+    const { rerender } = render(
+      <ShowFinder
+        onOpen={vi.fn()}
+        onSearch={vi.fn()}
+        onEditTags={onEditTags}
+        editTagsBlocked={blocked}
+      />
+    )
+    const button = screen.getByRole('button', { name: 'Edit tags' })
+    // Styled like Find shows.
+    expect(button).toHaveClass('primary')
+    expect(screen.queryByRole('alert')).toBeNull()
+    await user.click(button)
+    expect(screen.getByRole('alert')).toHaveTextContent(blocked)
+    expect(onEditTags).not.toHaveBeenCalled()
+
+    // Once it can be used, the warning goes and the button works.
+    rerender(<ShowFinder onOpen={vi.fn()} onSearch={vi.fn()} onEditTags={onEditTags} />)
+    expect(screen.queryByRole('alert')).toBeNull()
+    await user.click(button)
+    expect(onEditTags).toHaveBeenCalledOnce()
+    // It edits tags; it doesn't submit the search.
+    expect(mock.api.setlist.findArtists).not.toHaveBeenCalled()
   })
 })

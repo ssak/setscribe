@@ -1,4 +1,4 @@
-import { useEffect, useReducer, useRef, useState, type FormEvent } from 'react'
+import { useReducer, useRef, useState, type FormEvent } from 'react'
 import { MONTH_NAMES, parseDateQuery } from '../../shared/dates'
 import type { ArtistMatch, DateQuery, LookupResult, ShowSummary } from '../../shared/types'
 import { finderReducer, initialFinderState } from './finder-state'
@@ -33,8 +33,13 @@ interface Props {
   onSearch: () => void
   /** Values to start with (e.g. suggested by the chosen folder) instead of the defaults. */
   initial?: { band?: string; date?: string }
-  /** Search straight away with the starting values (a single match opens by itself). */
-  autoSearch?: boolean
+  /** Edits the folder's own tags instead of a show's (the Edit tags button beside Find shows). */
+  onEditTags?: () => void
+  /**
+   * Why Edit tags can't be used yet (e.g. no folder is open). Clicking it then
+   * shows this as a warning instead of calling `onEditTags`.
+   */
+  editTagsBlocked?: string
   /** Says where the starting values came from, e.g. "Filled in from the folder…". */
   note?: string
 }
@@ -50,7 +55,8 @@ interface Props {
  * @param props.onOpen - Called with the show the user opened.
  * @param props.onSearch - Called when a new search starts.
  * @param props.initial - Band and date to start with.
- * @param props.autoSearch - Search as soon as the finder appears.
+ * @param props.onEditTags - Edits the folder's own tags.
+ * @param props.editTagsBlocked - Why Edit tags can't be used yet, if it can't.
  * @param props.note - Where the starting values came from.
  * @returns The finder.
  */
@@ -58,7 +64,8 @@ export function ShowFinder({
   onOpen,
   onSearch,
   initial,
-  autoSearch = false,
+  onEditTags,
+  editTagsBlocked,
   note
 }: Props): React.JSX.Element {
   const [band, setBand] = useState<string>(initial?.band ?? DEFAULT_BAND.name)
@@ -67,6 +74,10 @@ export function ShowFinder({
   const { stage, openedId, openingId, openError, collapsed } = state
   /** The latest search's id; async work for an older search is dropped. */
   const latestSearch = useRef(0)
+
+  /** Set once Edit tags is clicked while it can't be used; shown until it can. */
+  const [editTagsTried, setEditTagsTried] = useState(false)
+  const editTagsWarning = editTagsTried ? editTagsBlocked : undefined
 
   const query = parseDateQuery(dateText)
   const busy = stage.kind === 'searching'
@@ -204,16 +215,6 @@ export function ShowFinder({
     }
   }
 
-  // Search once on appearing when asked to (e.g. with values from a folder).
-  const searchOnMount = useRef(autoSearch)
-  useEffect(() => {
-    if (!searchOnMount.current) return
-    searchOnMount.current = false
-    void Promise.resolve().then(search)
-    // Only on the first render: later searches are the user's.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
-
   const listProps = { openedId, openingId }
 
   return (
@@ -248,7 +249,23 @@ export function ShowFinder({
         <button type="submit" className="primary" disabled={busy || !query}>
           {busy ? 'Searching…' : 'Find shows'}
         </button>
+        <button
+          type="button"
+          className="primary"
+          onClick={() => {
+            if (editTagsBlocked) setEditTagsTried(true)
+            else onEditTags?.()
+          }}
+          title="No show on setlist.fm? Edit the tags the folder’s files already have."
+        >
+          Edit tags
+        </button>
       </form>
+      {editTagsWarning && (
+        <p className="warning" role="alert">
+          {editTagsWarning}
+        </p>
+      )}
       <p id="date-help" className={query ? 'hint' : 'error'}>
         {query
           ? 'Leave the date empty to browse every year, or give a year (1977), a month (1977-05) or a date (1977-05-08).'

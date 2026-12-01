@@ -91,7 +91,7 @@ export function bandFromFolderName(name: string): string | undefined {
  * @param keys - Tags to look in, in order of preference (e.g. ARTIST, then ALBUMARTIST).
  * @returns The most common non-empty value (the first seen wins a tie), or undefined.
  */
-function commonTag(files: AudioFileInfo[], keys: string[]): string | undefined {
+export function commonTag(files: AudioFileInfo[], keys: string[]): string | undefined {
   for (const key of keys) {
     const counts = new Map<string, number>()
     for (const f of files) {

@@ -73,6 +73,7 @@ export function AlbumPanel({
     <>
       <ShowHero
         show={result.show}
+        fromFolder={result.fromFolder}
         artist={album.artist}
         date={album.date}
         title={album.albumTitle}

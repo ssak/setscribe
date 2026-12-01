@@ -39,7 +39,7 @@ npm run dev   # asks for your setlist.fm API key the first time (see below)
 The header shows how far you've got through the three steps (**Folder**, **Show**, **Tags**) in the middle, and keeps the app's controls apart on the right: help (**?**), the API key, and a light/dark theme toggle. **Help** (the **?** button or <kbd>F1</kbd>) explains each step, lining up, writing and the API key, and lists common problems; the small ⓘ buttons beside the trickier controls open it at the matching section.
 
 1. **Choose the show's folder** in the sidebar on the left (above the main area on narrow windows) with **Choose folder…**. The dialog starts beside the last folder you opened, and **Recent folders…** reopens one directly. **Reload** reads the open folder's files again (after you've changed them in another program) without closing the show. Its files are listed in the sidebar at once; click a file's ▶ to listen. The player is docked at the bottom of the window, plays the next file when one ends, and **+30s** skips past crowd noise.
-2. **Find the show.** The search is filled in from the folder and run for you: the band from the files' artist tags or the folder name (`gd85-09-03…` → Grateful Dead), the date from the files' date tags or the folder name. A note says where each came from. You can also search without a folder, or change the values and click **Find shows**:
+2. **Find the show.** The search is filled in from the folder, ready for you to check and click **Find shows** (nothing is searched until you do): the band from the files' artist tags or the folder name (`gd85-09-03…` → Grateful Dead), the date from the files' date tags or the folder name. A note says where each came from. You can also search without a folder, or change the values first:
    - **No date:** browse every year the band played, then expand a year to see its shows in date order.
    - **A year (`1977`) or year and month (`1977-05`):** all matching shows, in date order.
    - **A full date (`1977-05-08`):** that day's show (or early and late shows).
@@ -49,6 +49,9 @@ The header shows how far you've got through the three steps (**Folder**, **Show*
    If the band name is ambiguous ("grateful", "genesis"), you choose from a list of bands with setlist.fm's description of each.
 
 3. Check the album title. If the show doesn't fit `yyyy-mm-dd Venue - City, State`, you're asked for one.
+
+   **No show on setlist.fm?** **Edit tags**, beside **Find shows**, opens the same editor with the files' own tags instead: a track per file titled from its title tag (or its name), and the album, artist, album artist and date the files share (artist and date otherwise from the folder name). **Find the show** goes back to the search. Without a folder open (or with one that has no audio files), Edit tags says so instead.
+
 4. **Line the setlist up with your files.** Your files are on the left, in folder order, and setlist.fm's tracks on the right; the track in each row is written to the file in that row. Drag tracks, insert or duplicate rows, and tick **Not a song** for tuning or crowd files until each track sits beside its file. When the files' titles match the setlist, **Line up by titles** does this in one click (and can be undone). Edit the album title, artist, album artist, date and track titles as needed.
 5. Choose how to export with **Export as**:
    - **Write to audio files** (the default): click **Write N fields to M files** in the write bar pinned above the player. To check each file's current and new values, or to write only some fields, open **Review changes** first.
@@ -284,7 +287,7 @@ Electron runs two kinds of process, and this app keeps privileged work in the ma
   - **Otherwise you choose** from a list, with exact name matches first and setlist.fm's description of each band ("English rock band", "Grateful Dead tribute band"). "grateful" matches a tribute band called _Grateful_, so you're asked.
   - **Page 2 is checked too** when page 1 has no exact name match ("the band" finds _The Band_ there). **More bands…** loads further pages.
 - **Date:** typed as `yyyy`, `yyyy-mm` or `yyyy-mm-dd` (single-digit months and days are accepted); anything else is refused before searching.
-- **Filled in from the folder** ([`src/shared/folder-hints.ts`](src/shared/folder-hints.ts)), when a folder is chosen with no show open; the search then runs, but nothing opens by itself.
+- **Filled in from the folder** ([`src/shared/folder-hints.ts`](src/shared/folder-hints.ts)), when a folder is chosen; nothing is searched until you click **Find shows**.
   - **Band:** the files' `ARTIST` (else `ALBUMARTIST`) tag that most files share; otherwise the folder name, either a written-out name before the date ("Grateful Dead - 1985-09-03") or a known taper abbreviation (`gd`, `jgb`, `jg`, `ph`, `abb`, `wsp`, `dmb`, `sci`, `lf`, `rd`, `phil`, `nrps`, `dso`).
   - **Date:** the files' `DATE` tag (`1985-09-03`, `1985/09/03`, `1985-09` or `1985`) or a date in the folder name (`gd85-09-03`, `1985.09.03`, `ph1997_11_22`), whichever is more specific (tags on a tie). Two-digit years up to this year's are 20xx, the rest 19xx.
   - Choosing a folder always starts over: any open show is closed, and the search is filled in only from the new folder (an earlier search is cleared). If the folder suggests nothing, the search starts empty and doesn't run.

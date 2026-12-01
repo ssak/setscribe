@@ -22,8 +22,8 @@ const CONTENT: Record<HelpTopic, React.JSX.Element> = {
         </li>
         <li>
           <strong>Find the show.</strong> The search is filled in from the folder (the files’ artist
-          and date tags, or a folder name like <code>gd85-09-03</code>) and run for you. You can
-          also type a band and a date:
+          and date tags, or a folder name like <code>gd85-09-03</code>); check it and click{' '}
+          <em>Find shows</em>. You can also type a band and a date:
           <ul>
             <li>no date: browse the band’s years, then expand one to see its shows;</li>
             <li>
@@ -47,6 +47,10 @@ const CONTENT: Record<HelpTopic, React.JSX.Element> = {
           or save rows for Mp3tag’s <em>Text file → Tag</em> import instead.
         </li>
       </ol>
+      <p>
+        <strong>No show on setlist.fm?</strong> Choose <em>Edit tags</em>, beside{' '}
+        <em>Find shows</em>, to edit and write the tags the files already have, without a setlist.
+      </p>
       <p>
         Press <kbd>F1</kbd> to open this help at any time.
       </p>

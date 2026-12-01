@@ -1,17 +1,15 @@
-// The editable album the UI works on, built from a setlist.fm lookup.
+// The editable album the UI works on, built from a setlist.fm lookup (or
+// from a folder's own tags, when there's no show to look up).
 
-import type { Album, LookupResult, Track } from '../../shared/types'
+import { isMeaningfulTitle, isNotASongTitle } from '../../shared/audio-match'
+import { commonTag, showHints } from '../../shared/folder-hints'
+import type { Album, AudioFileInfo, LookupResult, Track } from '../../shared/types'
 import { renumber } from '../../shared/tag-fields'
 import { noun, plural } from '../../shared/text'
 
 /** A track with a stable id, so rows stay steady while tracks are reordered and deleted. */
 export interface EditableTrack extends Track {
   id: number
-  /**
-   * Set for a file that isn't a song on the setlist (tuning, crowd, banter).
-   * It's still numbered and tagged like any track, so it plays in order.
-   */
-  notSong?: boolean
 }
 
 export interface EditableAlbum extends Album {
@@ -30,9 +28,55 @@ export function albumFromLookup(result: LookupResult, albumTitle: string): Edita
   return {
     albumTitle,
     artist: result.show.artist,
-    albumArtist: result.show.artist,
+    albumArtist: result.albumArtist ?? result.show.artist,
     date: result.show.date,
     tracks: renumber(result.tracks.map((t, i) => ({ ...t, id: i + 1 })))
+  }
+}
+
+/**
+ * Titles a file from its name, for a file whose title tag says nothing: the
+ * name without its extension and any leading track number.
+ *
+ * @param name - The file name, e.g. "01 Loser.flac".
+ * @returns e.g. "Loser"; the whole stem if nothing else is left ("03.flac" → "03").
+ */
+export function titleFromFileName(name: string): string {
+  const stem = name.replace(/\.[^.]+$/, '').trim()
+  return stem.replace(/^\d{1,3}(?:\s*[-._)]\s*|\s+)/, '').trim() || stem
+}
+
+/**
+ * Builds a "show" from a folder's own tags, so its files can be edited and
+ * written when there's no show to find on setlist.fm. Each file gets a track,
+ * in folder order, titled from its title tag or else its name; files titled
+ * tuning, crowd and the like are marked as not songs. The album, artist,
+ * album artist and date are the values the files share, the artist and date
+ * falling back to what the folder's name suggests.
+ *
+ * @param folderName - The folder's name, e.g. "gd77-05-08".
+ * @param files - The folder's files, in folder order.
+ * @returns A lookup result to open like a show, marked with the folder's name.
+ */
+export function lookupFromFiles(folderName: string, files: AudioFileInfo[]): LookupResult {
+  const hints = showHints(folderName, files)
+  const tracks: Track[] = files.map((f) => {
+    const title = isMeaningfulTitle(f.title) ? f.title!.trim() : titleFromFileName(f.name)
+    return {
+      title,
+      track: 0,
+      disc: f.discNumber ?? 1,
+      ...(isNotASongTitle(f.title) ? { notSong: true } : {})
+    }
+  })
+  const albumArtist = commonTag(files, ['ALBUMARTIST'])
+  return {
+    show: { artist: hints.band?.value ?? '', date: hints.date?.value ?? '', venue: '', city: '' },
+    tracks,
+    suggestedTitle: commonTag(files, ['ALBUM']) ?? '',
+    titleIssues: [],
+    ...(albumArtist ? { albumArtist } : {}),
+    fromFolder: folderName
   }
 }
 
