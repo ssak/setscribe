@@ -1,4 +1,4 @@
-// Renders build/icon.svg to build/icon.png (1024×1024, transparent corners),
+// Renders packaging/icon.svg to packaging/icon.png (1024×1024, transparent corners),
 // the image electron-builder makes the Windows, macOS and Linux icons from.
 // Electron draws it, so no image tools need installing:
 //   npm run icon
@@ -8,7 +8,7 @@ import { join } from 'node:path'
 import { app, BrowserWindow } from 'electron'
 
 const SIZE = 1024
-const dir = join(import.meta.dirname, '..', 'build')
+const dir = join(import.meta.dirname, '..', 'packaging')
 
 app.commandLine.appendSwitch('force-device-scale-factor', '1')
 app.disableHardwareAcceleration()
@@ -33,6 +33,6 @@ app.whenReady().then(async () => {
   if (width !== SIZE || height !== SIZE)
     throw new Error(`Rendered ${width}×${height}, not ${SIZE}×${SIZE}`)
   writeFileSync(join(dir, 'icon.png'), image.toPNG())
-  console.log(`Wrote build/icon.png (${width}×${height})`)
+  console.log(`Wrote packaging/icon.png (${width}×${height})`)
   app.quit()
 })

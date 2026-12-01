@@ -14,14 +14,14 @@ IMAGE=${SETSCRIBE_IMAGE:-setscribe:latest}
 
 case "${1:-}" in
   "" | --app)
-    docker build -f docker/Dockerfile --target runtime -t "$IMAGE" .
+    docker build -f packaging/docker/Dockerfile --target runtime -t "$IMAGE" .
     echo "Built $IMAGE. Run it with: scripts/docker-run.sh /path/to/music"
     ;;
   --test)
-    docker build -f docker/Dockerfile --target test -t setscribe:test .
+    docker build -f packaging/docker/Dockerfile --target test -t setscribe:test .
     ;;
   --dist)
-    docker build -f docker/Dockerfile --target dist --output type=local,dest=dist/docker .
+    docker build -f packaging/docker/Dockerfile --target dist --output type=local,dest=dist/docker .
     echo "AppImage written to dist/docker/"
     ;;
   -h | --help)

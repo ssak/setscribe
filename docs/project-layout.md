@@ -1,0 +1,91 @@
+# Project layout
+
+```
+src/
+  main/                      Electron main process (Node)
+    index.ts                 window creation (sandboxed), services, DevTools in dev
+    ipc/
+      index.ts               wires each IPC channel to a service
+      handle.ts              runs a handler: check arguments, return { ok, value | message }
+      schemas.ts             what each channel accepts (zod)
+    setlistfm/
+      index.ts               SetlistService: the lookups the app makes
+      client.ts              SetlistClient: API key, timeout, retries, plain-language errors
+      pacing.ts              Pacer: ~2 requests/second, user requests first
+      cache.ts               SetlistCache: everything fetched, for the session
+      artists.ts             band search
+      shows.ts               year range, year counts, show lists, opening a show
+      convert.ts             setlist.fm data → tracks, show details, summaries
+      api-types.ts           setlist.fm response shapes
+    audio-folder.ts          AudioFolderSession: scan the picked folder, write tags into it
+    recent-folders.ts        remembers recently opened folders (user-data JSON)
+    setlist-files.ts         reads a folder's text files and keeps those with a setlist
+    api-key.ts               the API key: environment, else saved (encrypted) in user data
+    text-export.ts           save the Mp3tag text file
+    track-protocol.ts        serves the picked folder's audio files to the player (setscribe-audio://)
+    audio/
+      index.ts               public API: listAudioFiles, detectFormat, readAudioTags, writeAudioTags
+      types.ts               TagHandler interface every format implements
+      detect.ts              folder listing and content-based format detection
+      flac.ts                FLAC Vorbis comments
+      id3.ts                 MP3 and AAC (ID3v2)
+      mp4.ts                 M4A/MP4 (AAC, ALAC) and the udta/chunk-offset fix
+      taglib.ts              shared node-taglib-sharp plumbing (write to copy, verify)
+      safe-write.ts          temp-file-then-rename replacement
+      bytes.ts               big-endian integer helpers
+    test-utils/              fixtures (FLAC, MP3, AAC, MP4, ID3, setlist.fm) and temp folders
+  preload/                   window.api bridge: typed calls through the IPC contract
+  renderer/src/              React UI (each component's styles in its .module.css)
+    App.tsx                  layout: header with the folder, the tags (or a start panel), player
+    ThemeSwitch.tsx          light/dark toggle (theme.ts remembers the choice)
+    useOpenShow.ts           the open show (or the files' own tags), its edits, the title prompt
+    useApiKeyPrompt.ts       asks for the setlist.fm key at the start and when it's needed
+    FinderDialog.tsx         the setlist.fm search in a dialog that keeps its state while closed
+    ShowFinder.tsx           search form, band picker, browsing (state in finder-state.ts)
+    YearBrowser.tsx          years with show counts, expandable
+    ShowList.tsx             shows in date order with Open buttons
+    TagEditor.tsx            the open folder's tags: source, shared values, table, write bar
+    useTrackDrag.ts          drag (and ↑/↓) to reorder the track list
+    album.ts                 the editable album: shared and per-track values, problems, sources
+    audio-export/            LineUpTable (files beside the tags to write), SharedFields,
+                             SourceBar, ColumnsMenu (columns.ts), ReviewDialog, useTagWriter,
+                             pairing.ts (pure pairing and write summary), lineup.ts (line up
+                             by titles; useLineUp applies and undoes it), useAudioFolder,
+                             useFieldSelection, useTrackPlayer, FileSummary (a file with its
+                             ▶), FileDetails, FolderBar, PairingNotes, LineUpBar,
+                             CountMismatchPrompt, TriStateCheckbox, WriteBar, RenameOptions,
+                             PlayerBar
+    Modal.tsx                dialog used by the title prompt, the count warning and the review
+    icons.tsx                SVG icons
+    errors.ts                plain messages from IPC errors
+    ProblemsNote.tsx         what to fix before exporting
+    TextExport.tsx           Mp3tag rows: preview, copy, save
+    TitlePrompt.tsx          album-title dialog
+    ApiKeyPrompt.tsx         asks for the API key, checks it with setlist.fm and saves it
+    HelpDialog.tsx           the help (? button, F1); HelpTip opens it at a section (help.ts, with useHelpDialog)
+    index.css                shared styles: theme, layout, form controls, utility classes
+  shared/                    pure logic and types used by both sides
+    types.ts                 shared types
+    ipc.ts                   the IPC contract: channels, arguments, results
+    track-url.ts             the player's setscribe-audio:// URLs
+    dates.ts                 the date box, setlist.fm dates
+    album-title.ts           "yyyy-mm-dd Venue - City, State" rules
+    mp3tag.ts                Mp3tag rows
+    audio-match.ts           track numbers from tags and names; title similarity and alignment
+    folder-hints.ts          band and date to search for, from a folder's name and tags
+    setlist-text.ts          reading a setlist text file: tracks, date, venue, place
+    tag-fields.ts            the fields written, comparison helpers
+    text.ts                  plural helpers
+    defaults.ts              the built-in band (Grateful Dead, known without a lookup)
+packaging/                   producing the installable app and the Docker image
+  icon.svg                   the app icon: the header's level meter on the dark background
+  icon.png                   1024 px render of it, from which electron-builder makes each platform's icon
+  docker/
+    Dockerfile               test → build → dist / runtime images (see Docker in the README)
+    Dockerfile.dockerignore  what's kept out of the build context
+    entrypoint.sh            starts the app inside the container
+docs/                        how it works, setlist text files, this layout, troubleshooting
+scripts/                     docker-build.sh, docker-run.sh, install-docker-wsl.sh,
+                             set-api-key.sh / .ps1 / .cmd (ask for the key and set it),
+                             make-icon.mjs (npm run icon: renders icon.svg to icon.png with Electron)
+```

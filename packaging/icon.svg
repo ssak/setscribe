@@ -1,6 +1,6 @@
 <!-- SetScribe's app icon: the header's level meter (four bars, 45/90/65/35 %
      high, amber at the foot to pink at the top) on the app's dark background.
-     The source for build/icon.png (1024 px), from which electron-builder makes
+     The source for packaging/icon.png (1024 px), from which electron-builder makes
      the Windows, macOS and Linux icons. Regenerate with npm run icon. -->
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="1024" height="1024">
   <defs>
