@@ -36,28 +36,19 @@ npm install
 npm run dev   # asks for your setlist.fm API key the first time (see below)
 ```
 
-The header shows how far you've got through the three steps (**Folder**, **Show**, **Tags**) in the middle, and keeps the app's controls apart on the right: help (**?**), the API key, and a light/dark theme toggle. **Help** (the **?** button or <kbd>F1</kbd>) explains each step, lining up, writing and the API key, and lists common problems; the small ⓘ buttons beside the trickier controls open it at the matching section.
+The header holds the folder (**Choose folder…**, **Recent folders…**, **Reload**) and, on the right, help (**?**), the API key and a light/dark theme toggle. **Help** (the **?** button or <kbd>F1</kbd>) explains each part, lining up, writing and the API key, and lists common problems; the small ⓘ buttons beside the trickier controls open it at the matching section.
 
-1. **Choose the show's folder** in the sidebar on the left (above the main area on narrow windows) with **Choose folder…**. The dialog starts beside the last folder you opened, and **Recent folders…** reopens one directly. **Reload** reads the open folder's files again (after you've changed them in another program) without closing the show. Its files are listed in the sidebar at once; click a file's ▶ to listen. The player is docked at the bottom of the window, plays the next file when one ends, and **+30s** skips past crowd noise.
-2. **Find the show.** The search is filled in from the folder, ready for you to check and click **Find shows** (nothing is searched until you do): the band from the files' artist tags or the folder name (`gd85-09-03…` → Grateful Dead), the date from the files' date tags or the folder name. A note says where each came from. You can also search without a folder, or change the values first:
-   - **No date:** browse every year the band played, then expand a year to see its shows in date order.
-   - **A year (`1977`) or year and month (`1977-05`):** all matching shows, in date order.
-   - **A full date (`1977-05-08`):** that day's show (or early and late shows).
+1. **Open the show's folder** with **Choose folder…**. The dialog starts beside the last folder you opened, and **Recent folders…** reopens one directly. **Reload** reads the files again (after you've changed them in another program), keeping your edits. The folder's files and their tags show at once, one row per file; click a file's ▶ to listen. The player is docked at the bottom of the window, plays the next file when one ends, and **+30s** skips past crowd noise.
+2. **Choose where the new tags come from.** Three choices sit above the table:
+   - **Search setlist.fm** opens the search in a dialog, filled in from the folder (the band from the files' artist tags or the folder name, `gd85-09-03…` → Grateful Dead; the date from the files' date tags or the folder name), ready for you to check and click **Find shows**. Nothing is searched until you do. No date browses every year the band played; a year (`1977`) or year and month (`1977-05`) lists those shows; a full date (`1977-05-08`) finds that day's show. If one show is found it opens straight away; otherwise click **Open** on the one you want. An ambiguous band name ("grateful") gives you a list of bands to choose from. Closing the dialog keeps your search for next time.
+   - **Open text file** opens a file chooser in the folder with the most likely setlist text file selected (such as an etree.org info file; of several, the one whose track count best fits the files), and fills the tags in from the one you choose: track titles from its list, the date, venue and city from its header. See [Setlist text files](#setlist-text-files-srcsharedsetlist-textts).
+   - **Tag manually** keeps the files' own tags (what you see when the folder opens), ready to type over.
 
-   If a search finds exactly one show, it opens straight away; otherwise click **Open** on the one you want. The open show replaces the search in the main area, headed by a ticket with its date, band, album title, venue and track count. **Change show** goes back to the search just as you left it, without closing the show (**← Back to …** returns to it). Each new search closes the show that was open. Choosing another folder starts over: any open show is closed and the search is filled in from that folder.
+   Once a show or text file is used, the choices fold into one line naming it, with **Line up by titles** and **Change source**. If the show doesn't fit the album title format `yyyy-mm-dd Venue - City, State`, you're asked for a title. setlist.fm doesn't know the genre, so the one your files share is kept.
 
-   If the band name is ambiguous ("grateful", "genesis"), you choose from a list of bands with setlist.fm's description of each.
-
-3. Check the album title. If the show doesn't fit `yyyy-mm-dd Venue - City, State`, you're asked for one.
-
-   **Have the taper's text file?** **Use text file**, beside **Find shows**, opens a file chooser in the folder with the most likely setlist text file selected (such as an etree.org info file; of several, the one whose track count best fits the audio files), and fills in the show from the file you choose. The track titles come from its list, the date, venue and city from its header, and each track goes beside the file its number names (`d1t01`, `s2t03`, `101`), otherwise in order. A file that lists no setlist gets a warning instead. See [Setlist text files](#setlist-text-files-srcsharedsetlist-textts).
-
-   **No show on setlist.fm?** **Edit tags**, beside **Find shows**, opens the same editor with the files' own tags instead: a track per file titled from its title tag (or its name), and the album, artist, album artist and date the files share (artist and date otherwise from the folder name). **Find the show** goes back to the search. Without a folder open (or with one that has no audio files), Edit tags says so instead.
-
-4. **Line the setlist up with your files.** Your files are on the left, in folder order, and setlist.fm's tracks on the right; the track in each row is written to the file in that row. Drag tracks, insert or duplicate rows, and tick **Not a song** for tuning or crowd files until each track sits beside its file. When the files' titles match the setlist, **Line up by titles** does this in one click (and can be undone). Edit the album title, artist, album artist, date and track titles as needed.
-5. Choose how to export with **Export as**:
-   - **Write to audio files** (the default): click **Write N fields to M files** in the write bar pinned above the player. **Review changes**, open to start with, shows each file's current and new values; untick fields there to write only some.
-   - **Text file for Mp3tag**: copy the rows or save them as a `.txt` file.
+3. **Edit what every file shares** in the strip above the table: album, artist, album artist, date and genre. A field the rows disagree on shows _Mixed_. Edits wait, marked, until you click **Apply to all rows** (or press Enter), which gives every row that value.
+4. **Line the tracks up with your files.** Your files stay on the left in folder order; the tags to write are on the right, and each row's tags go into the file beside it. Drag tracks (or press ↑/↓ on a handle), insert, duplicate or delete rows until each sits beside its file; **Line up by titles** does it in one click when the files' titles match (and can be undone). Every value can be edited in its row, e.g. one track with a guest artist. A new value that differs from the file's is highlighted, with the file's current value struck through under it. **Columns** chooses which fields show (remembered for next time).
+5. **Review & write**, in the bar pinned above the player, shows what will be written: each field with how many files it changes (untick a field to leave it alone), and each file's changes, one by one. **Rename files too** is there, and so is **Or save a text file for Mp3tag instead**.
 
 ---
 
@@ -79,7 +70,7 @@ The key stays in the Electron main process and never reaches the web page; the p
 | `npm run dev` / `npm run preview` | Run `scripts/set-api-key.sh` once (Bash) or `scripts\set-api-key.cmd` (Windows); or `export SETLISTFM_API_KEY=…` in the same shell, or `SETLISTFM_API_KEY=… npm run dev` |
 | Packaged app on **Windows**       | Run `scripts\set-api-key.cmd` once, or `setx SETLISTFM_API_KEY "…"` (or _System Properties → Environment Variables_), then start the app from the Start menu             |
 | Packaged app on **macOS**         | `launchctl setenv SETLISTFM_API_KEY "…"` (lasts until reboot), or start it from Terminal: `SETLISTFM_API_KEY=… /Applications/SetScribe.app/Contents/MacOS/SetScribe`     |
-| Packaged **Linux** AppImage       | `SETLISTFM_API_KEY=… ./SetScribe-0.1.0.AppImage`, or add the variable to your desktop session's environment                                                              |
+| Packaged **Linux** AppImage       | `SETLISTFM_API_KEY=… ./SetScribe-0.2.0.AppImage`, or add the variable to your desktop session's environment                                                              |
 
 Never commit the key. Keep it outside the repo, as below.
 
@@ -259,8 +250,8 @@ Electron runs two kinds of process, and this app keeps privileged work in the ma
 
 ```
 ┌──────────────── Renderer (React, sandboxed web page) ────────────────┐
-│ App → StepHeader, folder sidebar, ShowFinder, AlbumPanel (ShowHero,   │
-│       AudioExport or TextExport), PlayerBar, TitlePrompt              │
+│ App → header (FolderBar), TagEditor (SourceBar, SharedFields,         │
+│       LineUpTable, ReviewDialog), FinderDialog (ShowFinder), PlayerBar │
 │ Calls window.api.* only                                               │
 └──────────────────────────────┬───────────────────────────────────────┘
         preload: contextBridge exposes window.api; every call goes
@@ -308,11 +299,11 @@ Electron runs two kinds of process, and this app keeps privileged work in the ma
 
 Recordings traded on etree.org and the Live Music Archive usually come with a text file describing the show. Their layout varies from taper to taper, so the parser reads what it can and leaves the rest:
 
-- **Which file:** when a folder is opened, its `.txt` files (up to 40, each under 512 KB) are read, as UTF-8 or, if that isn't valid, Windows-1252 ([`setlist-files.ts`](src/main/setlist-files.ts)). Those that list tracks are ranked by how well their track count fits the audio files, and **Use text file** opens the file chooser with the best one selected (or none, if no file lists a setlist). Checksum and `shntool` length listings list no tracks, so they're never preselected. Any file can be chosen; only that file is read.
+- **Which file:** when a folder is opened, its `.txt` files (up to 40, each under 512 KB) are read, as UTF-8 or, if that isn't valid, Windows-1252 ([`setlist-files.ts`](src/main/setlist-files.ts)). Those that list tracks are ranked by how well their track count fits the audio files, and **Open text file** opens the file chooser with the best one selected (or none, if no file lists a setlist). Checksum and `shntool` length listings list no tracks, so they're never preselected. Any file can be chosen; only that file is read.
 - **Track lines:** a number, then the title: `d1t01 - Title`, `s1t01 - Title`, `101-d1t01 - Title`, `101 - Title`, `01 - Title`, `1. Title`, `1) Title` or `01 Title`. Only lines numbered the way most of them are count, so numbered notes ("1) Traffic was confirmed…") and checksum or length lines are left out. When notes mention a track again ("d1t02 - removed click"), the first line wins.
 - **Titles** lose their times (`4:23`, `(4:59)`, `[5:53]`), segue marks (`->`, `>`, `//`, `*`, `%`, `#`) and encore markers (`[enc]`, `E:`, `Encore:`).
 - **Header:** labelled lines win (`Band:`, `Date:`, `Venue:`, `Location:`, `City`, `State`). Otherwise the date is found in any common form (`November 06, 1977`, `11/6/77`, `1977-11-06`), not counting release or seeding dates. The artist is on the line before it, or before it on the same line. The venue and `City, ST` follow it, or come just before it. A place needs a two-letter state, a US state, a Canadian province or a country, so `Cotterrell Gym, Colgate University` stays part of the venue.
-- **Pairing** ([`album.ts`](src/renderer/src/album.ts)): when at least 80% of the listed tracks name a disc and track (`d1t03`, `s2t01`, `103`) that matches a file's name, each goes beside that file. Otherwise they pair in order, so a list numbered by set isn't forced onto files numbered by disc. Each track takes its file's disc. Files the text has no track for keep their own title, tracks left over go at the end, and tuning or crowd tracks are marked _Not a song_.
+- **Pairing** ([`album.ts`](src/renderer/src/album.ts)): when at least 80% of the listed tracks name a disc and track (`d1t03`, `s2t01`, `103`) that matches a file's name, each goes beside that file. Otherwise they pair in order, so a list numbered by set isn't forced onto files numbered by disc. Each track takes its file's disc. Files the text has no track for keep their own title, tracks left over go at the end, and tuning or crowd tracks are counted as other tracks, not songs.
 - **Album title:** built as for a setlist.fm show; if the text lacks the venue, city or state, you're asked for it. The artist and date fall back to the files' tags or the folder name.
 
 On a collection of 952 Grateful Dead recordings, the chosen file lists exactly as many tracks as the folder has files for 850 of them, and the date, venue and city are found for over 90%.
@@ -322,17 +313,17 @@ On a collection of 952 Grateful Dead recordings, the chosen file lists exactly a
 - **Format:** `yyyy-mm-dd Venue - City, State`, e.g. `1977-05-08 Barton Hall, Cornell University - Ithaca, NY`.
 - **When you're asked instead:** if there's no state (common outside the US), no city, an "Unknown Venue", a venue name already containing " - ", or a date that isn't valid, the app asks you for the title. The suggestion it prefills falls back to the country where the state is missing.
 
-### 3. Editing ([`AlbumFields.tsx`](src/renderer/src/AlbumFields.tsx), [`TrackTable.tsx`](src/renderer/src/TrackTable.tsx))
+### 3. Editing ([`TagEditor.tsx`](src/renderer/src/TagEditor.tsx), [`LineUpTable.tsx`](src/renderer/src/audio-export/LineUpTable.tsx), [`SharedFields.tsx`](src/renderer/src/audio-export/SharedFields.tsx))
 
-The downloaded show becomes an editable album, and both exports use the edited version. When writing to audio files, the track list is also the line-up table, with your files in a column on its left.
+Whatever the source, the tags become one editable album, and both the write and the Mp3tag text file use the edited version.
 
-- **Album fields:** album title, artist, album artist (which follows artist while they're equal) and date.
+- **Shared values:** album, artist, album artist, date and genre are kept once for the album, and any track can have its own value instead (editing a shared field in a row). The strip shows the value every row has, or _Mixed_; **Apply to all rows** sets the album's value and drops the rows' own. When a folder opens, a file whose album, artist or other shared tag differs from the rest keeps its own (dates are compared as the date box reads them, so `1977/05/08` matches `1977-05-08`).
 - **Track list:** edit titles and disc numbers (Enter in a title moves to the next one with its text selected, Shift+Enter to the one before), add and delete tracks, and reorder them by dragging a row's handle (mouse, touch or pen) or with ↑/↓ on the focused handle. A line shows where the track will land; Escape cancels a drag.
 - **Row actions:** _Insert above_ adds an empty row at that point; _Duplicate_ copies a track just below itself (for a song split across two files). The new row's title box takes the cursor.
-- **Not a song:** tick it for tuning, crowd or banter files. The row is still numbered in file order and tagged with the album, so the show plays in order; its title comes from the file (or "Tuning"). The heading counts songs and other tracks separately.
-- **Numbering:** track numbers always follow list order.
+- **Columns** ([`columns.ts`](src/renderer/src/audio-export/columns.ts)): the title always shows; Track, Track total, Disc, Disc total, Album, Artist, Album artist and Date show by default, and Genre can be added. The choice and order are remembered.
+- **Numbering:** track numbers always follow list order. Tracks titled tuning, crowd and the like are counted as other tracks, not songs.
 - **Stable ids:** each track has an id that never changes, so React keeps rows (and focus) steady while you edit and reorder.
-- **Exports wait for a complete album:** they're disabled while there's no album title, no tracks, or an untitled track. They're disabled rather than hidden, so a chosen folder isn't lost.
+- **Writing waits for a complete album:** it's blocked while a track has no album title, there are no tracks, or a track has no title. Editing stays open.
 
 ### 4. Choosing the folder ([`src/main/recent-folders.ts`](src/main/recent-folders.ts))
 
@@ -346,9 +337,9 @@ The downloaded show becomes an editable album, and both exports use the edited v
 
 Pairing is by position: your files are listed on the left of the track list in folder order (natural file-name order), and **track N is written to file N**. Nothing is guessed, so you always see exactly what goes where.
 
-- **Lining up by hand:** drag a track (or press ↑/↓ on its handle) to move it beside the right file. Insert rows for files that aren't songs and mark them _Not a song_; duplicate a song that's split across two files.
+- **Lining up by hand:** drag a track (or press ↑/↓ on its handle) to move it beside the right file. Insert rows for files that aren't songs; duplicate a song that's split across two files.
 - **Listening:** ▶ on a file's row plays it, and that row is highlighted. The player has **+30 s** (to skip crowd noise), **Next file**, and _Play next file automatically_ (on by default; unreadable files are skipped).
-- **Line up by titles** ([`lineup.ts`](src/renderer/src/audio-export/lineup.ts)): offered only when the files' existing titles match at least half the songs (and at least two). The titles are aligned with the setlist like a diff, never out of order. Between matches, files titled tuning, crowd and the like get _Not a song_ rows; other files pair with the songs in between when the counts agree, and otherwise get rows titled from the file (e.g. both parts of a split song). Songs no file was found for move to the end. New rows take the disc of the song after them. **Undo line-up** puts the tracks back, until the tracks are edited again. Many tapes have no useful titles; then the button simply doesn't appear.
+- **Line up by titles** ([`lineup.ts`](src/renderer/src/audio-export/lineup.ts)): offered only when the files' existing titles match at least half the songs (and at least two). The titles are aligned with the setlist like a diff, never out of order. Between matches, files titled tuning, crowd and the like get rows of their own; other files pair with the songs in between when the counts agree, and otherwise get rows titled from the file (e.g. both parts of a split song). Songs no file was found for move to the end. New rows take the disc of the song after them. **Undo line-up** puts the tracks back, until the tracks are edited again. Many tapes have no useful titles; then the button simply doesn't appear.
 - **Extra files** (more files than tracks) are listed below the tracks and aren't tagged. **Extra tracks** show "No file in this position".
 - **Unreadable files** keep their place in the order but aren't written.
 - **Title matching** ([`src/shared/audio-match.ts`](src/shared/audio-match.ts)), which _Line up by titles_ uses to pair a file's current title with a setlist song. Old titles that differ aren't flagged: in a tagging app they're expected to.
@@ -362,13 +353,13 @@ Pairing is by position: your files are listed on the left of the track list in f
 
 ### 6. Comparing and writing tags
 
-The write bar, pinned above the player, says how many fields go to how many files and how many values will change. Once every file is written (and renamed), the steps in the header start over for the next show, until the show is edited again. Under **Review changes** (open to start with; click it to fold it away), the comparison grid shows the new value and the file's current value for each file and field. Changed cells are highlighted and the old value is struck through.
+The bar pinned above the player says how many values will change in how many files. **Review & write** ([`ReviewDialog.tsx`](src/renderer/src/audio-export/ReviewDialog.tsx)) lists each field with how many files it changes, and each file's changes (the new value, then the current one struck through), each with its own tick; then renaming, the Mp3tag text file, and the write button with its progress and each file's result.
 
-- **Fields written:** TITLE, TRACKNUMBER, TRACKTOTAL, DISCNUMBER, DISCTOTAL, ALBUM, ARTIST, ALBUMARTIST and DATE (`yyyy-mm-dd`, or as much as is known).
-- **Choosing fields:** every field starts ticked, except **Album** and **Date** in files that already have them, so values you chose aren't overwritten unless you tick them. Files that turn up after **Reload** get the same defaults; files already shown keep your choices. Every cell has a checkbox, with _select all_ per column, a global **Select all**, and **Select changed only**.
+- **Fields written:** TITLE, TRACKNUMBER, TRACKTOTAL, DISCNUMBER, DISCTOTAL, ALBUM, ARTIST, ALBUMARTIST, DATE (`yyyy-mm-dd`, or as much as is known) and GENRE.
+- **Choosing fields:** every field starts ticked, except **Album**, **Date** and **Genre** in files that already have them, so values you chose aren't overwritten unless you tick them. Files that turn up after **Reload** get the same defaults; files already shown keep your choices. Each field, file and value has a tick, with **Tick all** and **Only changed**.
 - **Removing a tag:** a blank value means "remove this tag".
 - **Renaming files** ([`src/shared/file-names.ts`](src/shared/file-names.ts)): tick **Rename files when writing** and edit the **Name pattern**, which starts as `<track number> <artist> <track name>`. Each `<field>` is replaced by the file's new value, and the angle brackets aren't kept, so a file becomes e.g. `01 Grateful Dead Minglewood.flac`. The fields are `<track number>` (padded to two digits), `<track name>`, `<artist>`, `<disc>`, `<album>` and `<date>`, and the extension is kept. Characters that Windows, macOS or Linux don't allow in file names are dropped or replaced (`:` becomes ` -`, `/` becomes `-`). A preview lists every new name, and writing is blocked while two files would get the same name or a new name belongs to another file in the folder. Files are renamed after their tags are written; a file whose tags failed keeps its name. The main process never replaces an existing file, and moves files to temporary names first, so names can be swapped among the files being renamed. The option and the pattern are remembered.
-- **Other tags are kept:** tags the app doesn't manage (genre, comments, Roon tags…) and cover art are left untouched. They're shown under "N other tags".
+- **Other tags are kept:** tags the app doesn't manage (comments, composer, Roon tags…) and cover art are left untouched.
 
 **Format detection** ([`src/main/audio/detect.ts`](src/main/audio/detect.ts)) reads each file's first bytes: `fLaC`, MPEG or ADTS sync words (also after an ID3 tag), or an MP4 `ftyp`. It falls back to the extension. If the two disagree, the content wins and the file is flagged, e.g. _"Named .mp3 but contains FLAC audio."_
 
@@ -382,7 +373,7 @@ The write bar, pinned above the player, says how many fields go to how many file
 
 ### Playing a track
 
-Each file has a ▶ button, both in the sidebar's file list (before a show is open) and in the line-up table, and the playing file's row is highlighted. The player bar docked at the bottom of the window has play/pause, a position slider with times, **+30s**, **Next file**, **Stop** and _Play next file automatically_. One file plays at a time.
+Each file has a ▶ button in the table, and the playing file's row is highlighted. The player bar docked at the bottom of the window has play/pause, a position slider with times, **+30s**, **Next file**, **Stop** and _Play next file automatically_. One file plays at a time.
 
 - **How files reach the player:** the page is sandboxed and can't read files, so the main process serves them through a private URL scheme, `setscribe-audio://folder/<file name>` ([`track-protocol.ts`](src/main/track-protocol.ts)). It serves only audio files directly in the folder you picked, rejects anything else, including other paths or files, with 404, and supports byte ranges so seeking works. The page's Content Security Policy allows that scheme for media only.
 - **Formats:** FLAC, MP3, AAC and AAC in M4A play. Apple Lossless (ALAC) can't be played by Electron's built-in Chromium; the player says so if you try.
@@ -444,30 +435,26 @@ src/
     test-utils/              fixtures (FLAC, MP3, AAC, MP4, ID3, setlist.fm) and temp folders
   preload/                   window.api bridge: typed calls through the IPC contract
   renderer/src/              React UI (each component's styles in its .module.css)
-    App.tsx                  layout: header, folder sidebar, search or open show, player
-    StepHeader.tsx           app name, the Folder / Show / Tags steps (describeSteps), controls
+    App.tsx                  layout: header with the folder, the tags (or a start panel), player
     ThemeSwitch.tsx          light/dark toggle (theme.ts remembers the choice)
-    useOpenShow.ts           the open show, its edits, the title prompt, search vs. show view
+    useOpenShow.ts           the open show (or the files' own tags), its edits, the title prompt
     useApiKeyPrompt.ts       asks for the setlist.fm key at the start and when it's needed
+    FinderDialog.tsx         the setlist.fm search in a dialog that keeps its state while closed
     ShowFinder.tsx           search form, band picker, browsing (state in finder-state.ts)
     YearBrowser.tsx          years with show counts, expandable
     ShowList.tsx             shows in date order with Open buttons
-    AlbumPanel.tsx           the open show: ShowHero, Export as, and the chosen export
-    ShowHero.tsx             the show's ticket heading, with Change show
-    AlbumEditor.tsx          AlbumFields (title, artist, album artist, date) + TrackTable
-    TrackTable.tsx           the track list, with your files beside it when writing to files
+    TagEditor.tsx            the open folder's tags: source, shared values, table, write bar
     useTrackDrag.ts          drag (and ↑/↓) to reorder the track list
-    album.ts                 the editable album, its problems and track count
-    AudioExport.tsx          the audio export, built from audio-export/:
-    audio-export/            pairing.ts (pure pairing and write summary), lineup.ts (line up
+    album.ts                 the editable album: shared and per-track values, problems, sources
+    audio-export/            LineUpTable (files beside the tags to write), SharedFields,
+                             SourceBar, ColumnsMenu (columns.ts), ReviewDialog, useTagWriter,
+                             pairing.ts (pure pairing and write summary), lineup.ts (line up
                              by titles; useLineUp applies and undoes it), useAudioFolder,
-                             useFieldSelection, useTrackPlayer,
-                             FileSummary and FileCell (a file with its ▶), FileDetails,
-                             FolderBar, FolderFiles, PairingNotes, LineUpBar,
-                             CountMismatchPrompt, SelectionBar, TriStateCheckbox, WriteBar,
-                             PlayerBar, CompareGrid, CompareCell
-    Modal.tsx                dialog used by the title prompt and the count warning
-    SegmentedControl.tsx     pill switch used for Export as
+                             useFieldSelection, useTrackPlayer, FileSummary (a file with its
+                             ▶), FileDetails, FolderBar, PairingNotes, LineUpBar,
+                             CountMismatchPrompt, TriStateCheckbox, WriteBar, RenameOptions,
+                             PlayerBar
+    Modal.tsx                dialog used by the title prompt, the count warning and the review
     icons.tsx                SVG icons
     errors.ts                plain messages from IPC errors
     ProblemsNote.tsx         what to fix before exporting

@@ -1,80 +1,116 @@
-/* The app's frame: header on top, the folder sidebar beside the main area. */
+/* The app's frame: a header with the folder, and the tags below. */
 
 .app {
   min-height: 100vh;
   display: flex;
   flex-direction: column;
+  gap: 1.25rem;
 }
 
-/* Sidebar and main area; the sidebar stacks above on narrow windows. */
-.shell {
-  flex: 1;
+.header {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-start;
-  gap: 1.25rem;
-  min-width: 0;
+  align-items: center;
+  gap: 1rem 1.5rem;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--border);
 }
 
-.sidebar {
-  flex: 1 1 18rem;
-  max-width: 100%;
-  min-width: 0;
+.brand {
   display: flex;
-  flex-direction: column;
-  gap: 1rem;
+  align-items: center;
+  gap: 0.7rem;
 }
 
-@media (min-width: 900px) {
-  .sidebar {
-    flex: 0 0 clamp(18rem, 28vw, 24rem);
-    position: sticky;
-    top: 1rem;
-    max-height: calc(100vh - 2rem - var(--dock-space, 0px));
-    overflow: auto;
+.brand h1 {
+  margin: 0;
+  font-size: 1.4rem;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  background: linear-gradient(90deg, var(--accent-strong), var(--hot));
+  background-clip: text;
+  color: transparent;
+}
+
+/* Four bars of a level meter, gently bouncing. */
+.logo {
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  width: 26px;
+  height: 26px;
+}
+
+.logo span {
+  flex: 1;
+  border-radius: 2px;
+  background: linear-gradient(0deg, var(--accent), var(--hot));
+  animation: meter 1.4s ease-in-out infinite alternate;
+}
+
+.logo span:nth-child(1) {
+  height: 45%;
+}
+.logo span:nth-child(2) {
+  height: 90%;
+  animation-delay: -0.5s;
+}
+.logo span:nth-child(3) {
+  height: 65%;
+  animation-delay: -0.9s;
+}
+.logo span:nth-child(4) {
+  height: 35%;
+  animation-delay: -0.2s;
+}
+
+@keyframes meter {
+  to {
+    transform: scaleY(0.45);
   }
 }
 
-.side-section {
-  background: color-mix(in srgb, var(--surface) 92%, transparent);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 1rem;
+.logo span {
+  transform-origin: bottom;
+}
+
+.folder {
+  flex: 1 1 24rem;
   min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  flex-wrap: wrap;
+}
+
+.folder :global(.actions) {
+  margin: 0;
+  flex: 1 1 auto;
+}
+
+.folder-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.controls {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
 }
 
 .content {
-  flex: 999 1 36rem;
+  flex: 1;
   min-width: 0;
-}
-
-.album {
   display: flex;
   flex-direction: column;
   gap: 1rem;
 }
 
-/* The folder controls stack in the narrow sidebar. */
-.sidebar :global(.actions) {
-  flex-direction: column;
-  align-items: stretch;
-  margin-bottom: 0;
-}
-
-.sidebar select {
-  max-width: 100%;
-}
-
-/* Stacked full width, the buttons start their text where the menu's does. */
-.sidebar :global(.actions) button {
-  justify-content: flex-start;
-  padding-inline: 0.6rem;
-}
-
-.sidebar :global(.path) {
-  font-size: 0.8rem;
-}
-
-.side-section > :global(.panel-title) {
-  margin-bottom: 0.75rem;
+.welcome h2 {
+  margin-top: 0;
+  font-family: var(--font-display);
 }

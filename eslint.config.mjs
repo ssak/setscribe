@@ -21,7 +21,13 @@ export default tseslint.config(
     }
   },
   {
-    files: ['src/main/**/*.ts', 'src/preload/**/*.ts', '*.config.ts', 'scripts/**/*.mjs'],
+    files: [
+      'src/main/**/*.ts',
+      'src/preload/**/*.ts',
+      '*.config.ts',
+      'scripts/**/*.mjs',
+      '.claude/skills/**/*.mjs'
+    ],
     languageOptions: { globals: globals.node }
   },
   prettier

@@ -3,16 +3,23 @@
 
 import { isMeaningfulTitle, isNotASongTitle } from '../../shared/audio-match'
 import { buildAlbumTitle } from '../../shared/album-title'
-import { commonTag, showHints } from '../../shared/folder-hints'
+import { commonTag, dateFromTag, showHints } from '../../shared/folder-hints'
 import type {
   Album,
   AudioFileInfo,
   LookupResult,
   SetlistFile,
+  SharedKey,
   TextTrack,
   Track
 } from '../../shared/types'
-import { renumber } from '../../shared/tag-fields'
+import {
+  SHARED_FIELDS,
+  albumValue,
+  existingValue,
+  renumber,
+  trackValue
+} from '../../shared/tag-fields'
 import { noun, plural } from '../../shared/text'
 
 /** A track with a stable id, so rows stay steady while tracks are reordered and deleted. */
@@ -38,8 +45,93 @@ export function albumFromLookup(result: LookupResult, albumTitle: string): Edita
     artist: result.show.artist,
     albumArtist: result.albumArtist ?? result.show.artist,
     date: result.show.date,
+    ...(result.genre ? { genre: result.genre } : {}),
     tracks: renumber(result.tracks.map((t, i) => ({ ...t, id: i + 1 })))
   }
+}
+
+/**
+ * Sets the album's own value for a shared field.
+ *
+ * @param album - The album.
+ * @param key - The field.
+ * @param value - The new value.
+ * @returns The album with that value (tracks unchanged).
+ */
+function withAlbumValue(album: EditableAlbum, key: SharedKey, value: string): EditableAlbum {
+  switch (key) {
+    case 'ALBUM':
+      return { ...album, albumTitle: value }
+    case 'ARTIST':
+      return { ...album, artist: value }
+    case 'ALBUMARTIST':
+      return { ...album, albumArtist: value }
+    case 'DATE':
+      return { ...album, date: value }
+    case 'GENRE':
+      return { ...album, genre: value }
+  }
+}
+
+/**
+ * Describes a shared field across the tracks: the value they all have, or
+ * that they differ.
+ *
+ * @param album - The album.
+ * @param key - The field.
+ * @returns The value every track has (the album's if there are no tracks), and whether they differ.
+ */
+export function sharedState(
+  album: EditableAlbum,
+  key: SharedKey
+): { value: string; mixed: boolean } {
+  const values = new Set(album.tracks.map((t) => trackValue(album, t, key)))
+  if (values.size > 1) return { value: '', mixed: true }
+  return { value: values.size === 1 ? [...values][0] : albumValue(album, key), mixed: false }
+}
+
+/**
+ * Gives every track the same value for a shared field: the album's value
+ * becomes it, and the tracks' own values for it are dropped.
+ *
+ * @param album - The album.
+ * @param key - The field.
+ * @param value - The value for every track.
+ * @returns The updated album.
+ */
+export function applyShared(album: EditableAlbum, key: SharedKey, value: string): EditableAlbum {
+  const next = withAlbumValue(album, key, value)
+  return {
+    ...next,
+    tracks: album.tracks.map((t) => {
+      if (t.fields?.[key] === undefined) return t
+      const rest = { ...t.fields }
+      delete rest[key]
+      return { ...t, fields: rest }
+    })
+  }
+}
+
+/**
+ * Sets one track's value for a shared field. A value equal to the album's
+ * isn't kept separately, so the track follows the album again.
+ *
+ * @param album - The album.
+ * @param track - The track.
+ * @param key - The field.
+ * @param value - The track's value.
+ * @returns The updated track.
+ */
+export function withTrackValue(
+  album: EditableAlbum,
+  track: EditableTrack,
+  key: SharedKey,
+  value: string
+): EditableTrack {
+  const fields = { ...track.fields }
+  if (value === albumValue(album, key)) delete fields[key]
+  else fields[key] = value
+  return { ...track, fields }
 }
 
 /**
@@ -68,22 +160,40 @@ export function titleFromFileName(name: string): string {
  */
 export function lookupFromFiles(folderName: string, files: AudioFileInfo[]): LookupResult {
   const hints = showHints(folderName, files)
+  const artist = hints.band?.value ?? ''
+  const shared: Record<SharedKey, string> = {
+    ALBUM: commonTag(files, ['ALBUM']) ?? '',
+    ARTIST: artist,
+    ALBUMARTIST: commonTag(files, ['ALBUMARTIST']) ?? artist,
+    DATE: hints.date?.value ?? '',
+    GENRE: commonTag(files, ['GENRE']) ?? ''
+  }
+  // Dates are compared as the date box reads them, so 1977/05/08 matches 1977-05-08.
+  const same = (key: SharedKey, value: string): boolean =>
+    key === 'DATE' ? (dateFromTag(value) ?? value) === shared.DATE : value === shared[key]
   const tracks: Track[] = files.map((f) => {
     const title = isMeaningfulTitle(f.title) ? f.title!.trim() : titleFromFileName(f.name)
+    // A file whose own value differs keeps it; one without a value takes the shared one.
+    const own: Partial<Record<SharedKey, string>> = {}
+    for (const { key } of SHARED_FIELDS) {
+      const value = existingValue(f.tags, key)?.trim()
+      if (value && !same(key, value)) own[key] = value
+    }
     return {
       title,
       track: 0,
       disc: f.discNumber ?? 1,
-      ...(isNotASongTitle(f.title) ? { notSong: true } : {})
+      ...(isNotASongTitle(f.title) ? { notSong: true } : {}),
+      ...(Object.keys(own).length > 0 ? { fields: own } : {})
     }
   })
-  const albumArtist = commonTag(files, ['ALBUMARTIST'])
   return {
-    show: { artist: hints.band?.value ?? '', date: hints.date?.value ?? '', venue: '', city: '' },
+    show: { artist, date: shared.DATE, venue: '', city: '' },
     tracks,
-    suggestedTitle: commonTag(files, ['ALBUM']) ?? '',
+    suggestedTitle: shared.ALBUM,
     titleIssues: [],
-    ...(albumArtist ? { albumArtist } : {}),
+    ...(shared.ALBUMARTIST !== artist ? { albumArtist: shared.ALBUMARTIST } : {}),
+    ...(shared.GENRE ? { genre: shared.GENRE } : {}),
     fromFolder: folderName
   }
 }
@@ -220,7 +330,12 @@ export function lookupFromText(
  */
 export function albumProblems(album: EditableAlbum): string[] {
   const problems: string[] = []
-  if (!album.albumTitle.trim()) problems.push('Set an album title to export this show.')
+  if (
+    album.tracks.some((t) => !trackValue(album, t, 'ALBUM').trim()) ||
+    (album.tracks.length === 0 && !album.albumTitle.trim())
+  ) {
+    problems.push('Set an album title to export this show.')
+  }
   if (album.tracks.length === 0) problems.push('Add at least one track.')
   const untitled = album.tracks.filter((t) => !t.title.trim()).map((t) => t.track)
   if (untitled.length > 0) {
@@ -240,9 +355,6 @@ export function albumProblems(album: EditableAlbum): string[] {
 export function nextTrackId(tracks: EditableTrack[]): number {
   return Math.max(0, ...tracks.map((t) => t.id)) + 1
 }
-
-/** Title given to a track marked as not a song when its file has no title. */
-export const NOT_A_SONG_TITLE = 'Tuning'
 
 /**
  * Inserts an empty track at a position, on the same disc as the track it goes
@@ -278,25 +390,6 @@ export function duplicateTrack(
   const next = [...tracks]
   next.splice(index + 1, 0, { ...tracks[index], id })
   return { tracks: next, id }
-}
-
-/**
- * Marks a track as not a song (or a song again). A track marked as not a
- * song takes its file's title, or {@link NOT_A_SONG_TITLE} if the file has
- * none; unmarking keeps whatever title it has.
- *
- * @param track - The track.
- * @param notSong - True to mark it as not a song.
- * @param fileTitle - The current title of the file beside it, if any.
- * @returns The updated track.
- */
-export function markNotSong(
-  track: EditableTrack,
-  notSong: boolean,
-  fileTitle?: string
-): EditableTrack {
-  if (!notSong) return { ...track, notSong: false }
-  return { ...track, notSong: true, title: fileTitle?.trim() || NOT_A_SONG_TITLE }
 }
 
 /**

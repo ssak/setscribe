@@ -102,7 +102,11 @@ describe('taglibHandler: writing', () => {
   })
 
   it.each([
-    ['a field it doesn’t manage', { GENRE: 'Rock' }, '"GENRE" isn’t a field this app writes.'],
+    [
+      'a field it doesn’t manage',
+      { COMPOSER: 'Garcia' },
+      '"COMPOSER" isn’t a field this app writes.'
+    ],
     [
       'a track number that isn’t a whole number',
       { TRACKNUMBER: '3a' },

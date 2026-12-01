@@ -28,26 +28,10 @@ function describe(query: Exclude<DateQuery, { kind: 'any' }>): string {
 interface Props {
   /** Called with the chosen show's details once the user has opened it. */
   onOpen: (result: LookupResult) => void
-  /** Called when a new search starts, so whatever show was open is closed. */
-  onSearch: () => void
+  /** Called when a new search starts. */
+  onSearch?: () => void
   /** Values to start with (e.g. suggested by the chosen folder) instead of the defaults. */
   initial?: { band?: string; date?: string }
-  /** Edits the folder's own tags instead of a show's (the Edit tags button beside Find shows). */
-  onEditTags?: () => void
-  /**
-   * Why Edit tags can't be used yet (e.g. no folder is open). Clicking it then
-   * shows this as a warning instead of calling `onEditTags`.
-   */
-  editTagsBlocked?: string
-  /**
-   * Fills in the show from a setlist text file the user chooses (the Use text
-   * file button).
-   *
-   * @returns A warning to show if the chosen file can't be used.
-   */
-  onUseText?: () => Promise<string | undefined>
-  /** Why Use text file can't be used yet; clicking it then shows this as a warning. */
-  useTextBlocked?: string
   /** Says where the starting values came from, e.g. "Filled in from the folder…". */
   note?: string
 }
@@ -56,43 +40,22 @@ interface Props {
  * Finds a show: a band (chosen from a list when ambiguous) and an optional
  * date in yyyy-mm-dd form. No date browses the band's years; a year, month or
  * full date lists matching shows. A search that finds exactly one show opens
- * it; otherwise nothing opens until the user clicks Open. Each new search
- * closes the open show.
+ * it; otherwise nothing opens until the user clicks Open.
  *
  * @param props - The component's props.
  * @param props.onOpen - Called with the show the user opened.
  * @param props.onSearch - Called when a new search starts.
  * @param props.initial - Band and date to start with.
- * @param props.onEditTags - Edits the folder's own tags.
- * @param props.editTagsBlocked - Why Edit tags can't be used yet, if it can't.
- * @param props.onUseText - Fills in the show from a text file the user chooses.
- * @param props.useTextBlocked - Why Use text file can't be used yet, if it can't.
  * @param props.note - Where the starting values came from.
  * @returns The finder.
  */
-export function ShowFinder({
-  onOpen,
-  onSearch,
-  initial,
-  onEditTags,
-  editTagsBlocked,
-  onUseText,
-  useTextBlocked,
-  note
-}: Props): React.JSX.Element {
+export function ShowFinder({ onOpen, onSearch, initial, note }: Props): React.JSX.Element {
   const [band, setBand] = useState<string>(initial?.band ?? '')
   const [dateText, setDateText] = useState(initial?.date ?? '')
   const [state, dispatch] = useReducer(finderReducer, initialFinderState)
   const { stage, openedId, openingId, openError, collapsed } = state
   /** The latest search's id; async work for an older search is dropped. */
   const latestSearch = useRef(0)
-
-  /** Which button was clicked while it couldn't be used; its warning shows until it can. */
-  const [tried, setTried] = useState<'edit' | 'text' | null>(null)
-  /** Why the text file just chosen couldn't be used. */
-  const [textWarning, setTextWarning] = useState<string | undefined>()
-  const warning =
-    tried === 'edit' ? editTagsBlocked : tried === 'text' ? useTextBlocked : textWarning
 
   const query = parseDateQuery(dateText)
   const busy = stage.kind === 'searching'
@@ -175,7 +138,7 @@ export function ShowFinder({
     const name = band.trim()
     const searchId = ++latestSearch.current
     // A new search never carries over the open show.
-    onSearch()
+    onSearch?.()
     dispatch({ type: 'search', searchId })
     try {
       const found = await window.api.setlist.findArtists(name)
@@ -261,38 +224,7 @@ export function ShowFinder({
         <button type="submit" className="primary" disabled={busy || !query || !band.trim()}>
           {busy ? 'Searching…' : 'Find shows'}
         </button>
-        <button
-          type="button"
-          className="primary"
-          onClick={() => {
-            if (editTagsBlocked) setTried('edit')
-            else onEditTags?.()
-          }}
-          title="No show on setlist.fm? Edit the tags the folder’s files already have."
-        >
-          Edit tags
-        </button>
-        <button
-          type="button"
-          className="primary"
-          onClick={() => {
-            setTextWarning(undefined)
-            if (useTextBlocked) setTried('text')
-            else {
-              setTried(null)
-              void onUseText?.().then(setTextWarning)
-            }
-          }}
-          title="Fill in the show from a setlist text file kept with the recording."
-        >
-          Use text file
-        </button>
       </form>
-      {warning && (
-        <p className="warning" role="alert">
-          {warning}
-        </p>
-      )}
       <p id="date-help" className={query ? 'hint' : 'error'}>
         {query
           ? 'Leave the date empty to browse every year, or give a year (1977), a month (1977-05) or a date (1977-05-08).'

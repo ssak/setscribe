@@ -84,11 +84,11 @@ export function cellsFor(files: string[]): { file: string; key: TagKey }[] {
 }
 
 /** Fields left unticked by default in a file that already has a value for them. */
-const KEEP_IF_SET: readonly TagKey[] = ['ALBUM', 'DATE']
+const KEEP_IF_SET: readonly TagKey[] = ['ALBUM', 'DATE', 'GENRE']
 
 /**
  * Lists the fields ticked by default: every field of every file, except the
- * album and date of a file that already has one (so values the user chose
+ * album, date and genre of a file that already has one (so values the user chose
  * aren't overwritten unless they tick them).
  *
  * @param files - The folder's files.

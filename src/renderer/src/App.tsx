@@ -1,27 +1,26 @@
 import { useState } from 'react'
-import { describeHints, showHints, type ShowHints } from '../../shared/folder-hints'
-import type { AudioFolder } from '../../shared/types'
-import type { EditableAlbum } from './album'
-import { albumProblems, lookupFromFiles, lookupFromText, rankSetlistFiles } from './album'
-import { AlbumPanel, type ExportMode } from './AlbumPanel'
+import { commonTag, describeHints, showHints } from '../../shared/folder-hints'
+import { plural } from '../../shared/text'
+import type { AudioFileInfo, AudioFolder, LookupResult } from '../../shared/types'
+import { lookupFromFiles, lookupFromText, rankSetlistFiles } from './album'
 import { ApiKeyPrompt } from './ApiKeyPrompt'
 import { FolderBar, splitPath } from './audio-export/FolderBar'
-import { FolderFiles } from './audio-export/FolderFiles'
 import { NO_FILES, nextPlayable } from './audio-export/pairing'
 import { PlayerBar } from './audio-export/PlayerBar'
 import { useAudioFolder } from './audio-export/useAudioFolder'
 import { useTrackPlayer } from './audio-export/useTrackPlayer'
 import { cleanError } from './errors'
+import { FinderDialog } from './FinderDialog'
 import { HelpContext, useHelpDialog } from './help'
 import { HelpDialog } from './HelpDialog'
 import { HelpTip } from './HelpTip'
-import { FolderIcon, HelpIcon, KeyIcon, SearchIcon } from './icons'
+import { FolderIcon, HelpIcon, KeyIcon } from './icons'
 import { ShowFinder } from './ShowFinder'
-import { describeSteps, StepHeader } from './StepHeader'
+import { TagEditor } from './TagEditor'
 import { useTheme } from './theme'
-import { useApiKeyPrompt } from './useApiKeyPrompt'
 import { ThemeSwitch } from './ThemeSwitch'
 import { TitlePrompt } from './TitlePrompt'
+import { useApiKeyPrompt } from './useApiKeyPrompt'
 import { useOpenShow } from './useOpenShow'
 import styles from './App.module.css'
 
@@ -34,53 +33,57 @@ interface FinderSetup {
 }
 
 /**
- * The whole app: a header with the steps, a sidebar with the folder (its
- * files can be played straight away), and a main area that shows either the
- * search for the show on setlist.fm (filled in from the folder) or,
- * once a show is open, the show with the setlist lined up beside the folder's
- * files, ready to write the tags (or save an Mp3tag text file instead).
- * "Change show" goes back to the search without closing the show.
+ * The whole app, tagging first: open a folder and its files' tags show at
+ * once, ready to edit. New tags can come from setlist.fm (searched in a
+ * dialog), a setlist text file kept with the recording, or be typed by hand;
+ * values every file shares are edited once; Review & write writes them (and
+ * renames the files, or saves an Mp3tag text file instead).
  *
  * @returns The page.
  */
 export default function App(): React.JSX.Element {
   const show = useOpenShow()
   const { result, album } = show
-  const [mode, setMode] = useState<ExportMode>('audio')
   const [theme, setTheme] = useTheme()
   const folders = useAudioFolder()
   const files = folders.folder?.files ?? NO_FILES
   const player = useTrackPlayer((name) => nextPlayable(files, name))
   const [writing, setWriting] = useState(false)
   const [finder, setFinder] = useState<FinderSetup>({ key: 0 })
+  const [finding, setFinding] = useState(false)
   const apiKey = useApiKeyPrompt()
-  /** The album as it was last written in full; the steps start over while it's unchanged. */
-  const [written, setWritten] = useState<EditableAlbum | null>(null)
   const help = useHelpDialog()
 
+  const folderName = folders.folder ? splitPath(folders.folder.folder).name : ''
+  const textFiles = rankSetlistFiles(folders.folder?.setlists ?? [], files.length)
+
   /**
-   * Starts the page over for a newly chosen folder: closes any open show and
-   * restarts the show finder with only what the folder suggests (an earlier
-   * search, typed or suggested, is cleared). Nothing is searched until Find
-   * shows is clicked.
+   * Opens a show from setlist.fm or a text file. Neither knows the genre, so
+   * the one the folder's files share is kept (an empty genre would remove it).
    *
-   * @param hints - What the folder suggests.
+   * @param found - The show.
    */
-  function resetForFolder(hints: ShowHints): void {
-    const known = Boolean(hints.band || hints.date)
-    show.close()
-    setFinder((f) => ({
-      key: f.key + 1,
-      initial: known ? { band: hints.band?.value, date: hints.date?.value } : undefined,
-      note: describeHints(hints) ?? undefined
-    }))
+  function openShow(found: LookupResult): void {
+    const genre = found.genre ?? commonTag(files, ['GENRE'])
+    show.open(genre ? { ...found, genre } : found)
   }
 
   /**
-   * Opens a folder (from the picker or the recent menu). The page starts over
-   * with just this folder: any open show is closed, its files are shown, and
-   * the search is filled in from it (but not run). Nothing happens if the picker is
-   * cancelled; errors are shown (by the folder bar, from `folders.error`).
+   * Shows a folder's own tags, ready to edit (or nothing, without files).
+   *
+   * @param name - The folder's name.
+   * @param list - Its files.
+   */
+  function openOwnTags(name: string, list: AudioFileInfo[]): void {
+    if (list.length > 0) show.open(lookupFromFiles(name, list))
+    else show.close()
+  }
+
+  /**
+   * Opens a folder (from the picker or the recent menu): its files' own tags
+   * show straight away, and the setlist.fm search is filled in from what the
+   * folder suggests (but not run). Nothing happens if the picker is
+   * cancelled; errors are shown (from `folders.error`).
    *
    * @param get - Fetches the folder, or null if the user cancelled.
    * @returns Resolves when the folder is open (or the picker was cancelled).
@@ -89,12 +92,20 @@ export default function App(): React.JSX.Element {
     const opened = await folders.open(get)
     if (!opened) return
     player.stop()
-    resetForFolder(showHints(splitPath(opened.folder).name, opened.files))
+    const name = splitPath(opened.folder).name
+    const hints = showHints(name, opened.files)
+    const known = Boolean(hints.band || hints.date)
+    setFinder((f) => ({
+      key: f.key + 1,
+      initial: known ? { band: hints.band?.value, date: hints.date?.value } : undefined,
+      note: describeHints(hints) ?? undefined
+    }))
+    openOwnTags(name, opened.files)
   }
 
   /**
    * Asks for the setlist text file, with the most likely one in the folder
-   * selected, and opens the show it describes.
+   * selected, and fills in the tags from it.
    *
    * @returns Why the chosen file can't be used, if it can't.
    */
@@ -103,7 +114,7 @@ export default function App(): React.JSX.Element {
       const chosen = await window.api.audio.pickSetlist(textFiles[0]?.name ?? null)
       if (!chosen) return undefined
       if (chosen.setlist.tracks.length === 0) return `${chosen.name} doesn’t list a setlist.`
-      show.open(lookupFromText(folderName, files, chosen))
+      openShow(lookupFromText(folderName, files, chosen))
       return undefined
     } catch (err) {
       return cleanError(err)
@@ -111,143 +122,119 @@ export default function App(): React.JSX.Element {
   }
 
   const playback = { file: player.file, playing: player.playing, onToggle: player.toggle }
-  const folderName = folders.folder ? splitPath(folders.folder.folder).name : ''
-  const textFiles = rankSetlistFiles(folders.folder?.setlists ?? [], files.length)
-  const steps = describeSteps({
-    folderName,
-    fileCount: files.length,
-    show: album,
-    problemCount: album ? albumProblems(album).length : 0,
-    finished: album !== null && album === written
-  })
+  const searchHint = finder.initial
+    ? `${[finder.initial.band, finder.initial.date].filter(Boolean).join(' · ')}, from the folder.`
+    : undefined
+  const textHint = textFiles[0]
+    ? `${textFiles[0].name} lists ${plural(textFiles[0].setlist.tracks.length, 'track')}; it opens selected.`
+    : undefined
+  const chooseFromPicker = (): void => void chooseFolder(() => window.api.audio.pickFolder())
 
   return (
     <HelpContext.Provider value={help.show}>
       <div className={styles.app}>
-        <StepHeader
-          {...steps}
-          controls={
-            <>
-              <button
-                type="button"
-                className="header-control"
-                aria-label="Help"
-                title="Help (F1)"
-                onClick={() => help.show()}
-              >
-                <HelpIcon />
-              </button>
-              <button
-                type="button"
-                className="header-control"
-                aria-label="setlist.fm API key"
-                title="setlist.fm API key"
-                onClick={() => apiKey.ask('change')}
-              >
-                <KeyIcon />
-              </button>
-              <ThemeSwitch theme={theme} onChange={setTheme} />
-            </>
-          }
-        />
-
-        <div className={styles.shell}>
-          <aside className={styles.sidebar} aria-label="Library">
-            <section aria-label="Audio folder" className={styles.sideSection}>
-              <h2 className="panel-title">
-                <FolderIcon /> Folder
-              </h2>
-              <FolderBar
-                folder={folders.folder}
-                recent={folders.recent}
-                disabled={writing}
-                onChoose={() => void chooseFolder(() => window.api.audio.pickFolder())}
-                onOpenRecent={(f) => void chooseFolder(() => window.api.audio.openRecent(f))}
-                onReload={() => void folders.reload()}
-              />
-              {folders.error && <p className="error">{folders.error}</p>}
-              {folders.folder && files.length === 0 && (
-                <p className="error">
-                  There are no audio files (FLAC, MP3, AAC, M4A) in that folder.
-                </p>
-              )}
-            </section>
-
-            {/* Before a show is open, the folder's files are listed here to play. */}
-            {!album && files.length > 0 && (
-              <section aria-label="Files" className={styles.sideSection}>
-                <h2 className="panel-title">
-                  <FolderIcon /> Files
-                </h2>
-                <FolderFiles files={files} playback={playback} />
-              </section>
+        <header className={styles.header}>
+          <div className={styles.brand}>
+            <span className={styles.logo} aria-hidden="true">
+              <span />
+              <span />
+              <span />
+              <span />
+            </span>
+            <h1>SetScribe</h1>
+          </div>
+          <section aria-label="Audio folder" className={styles.folder}>
+            {folders.folder && (
+              <span className={styles.folderName}>
+                <FolderIcon /> {folderName}
+              </span>
             )}
-          </aside>
+            <FolderBar
+              folder={folders.folder}
+              recent={folders.recent}
+              disabled={writing}
+              onChoose={chooseFromPicker}
+              onOpenRecent={(f) => void chooseFolder(() => window.api.audio.openRecent(f))}
+              onReload={() => void folders.reload()}
+            />
+          </section>
+          <div className={styles.controls}>
+            <button
+              type="button"
+              className="header-control"
+              aria-label="Help"
+              title="Help (F1)"
+              onClick={() => help.show()}
+            >
+              <HelpIcon />
+            </button>
+            <button
+              type="button"
+              className="header-control"
+              aria-label="setlist.fm API key"
+              title="setlist.fm API key"
+              onClick={() => apiKey.ask('change')}
+            >
+              <KeyIcon />
+            </button>
+            <ThemeSwitch theme={theme} onChange={setTheme} />
+          </div>
+        </header>
 
-          <main className={styles.content}>
-            {/* Kept mounted while a show is open, so "Change show" comes back to the same search. */}
-            <section aria-label="Find the show" hidden={show.showing}>
-              {album && (
-                <div className="actions">
-                  <button type="button" onClick={() => show.setView('show')}>
-                    ← Back to {album.albumTitle.trim() || 'the open show'}
-                  </button>
-                </div>
-              )}
-              <div className="panel">
-                <h2 className="panel-title">
-                  <SearchIcon /> Find the show
+        <main className={styles.content}>
+          {folders.error && <p className="error">{folders.error}</p>}
+          {folders.folder && files.length === 0 && (
+            <p className="error">There are no audio files (FLAC, MP3, AAC, M4A) in that folder.</p>
+          )}
+
+          {result && album ? (
+            <TagEditor
+              key={`${show.lookupId}:${folders.openId}`}
+              result={result}
+              album={album}
+              onChange={show.setAlbum}
+              folder={folders.folder}
+              playback={playback}
+              player={player}
+              onRescan={folders.rescan}
+              onWritingChange={setWriting}
+              onSearch={() => setFinding(true)}
+              onText={useTextFile}
+              onManual={() => openOwnTags(folderName, files)}
+              searchHint={searchHint}
+              textHint={textHint}
+            />
+          ) : (
+            !folders.folder && (
+              <section aria-label="Start" className={`panel ${styles.welcome}`}>
+                <h2>
+                  Open a show’s folder to see its tags
                   <HelpTip topic="start" />
                 </h2>
-                <ShowFinder
-                  key={finder.key}
-                  initial={finder.initial}
-                  onEditTags={() => show.open(lookupFromFiles(folderName, files))}
-                  editTagsBlocked={
-                    !folders.folder
-                      ? 'Choose a folder first: Edit tags edits the tags its files already have.'
-                      : files.length === 0
-                        ? 'There are no audio files in this folder to edit.'
-                        : undefined
-                  }
-                  onUseText={useTextFile}
-                  useTextBlocked={
-                    !folders.folder
-                      ? 'Choose a folder first: Use text file reads the setlist from a text file in it.'
-                      : files.length === 0
-                        ? 'There are no audio files in this folder to tag.'
-                        : undefined
-                  }
-                  note={finder.note}
-                  onOpen={show.open}
-                  onSearch={show.close}
-                />
-              </div>
-            </section>
-
-            {result && album && (
-              <section aria-label="Album" hidden={!show.showing} className={styles.album}>
-                <AlbumPanel
-                  result={result}
-                  album={album}
-                  onChange={show.setAlbum}
-                  mode={mode}
-                  onMode={setMode}
-                  folder={folders.folder}
-                  resetKey={`${show.lookupId}:${folders.openId}`}
-                  player={player}
-                  playback={playback}
-                  onRescan={folders.rescan}
-                  onWritingChange={setWriting}
-                  onWritten={() => setWritten(album)}
-                  onChangeShow={() => show.setView('find')}
-                />
+                <p className="muted">
+                  Use <strong>Choose folder…</strong> at the top. Its files’ tags show straight
+                  away; then fill in new ones from setlist.fm, from a setlist text file kept with
+                  the recording, or by hand, and write them.
+                </p>
               </section>
-            )}
-          </main>
-        </div>
+            )
+          )}
+        </main>
 
         <PlayerBar player={player} />
+
+        {/* Kept alive while closed, so reopening it comes back to the same search. */}
+        <FinderDialog open={finding} onClose={() => setFinding(false)}>
+          <ShowFinder
+            key={finder.key}
+            initial={finder.initial}
+            note={finder.note}
+            onOpen={(found) => {
+              openShow(found)
+              setFinding(false)
+            }}
+          />
+        </FinderDialog>
 
         {show.promptOpen && result && (
           <TitlePrompt

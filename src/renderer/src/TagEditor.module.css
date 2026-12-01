@@ -1,0 +1,50 @@
+/* The open folder's tags: source, shared values, the table, and the write bar. */
+
+.editor {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.table {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.table-head {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.table-head h2 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.spacer {
+  flex: 1;
+}
+
+/* Pinned above the player, so Review & write is always in reach. */
+.write-bar {
+  position: sticky;
+  bottom: var(--dock-space, 0px);
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  padding: 0.7rem 1rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-float);
+}
+
+.changes {
+  color: var(--accent-text);
+}

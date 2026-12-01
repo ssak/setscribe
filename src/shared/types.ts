@@ -42,7 +42,15 @@ export interface Track {
    * It's still numbered and tagged like any track, so it plays in order.
    */
   notSong?: boolean
+  /**
+   * Values this track has instead of the album's (e.g. a guest artist, or a
+   * file whose album tag differs from the rest). Missing keys use the album's.
+   */
+  fields?: Partial<Record<SharedKey, string>>
 }
+
+/** Fields that usually hold the same value in every file of a show. */
+export type SharedKey = 'ALBUM' | 'ARTIST' | 'ALBUMARTIST' | 'DATE' | 'GENRE'
 
 /** The show details the album title is built from. */
 export interface ShowInfo {
@@ -72,6 +80,8 @@ export interface LookupResult {
   titleIssues: string[]
   /** The album artist, when it isn't the artist (from the files' tags). */
   albumArtist?: string
+  /** The genre, when known (from the files' tags). */
+  genre?: string
   /**
    * The folder's name, when the "show" was built from its files' own tags
    * rather than found on setlist.fm (see lookupFromFiles).
@@ -92,6 +102,8 @@ export interface Album {
   albumArtist: string
   /** yyyy-mm-dd, or as much of it as is known (e.g. yyyy). */
   date: string
+  /** Empty (or missing) when not set. */
+  genre?: string
   /** In order; `track` is the 1-based position. */
   tracks: Track[]
 }

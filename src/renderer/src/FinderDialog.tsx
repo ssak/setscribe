@@ -1,0 +1,54 @@
+import { useEffect, useRef } from 'react'
+import { HelpTip } from './HelpTip'
+import { SearchIcon } from './icons'
+import styles from './FinderDialog.module.css'
+
+interface Props {
+  open: boolean
+  onClose: () => void
+  /** The finder, which stays mounted (and keeps its search) while the dialog is closed. */
+  children: React.ReactNode
+}
+
+/**
+ * The setlist.fm search, in a dialog. Unlike other dialogs it stays in the
+ * page while closed, so reopening it comes back to the same search and results.
+ *
+ * @param props - The component's props.
+ * @param props.open - Whether it's showing.
+ * @param props.onClose - Called on Close or Escape.
+ * @param props.children - The finder.
+ * @returns The dialog.
+ */
+export function FinderDialog({ open, onClose, children }: Props): React.JSX.Element {
+  const ref = useRef<HTMLDialogElement>(null)
+
+  useEffect(() => {
+    const dialog = ref.current!
+    if (open && !dialog.open) dialog.showModal()
+    if (!open && dialog.open) dialog.close()
+  }, [open])
+
+  return (
+    <dialog
+      ref={ref}
+      className={styles.dialog}
+      aria-label="Search setlist.fm"
+      onCancel={(e) => {
+        e.preventDefault()
+        onClose()
+      }}
+    >
+      <div className={styles.head}>
+        <h2>
+          <SearchIcon /> Search setlist.fm
+          <HelpTip topic="start" />
+        </h2>
+        <button type="button" onClick={onClose}>
+          Close
+        </button>
+      </div>
+      {children}
+    </dialog>
+  )
+}

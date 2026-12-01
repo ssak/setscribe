@@ -177,6 +177,9 @@ function applyTags(file: TagFile, format: TaglibFormat, tags: Record<string, str
       case 'DISCTOTAL':
         t.discCount = toNumber('Disc total', value)
         break
+      case 'GENRE':
+        t.genres = value ? [value] : []
+        break
     }
     format.writeField(file, key, value)
   }

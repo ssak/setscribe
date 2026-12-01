@@ -1,0 +1,94 @@
+/* The Columns button and its menu of fields. */
+
+.menu {
+  position: relative;
+}
+
+.menu > summary {
+  list-style: none;
+  cursor: pointer;
+  font-weight: 500;
+  padding: 0.45rem 0.9rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: var(--surface-2);
+}
+
+.menu > summary::-webkit-details-marker {
+  display: none;
+}
+
+.menu[open] > summary {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 20%, transparent);
+}
+
+.panel {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 0.4rem);
+  z-index: 5;
+  width: 18rem;
+  max-width: 90vw;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding: 0.9rem;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-float);
+}
+
+.panel p {
+  margin: 0;
+}
+
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.list + .list {
+  border-top: 1px solid var(--border);
+  padding-top: 0.4rem;
+}
+
+.list li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.15rem 0;
+}
+
+.list label {
+  flex: 1;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  font-size: 0.9rem;
+  color: var(--text);
+  gap: 0.5rem;
+  cursor: pointer;
+}
+
+.moves {
+  display: inline-flex;
+  gap: 0.2rem;
+}
+
+.moves button {
+  padding: 0.1rem 0.45rem;
+  font-size: 0.8rem;
+}
+
+.reset {
+  align-self: flex-start;
+  border: 0;
+  background: none;
+  color: var(--accent-text);
+  padding: 0.2rem 0;
+}

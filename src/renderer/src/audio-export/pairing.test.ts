@@ -85,9 +85,9 @@ describe('differs and filesToWrite', () => {
 describe('cellsFor', () => {
   it('lists every field of every file, file by file', () => {
     const cells = cellsFor(['a.flac', 'b.flac'])
-    expect(cells).toHaveLength(18)
+    expect(cells).toHaveLength(20)
     expect(cells[0]).toEqual({ file: 'a.flac', key: 'TITLE' })
-    expect(cells[9].file).toBe('b.flac')
+    expect(cells[10].file).toBe('b.flac')
   })
 })
 
@@ -95,9 +95,9 @@ describe('defaultCells', () => {
   const keys = (cells: { file: string; key: string }[], file: string): string[] =>
     cells.filter((c) => c.file === file).map((c) => c.key)
 
-  it('ticks every field, except the album and date of a file that already has them', () => {
+  it('ticks every field, except the album, date and genre of a file that already has them', () => {
     const cells = defaultCells([
-      { name: 'set.flac', tags: { ALBUM: ['My title'], DATE: ['1977-05-08'] } },
+      { name: 'set.flac', tags: { ALBUM: ['My title'], DATE: ['1977-05-08'], GENRE: ['Rock'] } },
       { name: 'blank.flac', tags: { ALBUM: ['  '], DATE: [''] } },
       { name: 'none.flac', tags: {} },
       { name: 'unread.flac' }
@@ -105,8 +105,9 @@ describe('defaultCells', () => {
     expect(keys(cells, 'set.flac')).toHaveLength(7)
     expect(keys(cells, 'set.flac')).not.toContain('ALBUM')
     expect(keys(cells, 'set.flac')).not.toContain('DATE')
+    expect(keys(cells, 'set.flac')).not.toContain('GENRE')
     for (const f of ['blank.flac', 'none.flac', 'unread.flac']) {
-      expect(keys(cells, f)).toEqual(expect.arrayContaining(['ALBUM', 'DATE']))
+      expect(keys(cells, f)).toEqual(expect.arrayContaining(['ALBUM', 'DATE', 'GENRE']))
     }
   })
 })

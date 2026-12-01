@@ -12,3 +12,8 @@
   border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
   border-radius: 4px;
 }
+
+/* Why the file's format isn't what its name says. */
+.note {
+  color: var(--accent-text);
+}

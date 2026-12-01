@@ -1,0 +1,165 @@
+/* The tag table: the folder's files on the left, the tags to write on the right. */
+
+.scroll {
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+table.tracks {
+  width: 100%;
+}
+
+table.tracks td {
+  padding: 0.25rem 0.45rem;
+  vertical-align: top;
+}
+
+tr.groups th {
+  font-size: 0.8rem;
+  text-transform: none;
+  letter-spacing: 0;
+  padding-top: 0.6rem;
+}
+
+/* The files' side, set apart from the tags. */
+.file-side {
+  min-width: 12rem;
+  max-width: clamp(12rem, 24vw, 19rem);
+  border-right: 2px solid var(--border);
+  padding-right: 0.75rem;
+  background: color-mix(in srgb, var(--bg) 55%, transparent);
+}
+
+.missing {
+  font-size: 0.8rem;
+  color: var(--hot);
+}
+
+/* Values read like a list until hovered or focused. */
+table.tracks input {
+  min-width: 7rem;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0.3rem 0.4rem;
+  background: transparent;
+  border-color: transparent;
+}
+
+table.tracks input:hover {
+  background: var(--surface-2);
+  border-color: var(--border);
+}
+
+table.tracks input:focus-visible {
+  background: var(--surface-2);
+}
+
+table.tracks input.invalid {
+  border-color: var(--error);
+}
+
+table.tracks input.disc {
+  min-width: 0;
+  width: 4.5rem;
+  text-align: right;
+}
+
+.number {
+  display: inline-block;
+  padding: 0.35rem 0.4rem;
+  font-variant-numeric: tabular-nums;
+}
+
+/* A new value that differs from the file's, with the file's struck through under it. */
+td.changed {
+  background: color-mix(in srgb, var(--accent) 9%, transparent);
+}
+
+td.changed input,
+td.changed .number {
+  color: var(--accent-text);
+}
+
+.was {
+  display: block;
+  padding: 0 0.4rem;
+  font-size: 0.75rem;
+  color: var(--muted);
+  text-decoration: line-through;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 16rem;
+}
+
+td.title-cell {
+  min-width: 13rem;
+}
+
+.row-actions {
+  white-space: nowrap;
+  width: 1%;
+}
+
+.row-actions button {
+  padding: 0.2rem 0.5rem;
+  margin-left: 0.2rem;
+}
+
+.row-actions button svg {
+  display: block;
+}
+
+/* Drag-to-reorder. */
+.grip-cell {
+  width: 1%;
+  padding-right: 0;
+}
+
+button.grip {
+  padding: 0.2rem 0.35rem;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  background: transparent;
+  border-color: transparent;
+  font-size: 1.1em;
+  line-height: 1;
+}
+
+button.grip:hover,
+button.grip:focus-visible {
+  border-color: var(--border, currentColor);
+}
+
+table.reordering,
+table.reordering button.grip {
+  cursor: grabbing;
+  user-select: none;
+}
+
+tr.dragging td {
+  opacity: 0.45;
+}
+
+tr.drop-before td {
+  box-shadow: inset 0 2px 0 var(--accent);
+}
+
+tr.drop-after td {
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+
+tr.extra-file td:last-child {
+  font-style: italic;
+  vertical-align: middle;
+}
+
+tr.playing td {
+  background: color-mix(in srgb, var(--hot) 10%, transparent);
+}
+
+tr.playing td:first-child {
+  box-shadow: inset 3px 0 0 var(--hot);
+}

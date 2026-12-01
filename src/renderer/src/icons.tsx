@@ -167,20 +167,6 @@ export function TagIcon(props: LineIconProps): React.JSX.Element {
 }
 
 /**
- * A tick.
- *
- * @param props - See {@link LineIconProps}.
- * @returns The icon.
- */
-export function CheckIcon(props: LineIconProps): React.JSX.Element {
-  return (
-    <LineIcon {...props}>
-      <path d="M5 12.5l4.5 4.5L19 7.5" />
-    </LineIcon>
-  )
-}
-
-/**
  * Skip to next: a triangle and a bar.
  *
  * @param props - See {@link LineIconProps}.

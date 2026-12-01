@@ -419,7 +419,13 @@ describe('audio:pick-folder with mixed formats', () => {
 
 describe('audio:write with mixed formats', () => {
   it('writes each file in its own format', async () => {
-    const tags = { TITLE: 'Loser', TRACKNUMBER: '2', DATE: '1977-05-08', ARTIST: 'AC/DC' }
+    const tags = {
+      TITLE: 'Loser',
+      TRACKNUMBER: '2',
+      DATE: '1977-05-08',
+      ARTIST: 'AC/DC',
+      GENRE: 'Rock'
+    }
     await writeFile(join(dir, 'a.flac'), makeFlac().file)
     await writeFile(join(dir, 'b.mp3'), makeMp3().file)
     await writeFile(join(dir, 'c.aac'), makeAdts().file)
@@ -439,7 +445,8 @@ describe('audio:write with mixed formats', () => {
         TITLE: ['Loser'],
         TRACKNUMBER: ['2'],
         DATE: ['1977-05-08'],
-        ARTIST: ['AC/DC']
+        ARTIST: ['AC/DC'],
+        GENRE: ['Rock']
       })
     }
   })
