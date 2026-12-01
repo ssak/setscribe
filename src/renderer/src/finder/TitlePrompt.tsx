@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { Modal } from './Modal'
+import { Modal } from '../Modal'
 
 interface Props {
   /** Prefilled value: the best-effort title. */

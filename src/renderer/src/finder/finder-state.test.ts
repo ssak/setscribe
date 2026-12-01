@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { ArtistMatch, ShowSummary } from '../../shared/types'
+import type { ArtistMatch, ShowSummary } from '../../../shared/types'
 import {
   finderReducer,
   initialFinderState,

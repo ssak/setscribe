@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import type { LookupResult } from '../../shared/types'
-import { albumFromLookup, type EditableAlbum } from './album'
+import type { LookupResult } from '../../../shared/types'
+import { albumFromLookup, type EditableAlbum } from '../album'
 
 /** The show the user has open, as setlist.fm gave it and as they've edited it. */
 export interface OpenShow {

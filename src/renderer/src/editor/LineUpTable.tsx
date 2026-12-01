@@ -19,7 +19,7 @@ import {
 } from '../album'
 import { HelpTip } from '../HelpTip'
 import { DuplicateIcon, GripIcon, InsertAboveIcon } from '../icons'
-import { dropMarks, useTrackDrag } from '../useTrackDrag'
+import { dropMarks, useTrackDrag } from './useTrackDrag'
 import type { ColumnKey } from './columns'
 import { FileSummary, type FilePlayback } from './FileSummary'
 import styles from './LineUpTable.module.css'

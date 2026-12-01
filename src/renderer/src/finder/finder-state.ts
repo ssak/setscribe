@@ -2,7 +2,7 @@
 // through `finderReducer`, so "a new search resets everything" is one rule,
 // and results from an older search can't overwrite a newer one.
 
-import type { ArtistMatch, DateQuery, ShowSummary } from '../../shared/types'
+import type { ArtistMatch, DateQuery, ShowSummary } from '../../../shared/types'
 
 /** What the finder is showing below the search form. */
 export type Stage =

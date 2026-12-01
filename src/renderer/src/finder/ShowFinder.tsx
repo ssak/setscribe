@@ -1,11 +1,11 @@
 import { useReducer, useRef, useState, type FormEvent } from 'react'
-import { MONTH_NAMES, parseDateQuery } from '../../shared/dates'
-import type { ArtistMatch, DateQuery, LookupResult, ShowSummary } from '../../shared/types'
+import { MONTH_NAMES, parseDateQuery } from '../../../shared/dates'
+import type { ArtistMatch, DateQuery, LookupResult, ShowSummary } from '../../../shared/types'
 import { finderReducer, initialFinderState } from './finder-state'
-import { cleanError } from './errors'
+import { cleanError } from '../errors'
 import { ShowList } from './ShowList'
 import { YearBrowser } from './YearBrowser'
-import { plural } from '../../shared/text'
+import { plural } from '../../../shared/text'
 import styles from './ShowFinder.module.css'
 
 /**

@@ -2,7 +2,7 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
-import type { ShowSummary } from '../../shared/types'
+import type { ShowSummary } from '../../../shared/types'
 import { ShowList } from './ShowList'
 
 const shows: ShowSummary[] = [

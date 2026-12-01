@@ -2,8 +2,8 @@
 import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { ShowSummary } from '../../shared/types'
-import { deferred, mockApi } from './test-utils/api-mock'
+import type { ShowSummary } from '../../../shared/types'
+import { deferred, mockApi } from '../test-utils/api-mock'
 import { YearBrowser } from './YearBrowser'
 
 const GD = { mbid: '6faa7ca7-0d99-4a5e-bfa6-1fd5037520c6', name: 'Grateful Dead' }

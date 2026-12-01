@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
-import { HelpTip } from './HelpTip'
-import { SearchIcon } from './icons'
+import { HelpTip } from '../HelpTip'
+import { SearchIcon } from '../icons'
 import styles from './FinderDialog.module.css'
 
 interface Props {
