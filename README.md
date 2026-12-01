@@ -5,7 +5,7 @@ A desktop app for tagging live recordings. Open a show's folder and its files' t
 - **Write the tags straight into the files**: FLAC, MP3, AAC, and AAC or ALAC in M4A. Only the fields you tick are written, and files can be renamed from their new tags at the same time.
 - **Or export an Mp3tag import file**: `date|album|title|track|disc` rows for Mp3tag's _Text file → Tag_ import.
 
-It's built for live-recording collections (Grateful Dead tapes in particular). Those folders often have a tuning track, songs split across several files, odd track numbering and typo-ridden titles. So the new tags sit beside the folder's files, row by row, and you line the two up before anything is written.
+It's built for live-recordings of shows which often have tuning, banter, or audience noise as tracks. So the new tags sit beside the folder's files, row by row, and you line the two up before anything is written.
 
 Built with Electron 45, React 19, TypeScript 6 and electron-vite, with tag writing for MP3/AAC/M4A by [node-taglib-sharp](https://github.com/benrr101/node-taglib-sharp) and for FLAC by its own Vorbis comment writer.
 
@@ -15,7 +15,8 @@ Copyright © 2026 Steve Sak. SetScribe is free software under the GNU General Pu
 
 ## Contents
 
-- [Quick start](#quick-start)
+- [Installing](#installing)
+- [Using it](#using-it)
 - [The setlist.fm API key](#the-setlistfm-api-key)
 - [Running for development](#running-for-development)
 - [Packaging a standalone app](#packaging-a-standalone-app)
@@ -27,12 +28,26 @@ Copyright © 2026 Steve Sak. SetScribe is free software under the GNU General Pu
 
 ---
 
-## Quick start
+## Installing
+
+**With an installer, nothing else is needed**: no Node.js, npm or build tools. Use the one for your system (made with `npm run dist`; see [Packaging a standalone app](#packaging-a-standalone-app)):
+
+- **Windows:** run `SetScribe Setup 0.2.0.exe`. It asks whether to install for just you or for all users, and adds Start menu and desktop shortcuts.
+- **macOS:** open `SetScribe-0.2.0.dmg` and drag SetScribe to Applications.
+- **Linux:** make `SetScribe-0.2.0.AppImage` executable (`chmod +x`) and run it.
+
+The builds aren't signed, so Windows SmartScreen and macOS Gatekeeper warn the first time; choose to run it anyway. On first start, SetScribe asks for your [setlist.fm API key](#the-setlistfm-api-key). It's only needed to search setlist.fm, so you can choose **Not now** and add it later.
+
+**Running from source** needs Node.js and npm (see [Running for development](#running-for-development)):
 
 ```bash
 npm install
-npm run dev   # asks for your setlist.fm API key the first time (see below)
+npm run dev
 ```
+
+---
+
+## Using it
 
 The header holds the folder (**Choose folder…**, **Recent folders…**, **Reload**) and, on the right, help (**?** or <kbd>F1</kbd>), the API key and a light/dark theme toggle. Help walks through each step and lists common problems; the small ⓘ buttons beside headings open it at the matching section.
 
@@ -54,88 +69,16 @@ Click a file's ▶ to listen at any point. The player docked at the bottom has *
 
 ## The setlist.fm API key
 
-The app needs a free setlist.fm API key (free for non-commercial use). Apply at <https://www.setlist.fm/settings/api>.
+Searching setlist.fm needs your own API key, free for non-commercial use: apply at <https://www.setlist.fm/settings/api>. Text files and typing over the tags work without one.
 
-**The simplest way is to let the app ask.** When it starts without a key, a dialog asks for one. The key is checked with one small setlist.fm request, and only saved if setlist.fm accepts it. It's saved in `api-key.json` in the app's settings folder (`%APPDATA%\setscribe` on Windows, `~/.config/setscribe` on Linux), readable only by you and encrypted with the system's protection: Windows DPAPI, the macOS Keychain, or the Linux keyring. On Linux or WSL without a keyring, it's saved unencrypted, and the dialog says so.
+**Let the app ask.** When SetScribe starts without a key, it asks for one, checks it with setlist.fm, and saves it only if it's accepted. It's kept in the app's settings folder (`%APPDATA%\setscribe` on Windows, `~/.config/setscribe` on Linux), encrypted with the system's protection (Windows DPAPI, the macOS Keychain or the Linux keyring; without a keyring, as on WSL, it's saved unencrypted and the dialog says so). The key button at the top changes or removes it, and if setlist.fm later rejects it, you're asked again. The key stays in the main process and never reaches the web page.
 
-- **Changing or removing it:** the key button at the top of the window opens the same dialog, to enter a new key or remove the saved one.
-- **A rejected key:** if setlist.fm later rejects the saved key, the dialog opens again.
+**Or set `SETLISTFM_API_KEY`.** When it's set, it's used instead of a saved key: handy for development and Docker. These scripts ask for the key without showing it and set it for your user account:
 
-The key stays in the Electron main process and never reaches the web page; the page only learns where it comes from.
+- **Linux, WSL, macOS:** `scripts/set-api-key.sh` (run it as `. scripts/set-api-key.sh` to set it in the current shell too)
+- **Windows:** `scripts\set-api-key.cmd`
 
-**The environment variable wins.** If **`SETLISTFM_API_KEY`** is set, the app uses it and doesn't ask, and a saved key is ignored until the variable is unset. Use the variable for development, Docker, or anywhere you'd rather not save the key in the app. It has to be visible to the app when it starts:
-
-| How you start the app             | How to provide the key                                                                                                                                                   |
-| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `npm run dev` / `npm run preview` | Run `scripts/set-api-key.sh` once (Bash) or `scripts\set-api-key.cmd` (Windows); or `export SETLISTFM_API_KEY=…` in the same shell, or `SETLISTFM_API_KEY=… npm run dev` |
-| Packaged app on **Windows**       | Run `scripts\set-api-key.cmd` once, or `setx SETLISTFM_API_KEY "…"` (or _System Properties → Environment Variables_), then start the app from the Start menu             |
-| Packaged app on **macOS**         | `launchctl setenv SETLISTFM_API_KEY "…"` (lasts until reboot), or start it from Terminal: `SETLISTFM_API_KEY=… /Applications/SetScribe.app/Contents/MacOS/SetScribe`     |
-| Packaged **Linux** AppImage       | `SETLISTFM_API_KEY=… ./SetScribe-0.2.0.AppImage`, or add the variable to your desktop session's environment                                                              |
-
-Never commit the key. Keep it outside the repo, as below.
-
-**The quickest way to set the variable is a script.** It asks for the key without showing it, then sets it permanently:
-
-- **Bash (Linux, WSL, macOS):** `scripts/set-api-key.sh`. Run it as `. scripts/set-api-key.sh` (in bash) to set it in the current shell too. It does the [Bash](#bash-linux-wsl-macos) steps below for you.
-- **Windows:** double-click `scripts\set-api-key.cmd`, or run `powershell -ExecutionPolicy Bypass -File scripts\set-api-key.ps1`. It sets the key as a user environment variable, as in the [Windows](#windows-powershell-or-command-prompt) steps below.
-
-Run either one again to replace the key. Both warn you if what you entered doesn't look like a setlist.fm key. To set it by hand instead:
-
-### Bash (Linux, WSL, macOS)
-
-`scripts/set-api-key.sh` does the "every time you open a shell" setup below for you.
-
-**For the current shell only:**
-
-```bash
-export SETLISTFM_API_KEY='your-key'
-npm run dev
-```
-
-**Every time you open a shell:** keep the key in a private file and load it from `~/.bashrc`:
-
-```bash
-mkdir -p ~/.config
-printf "export SETLISTFM_API_KEY='%s'\n" 'your-key' > ~/.config/setscribe.env
-chmod 600 ~/.config/setscribe.env    # readable only by you
-echo '[ -f ~/.config/setscribe.env ] && . ~/.config/setscribe.env' >> ~/.bashrc
-source ~/.bashrc
-```
-
-(With zsh, the default on macOS, use `~/.zshrc` in place of `~/.bashrc`.)
-
-**Check it's set:** `echo "${SETLISTFM_API_KEY:+set}"` prints `set` without showing the key.
-
-**WSL:** WSL shells don't see variables set on the Windows side, so set the key in your WSL shell as above, even if it's also set in Windows.
-
-### Windows (PowerShell or Command Prompt)
-
-**For the current window only:**
-
-```powershell
-# PowerShell
-$env:SETLISTFM_API_KEY = 'your-key'
-npm run dev
-```
-
-```bat
-:: Command Prompt
-set SETLISTFM_API_KEY=your-key
-npm run dev
-```
-
-**Permanently, for your user account:**
-
-```powershell
-# PowerShell (or use setx SETLISTFM_API_KEY "your-key" in either shell)
-[Environment]::SetEnvironmentVariable('SETLISTFM_API_KEY', 'your-key', 'User')
-```
-
-Or, without a shell: Start menu → _Edit environment variables for your account_ → **New…**, with name `SETLISTFM_API_KEY` and the key as the value.
-
-A permanently set variable is only seen by programs started **after** it was set. Close and reopen your terminal (and VS Code, if you run the app from its terminal), or sign out and back in before starting the packaged app from the Start menu.
-
-**Check it's set:** in a new window, `if ($env:SETLISTFM_API_KEY) { 'set' }` (PowerShell) or `if defined SETLISTFM_API_KEY echo set` (Command Prompt).
+For a single run, `SETLISTFM_API_KEY=… npm run dev` works too. A variable set permanently is only seen by programs started afterwards, so open a new terminal (or sign out and back in for the Start menu). WSL doesn't see Windows variables, so set it inside WSL as well. Never commit the key.
 
 ---
 
