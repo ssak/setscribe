@@ -220,6 +220,64 @@ describe('parseSetlistText: headers', () => {
     ).toMatchObject({ venue: 'Olympia Theatre', city: 'Paris', state: 'France' })
   })
 
+  it('reads "Venue; City, ST" and ignores notes after the place (issue #19)', () => {
+    const text = [
+      'DISC INFO',
+      '',
+      'Phish',
+      '',
+      "06/05/90 - Cat's Cradle; Chapel Hill, NC (2 CDs*)",
+      '',
+      '* This show requires an 80 minute disc for disc 2!',
+      '',
+      '--------------------------------------',
+      'DISC ONE:                      [67:03]',
+      '--------------------------------------',
+      '    SET I:',
+      '01. The Squirming Coil         [05:53]',
+      '02. Uncle Pen                  [04:31]',
+      '--------------------------------------',
+      'DISC TWO:                      [78:02]',
+      '--------------------------------------',
+      '    SET II:',
+      '01. Sweet Adeline              [01:57]',
+      '    ENCORE:',
+      '02. Golgi Apparatus            [04:41]'
+    ].join('\r\n')
+    expect(parseSetlistText(text)).toMatchObject({
+      artist: 'Phish',
+      date: '1990-06-05',
+      venue: "Cat's Cradle",
+      city: 'Chapel Hill',
+      state: 'NC',
+      tracks: [
+        { title: 'The Squirming Coil' },
+        { title: 'Uncle Pen' },
+        { title: 'Sweet Adeline' },
+        { title: 'Golgi Apparatus' }
+      ]
+    })
+  })
+
+  it.each([
+    "Cat's Cradle; Chapel Hill, NC",
+    "Cat's Cradle, Chapel Hill, NC (2 CDs)",
+    "Cat's Cradle, Chapel Hill, NC (early show) [2 discs] *",
+    "Cat's Cradle; Chapel Hill, NC*"
+  ])('reads the venue and place from "%s"', (line) => {
+    expect(parseSetlistText(`Phish\n06/05/90\n${line}\n1. A\n2. B`)).toMatchObject({
+      venue: "Cat's Cradle",
+      city: 'Chapel Hill',
+      state: 'NC'
+    })
+  })
+
+  it('keeps brackets that are part of the venue', () => {
+    expect(
+      parseSetlistText('Grateful Dead\n5/19/77\nFox Theater (Atlanta), Atlanta, GA\n1. A\n2. B')
+    ).toMatchObject({ venue: 'Fox Theater (Atlanta)', city: 'Atlanta', state: 'GA' })
+  })
+
   it("doesn't take more of the venue for a place", () => {
     const text =
       'Grateful Dead\n11/4/77\nCotterrell Gym, Colgate University\nHamilton, NY\n1. A\n2. B'
