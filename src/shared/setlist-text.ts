@@ -13,8 +13,7 @@
 //
 // Checksums, shntool length tables and notes are left out.
 
-import { MONTH_NAMES, toIsoDate } from './dates'
-import { fullYear } from './folder-hints'
+import { dateFromParts, MONTH_NAMES } from './dates'
 import type { TextSetlist, TextTrack } from './types'
 
 export type { TextSetlist, TextTrack }
@@ -138,20 +137,6 @@ function readTracks(lines: string[]): { tracks: TextTrack[]; first: number } {
 const MONTHS = MONTH_NAMES.map((m) => m.toLowerCase())
 
 /**
- * Makes a yyyy-mm-dd date from its parts, if they make a real date.
- *
- * @param year - Two or four digits.
- * @param month - 1–12.
- * @param day - 1–31.
- * @returns The date, or undefined.
- */
-function isoDate(year: string, month: number, day: number): string | undefined {
-  const y = year.length === 2 ? String(fullYear(year)) : year
-  const d = toIsoDate(`${String(day).padStart(2, '0')}-${String(month).padStart(2, '0')}-${y}`)
-  return d ?? undefined
-}
-
-/**
  * Finds a date in a header line: "November 06, 1977", "Nov 6 1977",
  * "6 November 1977", "1977-11-06", "11/6/77" or "11-06-1977".
  *
@@ -166,23 +151,24 @@ export function findDate(line: string): { date: string; at: number } | undefined
   let m = /\b([A-Za-z]{3,9})\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(\d{4})\b/.exec(text)
   if (m) {
     const month = MONTHS.findIndex((name) => name.startsWith(m![1].toLowerCase())) + 1
-    const date = month > 0 && m[1].length >= 3 ? isoDate(m[3], month, Number(m[2])) : undefined
+    const date =
+      month > 0 && m[1].length >= 3 ? dateFromParts(m[3], month, Number(m[2])) : undefined
     if (date) return { date, at: m.index }
   }
   m = /\b(\d{1,2})(?:st|nd|rd|th)?\s+([A-Za-z]{3,9})\.?,?\s+(\d{4})\b/.exec(text)
   if (m) {
     const month = MONTHS.findIndex((name) => name.startsWith(m![2].toLowerCase())) + 1
-    const date = month > 0 ? isoDate(m[3], month, Number(m[1])) : undefined
+    const date = month > 0 ? dateFromParts(m[3], month, Number(m[1])) : undefined
     if (date) return { date, at: m.index }
   }
   m = /(?<![\d.])(\d{4})[-./](\d{1,2})[-./](\d{1,2})(?![\d.])/.exec(text)
   if (m) {
-    const date = isoDate(m[1], Number(m[2]), Number(m[3]))
+    const date = dateFromParts(m[1], Number(m[2]), Number(m[3]))
     if (date) return { date, at: m.index }
   }
   m = /(?<![\d./-])(\d{1,2})[-/.](\d{1,2})[-/.](\d{2}|\d{4})(?![\d./-])/.exec(text)
   if (m) {
-    const date = isoDate(m[3], Number(m[1]), Number(m[2]))
+    const date = dateFromParts(m[3], Number(m[1]), Number(m[2]))
     if (date) return { date, at: m.index }
   }
   return undefined

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bestDate, parseDateQuery, toIsoDate } from './dates'
+import { bestDate, dateFromParts, fullYear, parseDateQuery, toIsoDate } from './dates'
 
 describe('toIsoDate', () => {
   it('converts dd-MM-yyyy to yyyy-mm-dd', () => {
@@ -73,5 +73,28 @@ describe('parseDateQuery', () => {
     '1977-05-08x'
   ])('rejects %j', (text) => {
     expect(parseDateQuery(text)).toBeNull()
+  })
+})
+
+describe('fullYear', () => {
+  it('reads up to this year’s two digits as 20xx, and the rest as 19xx', () => {
+    expect(fullYear('85', 2026)).toBe(1985)
+    expect(fullYear('26', 2026)).toBe(2026)
+    expect(fullYear('27', 2026)).toBe(1927)
+    expect(fullYear('07', 2026)).toBe(2007)
+  })
+})
+
+describe('dateFromParts', () => {
+  it('makes yyyy-mm-dd from four- or two-digit years, padding month and day', () => {
+    expect(dateFromParts('1977', 5, 8)).toBe('1977-05-08')
+    expect(dateFromParts('85', 9, 3, 2026)).toBe('1985-09-03')
+    expect(dateFromParts('07', 12, 31, 2026)).toBe('2007-12-31')
+  })
+
+  it('rejects parts that aren’t a real date', () => {
+    expect(dateFromParts('1977', 2, 30)).toBeUndefined()
+    expect(dateFromParts('1977', 13, 1)).toBeUndefined()
+    expect(dateFromParts('1977', 0, 1)).toBeUndefined()
   })
 })

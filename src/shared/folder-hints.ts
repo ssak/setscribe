@@ -2,7 +2,7 @@
 // band from the files' artist tags or the folder name, and the date from the
 // files' date tags or the folder name (e.g. "gd85-09-03.sbd.miller…").
 
-import { parseDateQuery } from './dates'
+import { dateFromParts, parseDateQuery } from './dates'
 import type { AudioFileInfo } from './types'
 
 /** Where a hint came from, for telling the user. */
@@ -36,19 +36,6 @@ export const BAND_ABBREVIATIONS: Readonly<Record<string, string>> = {
 }
 
 /**
- * Turns a two-digit year into four: up to this year's two digits means 20xx,
- * otherwise 19xx ("85" → 1985, "07" → 2007).
- *
- * @param yy - Two digits.
- * @param now - The current year (for tests).
- * @returns The four-digit year.
- */
-export function fullYear(yy: string, now = new Date().getFullYear()): number {
-  const n = Number(yy)
-  return n <= now % 100 ? 2000 + n : 1900 + n
-}
-
-/**
  * Finds a date in a folder name: yyyy-mm-dd or yy-mm-dd, separated by "-",
  * "." or "_", and not part of a longer number ("gd85-09-03.sbd…",
  * "Grateful Dead 1985.09.03").
@@ -60,9 +47,8 @@ export function fullYear(yy: string, now = new Date().getFullYear()): number {
 export function dateFromFolderName(name: string, now?: number): string | undefined {
   const re = /(?<!\d)(\d{4}|\d{2})[-._](\d{1,2})[-._](\d{1,2})(?!\d)/g
   for (const m of name.matchAll(re)) {
-    const year = m[1].length === 4 ? Number(m[1]) : fullYear(m[1], now)
-    const q = parseDateQuery(`${year}-${m[2]}-${m[3]}`)
-    if (q?.kind === 'day') return q.date
+    const date = dateFromParts(m[1], Number(m[2]), Number(m[3]), now)
+    if (date) return date
   }
   return undefined
 }
