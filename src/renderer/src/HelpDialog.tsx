@@ -10,64 +10,51 @@ const CONTENT: Record<HelpTopic, React.JSX.Element> = {
   start: (
     <>
       <p>
-        SetScribe tags a live recording using the show’s setlist from setlist.fm. The steps at the
-        top show how far you’ve got.
+        SetScribe tags a live recording: open its folder, fill in the tags (from setlist.fm, a text
+        file kept with the recording, or by hand), and write them.
       </p>
       <ol>
         <li>
-          <strong>Choose the show’s folder</strong> in the sidebar (<em>Choose folder…</em>, or{' '}
-          <em>Recent folders…</em>). Its audio files are listed at once; click a file’s ▶ to listen.
-          The player at the bottom plays the next file when one ends, and has <em>+30s</em> to skip
-          crowd noise. Changed the files in another program? <em>Reload</em> reads them again
-          without closing the show.
+          <strong>Open the show’s folder</strong> with <em>Choose folder…</em> (or{' '}
+          <em>Recent folders…</em>) at the top. Its files and their tags show straight away, one row
+          per file; click a file’s ▶ to listen. The player at the bottom plays the next file when
+          one ends, and has <em>+30s</em> to skip crowd noise. Changed the files in another program?{' '}
+          <em>Reload</em> reads them again, keeping your edits.
         </li>
         <li>
-          <strong>Find the show.</strong> The folder fills in the band and date (from the files’
-          artist and date tags, or a folder name like <code>gd85-09-03</code>), and a note says
-          where each came from. Nothing is searched yet: check them and click <em>Find shows</em>.
-          You can also search without a folder; <em>Find shows</em> waits until a band is typed. The
-          date can be:
+          <strong>Choose where the new tags come from:</strong>
           <ul>
-            <li>empty: browse the band’s years, then expand one to see its shows;</li>
             <li>
-              <code>1977</code> or <code>1977-05</code>: every show that year or month;
+              <em>Search setlist.fm</em> opens the search, filled in from the folder (the files’
+              artist and date tags, or a folder name like <code>gd85-09-03</code>). Nothing is
+              searched until you click <em>Find shows</em>. An empty date browses the band’s years;{' '}
+              <code>1977</code> or <code>1977-05</code> lists that year or month;{' '}
+              <code>1977-05-08</code> finds that day’s show. One match opens by itself; otherwise
+              click <em>Open</em>. If the band name is ambiguous, you choose from a list.
             </li>
             <li>
-              <code>1977-05-08</code>: that day’s show (or its early and late shows).
+              <em>Open text file</em> reads the setlist from a taper’s text file (
+              <code>d1t01 - Bertha</code>, <code>101 - Bertha</code>, <code>01. Bertha</code>…),
+              with the one that best fits the files already selected. The date, venue and city come
+              from the top of the file.
+            </li>
+            <li>
+              <em>Tag manually</em> keeps the files’ own tags, ready to type over.
             </li>
           </ul>
-          A single match opens by itself; otherwise click <em>Open</em>. If the band name is
-          ambiguous, you choose from a list. The open show is headed by a ticket with its date,
-          venue and track count. <em>Change show</em> goes back to the search without closing the
-          show, and <em>← Back to …</em> returns to it. A new search, or choosing another folder,
-          closes the open show.
+          Then <em>Change source</em> switches. If a show doesn’t fit the album title format{' '}
+          <code>yyyy-mm-dd Venue - City, State</code>, you’re asked for a title.
         </li>
         <li>
-          <strong>Check the album title.</strong> If the show doesn’t fit{' '}
-          <code>yyyy-mm-dd Venue - City, State</code>, you’re asked for one.
+          <strong>Edit the shared values</strong> (album, artist, album artist, date, genre) once,
+          and click <em>Apply to all rows</em>.
         </li>
         <li>
-          <strong>Line up and write.</strong> Line the setlist up with your files (see below), then
-          write the tags. Or choose <em>Text file for Mp3tag</em> under <em>Export as</em> to copy
-          or save rows for Mp3tag’s <em>Text file → Tag</em> import instead.
+          <strong>Line up and write.</strong> Line the tracks up with your files (see below), then{' '}
+          <em>Review &amp; write</em>. A text file for Mp3tag’s <em>Text file → Tag</em> import can
+          be saved there instead.
         </li>
       </ol>
-      <p>
-        <strong>Have the taper’s text file?</strong> Many recordings come with a text file listing
-        the setlist (<code>d1t01 - Bertha</code>, <code>101 - Bertha</code>, <code>01. Bertha</code>
-        …). <em>Use text file</em>, beside <em>Find shows</em>, asks for the file, with the one in
-        the folder that best fits the audio files already selected, and fills in the show from it:
-        each track goes beside the file its number names (else in order), and the date, venue and
-        city come from the top of the file.
-      </p>
-      <p>
-        <strong>No show on setlist.fm?</strong> Choose <em>Edit tags</em>, beside{' '}
-        <em>Find shows</em>, to edit and write the tags the files already have, without a setlist.
-        You get a track per file, titled from its title tag (or its name), with tuning and crowd
-        files marked <em>Not a song</em>, and the album, artist, album artist and date the files
-        share (the artist and date otherwise come from the folder name). <em>Find the show</em> goes
-        back to the search. It needs an open folder with audio files in it.
-      </p>
       <p>
         Press <kbd>F1</kbd> to open this help at any time, or click an ⓘ beside a control to open it
         at the matching section.
@@ -77,14 +64,16 @@ const CONTENT: Record<HelpTopic, React.JSX.Element> = {
   lineup: (
     <>
       <p>
-        Your files are on the left in folder order, and the setlist’s tracks on the right.{' '}
-        <strong>The track in each row is written to the file in that row</strong>; nothing is
-        guessed, so you always see what goes where.
+        Your files are on the left in folder order, and the tags to write on the right.{' '}
+        <strong>Each row’s tags are written to the file beside it</strong>; nothing is guessed, so
+        you always see what goes where. A new value that differs from the file’s is highlighted,
+        with the file’s current value struck through under it.
       </p>
       <ul>
         <li>
-          <strong>Album details</strong> (album title, artist, album artist and date) are above the
-          table; edit them as needed. They’re written to every file.
+          <strong>Shared values</strong> (album, artist, album artist, date, genre) are edited once
+          above the table and applied to every row. Any row can also have its own, e.g. a track with
+          a guest artist; the shared field then shows <em>Mixed</em>.
         </li>
         <li>
           <strong>Edit titles</strong> by typing in them. <kbd>Enter</kbd> moves to the next title (
@@ -99,8 +88,7 @@ const CONTENT: Record<HelpTopic, React.JSX.Element> = {
           for a song split across two files; ✕ deletes a track.
         </li>
         <li>
-          <strong>Not a song</strong> marks tuning, crowd or banter files. They keep their place and
-          are tagged with the album, titled from the file (or “Tuning”).
+          <strong>Columns</strong> chooses which fields show, and their order. It’s remembered.
         </li>
         <li>
           <strong>Line up by titles</strong> appears when the files already have titles that match
@@ -109,8 +97,8 @@ const CONTENT: Record<HelpTopic, React.JSX.Element> = {
         </li>
         <li>
           <strong>Different counts:</strong> a banner warns when the folder has more files or fewer
-          than the setlist has tracks. Extra files are left untagged, extra tracks aren’t written,
-          and <em>Write</em> asks you to confirm.
+          than there are tracks. Extra files are left untagged, extra tracks aren’t written, and{' '}
+          <em>Write</em> asks you to confirm.
         </li>
       </ul>
       <p>Not sure what a file is? Click its ▶ and listen.</p>
@@ -119,21 +107,19 @@ const CONTENT: Record<HelpTopic, React.JSX.Element> = {
   writing: (
     <>
       <p>
-        The write bar above the player says how many fields will be written to how many files, and
-        how many values will change. Click <strong>Write</strong> to tag the files. Once every file
-        is written, the steps at the top start over, ready for the next show.
+        The bar above the player says how many values will change in how many files.{' '}
+        <strong>Review &amp; write</strong> shows what will be written, then writes it.
       </p>
       <ul>
         <li>
-          <strong>Review changes</strong> (open to start with; click it to fold it away) shows each
-          file’s new value with its current value under it; changed values are highlighted. Every
-          field starts ticked, except <em>Album</em> and <em>Date</em> in files that already have
-          them. Tick only the fields you want written, or use <em>Select all</em> and{' '}
-          <em>Select changed only</em>.
+          <strong>Fields to write</strong> lists each field with how many files it changes. Every
+          field starts ticked, except <em>Album</em>, <em>Date</em> and <em>Genre</em> in files that
+          already have them. Untick a field, a file or a single value to leave it alone, or use{' '}
+          <em>Tick all</em> and <em>Only changed</em>.
         </li>
         <li>
           <strong>Fields written:</strong> title, track and disc numbers and totals, album, artist,
-          album artist and date. A blank value removes that tag.
+          album artist, date and genre. A blank value removes that tag.
         </li>
         <li>
           <strong>Renaming files:</strong> tick <em>Rename files when writing</em> and edit the
@@ -144,7 +130,11 @@ const CONTENT: Record<HelpTopic, React.JSX.Element> = {
           replaced.
         </li>
         <li>
-          <strong>Everything else is kept:</strong> other tags (genre, comments…) and cover art.
+          <strong>Mp3tag instead:</strong> <em>Or save a text file for Mp3tag instead</em> copies or
+          saves rows for Mp3tag’s <em>Text file → Tag</em> import.
+        </li>
+        <li>
+          <strong>Everything else is kept:</strong> other tags (comments, composer…) and cover art.
         </li>
         <li>
           <strong>Formats:</strong> FLAC, MP3, AAC, and AAC or ALAC in M4A. Each file’s format is

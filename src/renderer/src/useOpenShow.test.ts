@@ -14,14 +14,14 @@ const show = (titleIssues: string[] = []): LookupResult => ({
 describe('useOpenShow', () => {
   it('starts with nothing open and the search in front', () => {
     const { result } = renderHook(() => useOpenShow())
-    expect(result.current).toMatchObject({ result: null, album: null, showing: false })
+    expect(result.current).toMatchObject({ result: null, album: null })
   })
 
   it('opens a show with its suggested title and brings it to the front', () => {
     const { result } = renderHook(() => useOpenShow())
     act(() => result.current.open(show()))
     expect(result.current.album?.albumTitle).toBe('1977-05-08 Barton Hall - Ithaca')
-    expect(result.current).toMatchObject({ promptOpen: false, showing: true, lookupId: 1 })
+    expect(result.current).toMatchObject({ promptOpen: false, lookupId: 1 })
   })
 
   it('asks for a title when the suggestion doesn’t fit, and uses the one confirmed', () => {
@@ -34,12 +34,9 @@ describe('useOpenShow', () => {
     expect(result.current.promptOpen).toBe(false)
   })
 
-  it('keeps the show open behind the search, and closes it', () => {
+  it('closes the show and its title prompt', () => {
     const { result } = renderHook(() => useOpenShow())
     act(() => result.current.open(show(['No state'])))
-    act(() => result.current.setView('find'))
-    expect(result.current.showing).toBe(false)
-    expect(result.current.album).not.toBeNull()
     act(() => result.current.close())
     expect(result.current).toMatchObject({ result: null, album: null, promptOpen: false })
   })

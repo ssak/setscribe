@@ -1,7 +1,7 @@
 // The tag fields this app writes, and helpers for comparing a file's
 // existing tags with the values from the (possibly edited) setlist.
 
-import type { Album, ExistingTags, Track } from './types'
+import type { Album, ExistingTags, SharedKey, Track } from './types'
 
 export const TAG_FIELDS = [
   { key: 'TITLE', label: 'Title' },
@@ -12,8 +12,52 @@ export const TAG_FIELDS = [
   { key: 'ALBUM', label: 'Album' },
   { key: 'ARTIST', label: 'Artist' },
   { key: 'ALBUMARTIST', label: 'Album artist' },
-  { key: 'DATE', label: 'Date' }
+  { key: 'DATE', label: 'Date' },
+  { key: 'GENRE', label: 'Genre' }
 ] as const
+
+/** The shared fields, in the order they're shown. */
+export const SHARED_FIELDS: readonly { key: SharedKey; label: string }[] = [
+  { key: 'ALBUM', label: 'Album' },
+  { key: 'ARTIST', label: 'Artist' },
+  { key: 'ALBUMARTIST', label: 'Album artist' },
+  { key: 'DATE', label: 'Date' },
+  { key: 'GENRE', label: 'Genre' }
+]
+
+/**
+ * Gets the album's own value for a shared field.
+ *
+ * @param album - The album.
+ * @param key - The field.
+ * @returns Its value ("" if not set).
+ */
+export function albumValue(album: Album, key: SharedKey): string {
+  switch (key) {
+    case 'ALBUM':
+      return album.albumTitle
+    case 'ARTIST':
+      return album.artist
+    case 'ALBUMARTIST':
+      return album.albumArtist
+    case 'DATE':
+      return album.date
+    case 'GENRE':
+      return album.genre ?? ''
+  }
+}
+
+/**
+ * Gets a track's value for a shared field: its own, else the album's.
+ *
+ * @param album - The album.
+ * @param track - The track.
+ * @param key - The field.
+ * @returns The value ("" if not set).
+ */
+export function trackValue(album: Album, track: Track, key: SharedKey): string {
+  return track.fields?.[key] ?? albumValue(album, key)
+}
 
 export type TagKey = (typeof TAG_FIELDS)[number]['key']
 
@@ -68,7 +112,7 @@ export function otherTags(tags: ExistingTags | undefined): [string, string][] {
  *
  * @param album - The (edited) album: title, artist, album artist, date and all tracks.
  * @param track - The song this file is paired with.
- * @returns All nine fields, trimmed; track and disc totals are computed from the album. An empty value means "remove this tag".
+ * @returns Every field, trimmed (the track's own values for shared fields, else the album's); track and disc totals are computed from the album. An empty value means "remove this tag".
  */
 export function tagsForTrack(album: Album, track: Track): Record<TagKey, string> {
   const discTotal = Math.max(0, ...album.tracks.map((t) => t.disc))
@@ -78,10 +122,11 @@ export function tagsForTrack(album: Album, track: Track): Record<TagKey, string>
     TRACKTOTAL: String(album.tracks.length),
     DISCNUMBER: String(track.disc),
     DISCTOTAL: String(discTotal),
-    ALBUM: album.albumTitle.trim(),
-    ARTIST: album.artist.trim(),
-    ALBUMARTIST: album.albumArtist.trim(),
-    DATE: album.date.trim()
+    ALBUM: trackValue(album, track, 'ALBUM').trim(),
+    ARTIST: trackValue(album, track, 'ARTIST').trim(),
+    ALBUMARTIST: trackValue(album, track, 'ALBUMARTIST').trim(),
+    DATE: trackValue(album, track, 'DATE').trim(),
+    GENRE: trackValue(album, track, 'GENRE').trim()
   }
 }
 

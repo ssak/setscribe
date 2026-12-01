@@ -2,9 +2,6 @@ import { useState } from 'react'
 import type { LookupResult } from '../../shared/types'
 import { albumFromLookup, type EditableAlbum } from './album'
 
-/** What the main area shows: the search, or the open show. */
-export type View = 'find' | 'show'
-
 /** The show the user has open, as setlist.fm gave it and as they've edited it. */
 export interface OpenShow {
   /** The show as setlist.fm described it, or null when none is open. */
@@ -16,13 +13,9 @@ export interface OpenShow {
   promptOpen: boolean
   /** Changes for each show opened, so panels that depend on it start fresh. */
   lookupId: number
-  /** True while a show is open and in front of the search. */
-  showing: boolean
-  /** Brings the open show (`'show'`) or the search (`'find'`) to the front. */
-  setView: (view: View) => void
   /**
    * Opens a show: builds the editable album, using the suggested title if it
-   * fits the format and otherwise asking for one, and brings it to the front.
+   * fits the format and otherwise asking for one.
    */
   open: (result: LookupResult) => void
   /** Closes the open show and any title prompt. */
@@ -35,7 +28,7 @@ export interface OpenShow {
 
 /**
  * Keeps track of the open show: setlist.fm's version, the user's edits, the
- * title prompt, and whether the show or the search is in front.
+ * and the title prompt.
  *
  * @returns The open show and what can be done with it.
  */
@@ -44,7 +37,6 @@ export function useOpenShow(): OpenShow {
   const [album, setAlbum] = useState<EditableAlbum | null>(null)
   const [promptOpen, setPromptOpen] = useState(false)
   const [lookupId, setLookupId] = useState(0)
-  const [view, setView] = useState<View>('find')
 
   return {
     result,
@@ -52,15 +44,12 @@ export function useOpenShow(): OpenShow {
     setAlbum,
     promptOpen,
     lookupId,
-    showing: album !== null && view === 'show',
-    setView,
     open(next) {
       const fits = next.titleIssues.length === 0
       setResult(next)
       setAlbum(albumFromLookup(next, fits ? next.suggestedTitle : ''))
       setPromptOpen(!fits)
       setLookupId((n) => n + 1)
-      setView('show')
     },
     close() {
       setResult(null)

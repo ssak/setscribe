@@ -19,7 +19,7 @@ dialog.modal h2 {
   margin: 0 0 0.75rem;
 }
 
-dialog.modal input {
+dialog.modal input:not([type='checkbox']):not([type='radio']) {
   width: 100%;
   box-sizing: border-box;
 }

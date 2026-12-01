@@ -1,0 +1,117 @@
+/* Where the new tags come from: three choices, or one line once chosen. */
+
+.source {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+}
+
+.source h2 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+}
+
+.source :global(.warning),
+.source :global(.actions) {
+  margin: 0;
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+  gap: 0.75rem;
+}
+
+button.card {
+  justify-content: flex-start;
+  align-items: flex-start;
+  text-align: left;
+  gap: 0.75rem;
+  padding: 0.9rem 1rem;
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  font-weight: 400;
+}
+
+button.card > span {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+button.card svg {
+  flex: none;
+  margin-top: 0.15rem;
+  color: var(--accent);
+}
+
+button.card.current {
+  border-color: var(--border-strong);
+}
+
+.line {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  flex-wrap: wrap;
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 0.7rem 1rem;
+}
+
+.chip {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--accent-ink);
+  background: var(--accent);
+  border-radius: 999px;
+  padding: 0.2rem 0.65rem;
+}
+
+.about {
+  flex: 1 1 20rem;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.change {
+  position: relative;
+}
+
+.change > summary {
+  list-style: none;
+  cursor: pointer;
+  font-weight: 500;
+  padding: 0.45rem 0.9rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: var(--surface-2);
+}
+
+.change > summary::-webkit-details-marker {
+  display: none;
+}
+
+.menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 0.4rem);
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  padding: 0.5rem;
+  min-width: 16rem;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-float);
+}
+
+.menu button {
+  justify-content: flex-start;
+}

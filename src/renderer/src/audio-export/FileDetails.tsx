@@ -4,8 +4,8 @@ import styles from './FileDetails.module.css'
 
 /**
  * A file's details under its name: format badge, the track number it was
- * found to have (and whether that came from its tags or its name), and why
- * it can't be read, if it can't.
+ * found to have (and whether that came from its tags or its name), a note
+ * when its name says another format, and why it can't be read, if it can't.
  *
  * @param props - The component's props.
  * @param props.file - The file.
@@ -19,6 +19,7 @@ export function FileDetails({ file }: { file: AudioFileInfo }): React.JSX.Elemen
         {describeNumber(file)}
         {file.numberSource && ` (${file.numberSource === 'tag' ? 'tag' : 'name'})`}
       </div>
+      {file.note && <div className={`small ${styles.note}`}>{file.note}</div>}
       {file.error && <div className="error small">Can’t read: {file.error}</div>}
     </>
   )

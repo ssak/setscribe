@@ -23,7 +23,7 @@ const album: Album = {
 }
 
 describe('TAG_FIELDS', () => {
-  it('lists the nine fields the app writes, in display order', () => {
+  it('lists the ten fields the app writes, in display order', () => {
     expect(TAG_FIELDS.map((f) => f.key)).toEqual([
       'TITLE',
       'TRACKNUMBER',
@@ -33,7 +33,8 @@ describe('TAG_FIELDS', () => {
       'ALBUM',
       'ARTIST',
       'ALBUMARTIST',
-      'DATE'
+      'DATE',
+      'GENRE'
     ])
     expect([...TAG_KEYS]).toEqual(TAG_FIELDS.map((f) => f.key))
   })
@@ -74,10 +75,10 @@ describe('existingValue', () => {
 describe('otherTags', () => {
   it('lists unmanaged tags sorted by key', () => {
     expect(
-      otherTags({ TITLE: ['x'], GENRE: ['Rock'], COMMENT: ['SBD', 'Betty board'], DATE: ['1977'] })
+      otherTags({ TITLE: ['x'], GENRE: ['Rock'], COMMENT: ['SBD', 'Betty board'], MOOD: ['Up'] })
     ).toEqual([
       ['COMMENT', 'SBD; Betty board'],
-      ['GENRE', 'Rock']
+      ['MOOD', 'Up']
     ])
   })
 
@@ -98,8 +99,22 @@ describe('tagsForTrack', () => {
       ALBUM: '1977-05-08 Barton Hall - Ithaca, NY',
       ARTIST: 'Grateful Dead',
       ALBUMARTIST: 'Grateful Dead',
-      DATE: '1977-05-08'
+      DATE: '1977-05-08',
+      GENRE: ''
     })
+  })
+
+  it('uses a track’s own values for shared fields, else the album’s', () => {
+    const guest = {
+      ...album.tracks[1],
+      fields: { ARTIST: ' Grateful Dead w/ Branford ', GENRE: 'Jazz' }
+    }
+    expect(tagsForTrack({ ...album, genre: 'Rock' }, guest)).toMatchObject({
+      ARTIST: 'Grateful Dead w/ Branford',
+      ALBUMARTIST: 'Grateful Dead',
+      GENRE: 'Jazz'
+    })
+    expect(tagsForTrack({ ...album, genre: ' Rock ' }, album.tracks[1]).GENRE).toBe('Rock')
   })
 
   it('gives empty values (meaning "remove") for blank fields', () => {

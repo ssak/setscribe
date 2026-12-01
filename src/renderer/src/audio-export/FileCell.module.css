@@ -1,8 +1,0 @@
-/* The folder's file in the same position as a track, on its left. */
-
-td.file {
-  min-width: 12rem;
-  max-width: clamp(12rem, 26vw, 20rem);
-  border-right: 2px solid var(--border);
-  padding-right: 0.75rem;
-}

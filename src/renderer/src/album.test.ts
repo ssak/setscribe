@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import type { AudioFileInfo, LookupResult, SetlistFile } from '../../shared/types'
 import {
-  NOT_A_SONG_TITLE,
   describeTrackCount,
   duplicateTrack,
   insertTrack,
-  markNotSong,
   albumFromLookup,
   albumProblems,
+  applyShared,
+  sharedState,
+  withTrackValue,
   insertionIndex,
   lookupFromFiles,
   lookupFromText,
@@ -180,17 +181,6 @@ describe('row actions', () => {
       [7, 'Scarlet Begonias']
     ])
     expect(tracks).toHaveLength(2)
-  })
-
-  it('marks a track as not a song, titled from its file or “Tuning”', () => {
-    expect(markNotSong(tracks[0], true, ' crowd ')).toMatchObject({ notSong: true, title: 'crowd' })
-    expect(markNotSong(tracks[0], true, '')).toMatchObject({ title: NOT_A_SONG_TITLE })
-    expect(markNotSong(tracks[0], true)).toMatchObject({ title: 'Tuning' })
-  })
-
-  it('unmarks a track, keeping its title', () => {
-    const marked = markNotSong(tracks[0], true, 'crowd')
-    expect(markNotSong(marked, false)).toEqual({ ...marked, notSong: false })
   })
 
   it('counts songs and other tracks', () => {
@@ -432,5 +422,79 @@ describe('lookupFromText', () => {
       setlist: { tracks: [] }
     })
     expect(result.show).toMatchObject({ artist: '', date: '' })
+  })
+})
+
+describe('shared values', () => {
+  const show: EditableAlbum = {
+    albumTitle: 'A',
+    artist: 'Grateful Dead',
+    albumArtist: 'Grateful Dead',
+    date: '1977-05-08',
+    tracks: [
+      { id: 1, title: 'x', track: 1, disc: 1 },
+      { id: 2, title: 'y', track: 2, disc: 1, fields: { ALBUMARTIST: 'GD', DATE: '1977' } }
+    ]
+  }
+
+  it('says what every track shares, or that they differ', () => {
+    expect(sharedState(show, 'ARTIST')).toEqual({ value: 'Grateful Dead', mixed: false })
+    expect(sharedState(show, 'DATE')).toEqual({ value: '', mixed: true })
+    expect(sharedState(show, 'GENRE')).toEqual({ value: '', mixed: false })
+    expect(sharedState({ ...show, tracks: [] }, 'ALBUM')).toEqual({ value: 'A', mixed: false })
+  })
+
+  it('gives every track a value, dropping their own', () => {
+    for (const [key, value, prop] of [
+      ['ALBUM', 'B', 'albumTitle'],
+      ['ARTIST', 'The Dead', 'artist'],
+      ['ALBUMARTIST', 'Dead', 'albumArtist'],
+      ['DATE', '1978', 'date'],
+      ['GENRE', 'Jam', 'genre']
+    ] as const) {
+      const next = applyShared(show, key, value)
+      expect(next[prop]).toBe(value)
+      expect(next.tracks.every((t) => t.fields?.[key] === undefined)).toBe(true)
+      expect(sharedState(next, key)).toEqual({ value, mixed: false })
+    }
+    // Other fields' own values are kept.
+    expect(applyShared(show, 'DATE', '1978').tracks[1].fields).toEqual({ ALBUMARTIST: 'GD' })
+  })
+
+  it('keeps a track’s own value only while it differs from the album’s', () => {
+    const own = withTrackValue(show, show.tracks[0], 'ARTIST', 'Jerry Garcia')
+    expect(own.fields).toEqual({ ARTIST: 'Jerry Garcia' })
+    expect(withTrackValue(show, own, 'ARTIST', 'Grateful Dead').fields).toEqual({})
+  })
+
+  it('needs an album title for every track', () => {
+    const titled = {
+      ...show,
+      albumTitle: '',
+      tracks: show.tracks.map((t) => ({ ...t, fields: { ALBUM: 'Own' } }))
+    }
+    expect(albumProblems(titled)).not.toContain('Set an album title to export this show.')
+    expect(albumProblems({ ...titled, tracks: [titled.tracks[0], show.tracks[0]] })).toContain(
+      'Set an album title to export this show.'
+    )
+  })
+})
+
+describe('lookupFromFiles: each file’s own values', () => {
+  it('keeps values that differ from the shared ones, reading dates as the date box does', () => {
+    const result = lookupFromFiles('gd77-05-08', [
+      {
+        name: '01.flac',
+        tags: { ARTIST: ['Grateful Dead'], DATE: ['1977/05/08'], GENRE: ['Rock'] }
+      },
+      { name: '02.flac', tags: { ARTIST: ['Jerry Garcia'], DATE: ['1977'], GENRE: ['Rock'] } },
+      { name: '03.flac', tags: { ARTIST: ['Grateful Dead'] } }
+    ])
+    expect(result.genre).toBe('Rock')
+    expect(result.tracks.map((t) => t.fields)).toEqual([
+      undefined,
+      { ARTIST: 'Jerry Garcia', DATE: '1977' },
+      undefined
+    ])
   })
 })

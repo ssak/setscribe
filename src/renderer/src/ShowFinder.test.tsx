@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ArtistSearch, LookupResult, ShowSummary } from '../../shared/types'
@@ -456,80 +456,5 @@ describe('ShowFinder: starting values', () => {
     await user.click(screen.getByRole('button', { name: 'Find shows' }))
     expect(await screen.findAllByRole('button', { name: /^Open / })).toHaveLength(2)
     expect(mock.api.setlist.shows).toHaveBeenCalledWith(GD.mbid, { date: '1985-09-03' })
-  })
-
-  it('always offers Edit tags beside Find shows, warning when it can’t be used yet', async () => {
-    const user = userEvent.setup()
-    const onEditTags = vi.fn()
-    const blocked = 'Choose a folder first.'
-    const { rerender } = render(
-      <ShowFinder
-        onOpen={vi.fn()}
-        onSearch={vi.fn()}
-        onEditTags={onEditTags}
-        editTagsBlocked={blocked}
-      />
-    )
-    const button = screen.getByRole('button', { name: 'Edit tags' })
-    // Styled like Find shows.
-    expect(button).toHaveClass('primary')
-    expect(screen.queryByRole('alert')).toBeNull()
-    await user.click(button)
-    expect(screen.getByRole('alert')).toHaveTextContent(blocked)
-    expect(onEditTags).not.toHaveBeenCalled()
-
-    // Once it can be used, the warning goes and the button works.
-    rerender(<ShowFinder onOpen={vi.fn()} onSearch={vi.fn()} onEditTags={onEditTags} />)
-    expect(screen.queryByRole('alert')).toBeNull()
-    await user.click(button)
-    expect(onEditTags).toHaveBeenCalledOnce()
-    // It edits tags; it doesn't submit the search.
-    expect(mock.api.setlist.findArtists).not.toHaveBeenCalled()
-  })
-
-  it('offers Use text file, warning when it can’t be used yet', async () => {
-    const user = userEvent.setup()
-    const onUseText = vi.fn(async (): Promise<string | undefined> => undefined)
-    const { rerender } = render(
-      <ShowFinder
-        onOpen={vi.fn()}
-        onSearch={vi.fn()}
-        onUseText={onUseText}
-        useTextBlocked="Choose a folder first."
-      />
-    )
-    const button = screen.getByRole('button', { name: 'Use text file' })
-    expect(button).toHaveClass('primary')
-    await user.click(button)
-    expect(screen.getByRole('alert')).toHaveTextContent('Choose a folder first.')
-    expect(onUseText).not.toHaveBeenCalled()
-
-    // Once it can be used, it asks for the file; nothing to warn about.
-    rerender(<ShowFinder onOpen={vi.fn()} onSearch={vi.fn()} onUseText={onUseText} />)
-    expect(screen.queryByRole('alert')).toBeNull()
-    await user.click(button)
-    expect(onUseText).toHaveBeenCalledOnce()
-    expect(screen.queryByRole('alert')).toBeNull()
-    // It reads a file; it doesn't submit the search.
-    expect(mock.api.setlist.findArtists).not.toHaveBeenCalled()
-  })
-
-  it('shows why the chosen file couldn’t be used, until the next try', async () => {
-    const user = userEvent.setup()
-    const onUseText = vi
-      .fn<() => Promise<string | undefined>>()
-      .mockResolvedValueOnce('notes.txt doesn’t list a setlist.')
-      .mockResolvedValueOnce(undefined)
-    render(<ShowFinder onOpen={vi.fn()} onSearch={vi.fn()} onUseText={onUseText} />)
-    await user.click(screen.getByRole('button', { name: 'Use text file' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent('notes.txt doesn’t list a setlist.')
-    await user.click(screen.getByRole('button', { name: 'Use text file' }))
-    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
-  })
-
-  it('does nothing without a way to use a text file', async () => {
-    render(<ShowFinder onOpen={vi.fn()} onSearch={vi.fn()} />)
-    await userEvent.setup().click(screen.getByRole('button', { name: 'Use text file' }))
-    expect(screen.queryByRole('alert')).toBeNull()
   })
 })
