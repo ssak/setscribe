@@ -54,4 +54,19 @@ describe('formatMp3tagLines with edited values', () => {
       })
     ).toEqual(['1977|A|T|1|1'])
   })
+
+  it('uses a track’s own date and album over the album’s', () => {
+    expect(
+      formatMp3tagLines({
+        albumTitle: 'A',
+        artist: 'X',
+        albumArtist: 'X',
+        date: '1977',
+        tracks: [
+          { title: 'T', track: 1, disc: 1, fields: { DATE: '1978-01-22', ALBUM: 'Bonus' } },
+          { title: 'U', track: 2, disc: 1 }
+        ]
+      })
+    ).toEqual(['1978-01-22|Bonus|T|1|1', '1977|A|U|2|1'])
+  })
 })

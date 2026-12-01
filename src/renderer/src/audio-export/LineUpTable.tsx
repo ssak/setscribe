@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import {
+  SHARED_FIELDS,
   TAG_FIELDS,
   existingValue,
   renumber,
@@ -23,7 +24,7 @@ import type { ColumnKey } from './columns'
 import { FileSummary, type FilePlayback } from './FileSummary'
 import styles from './LineUpTable.module.css'
 
-const SHARED = new Set<string>(['ALBUM', 'ARTIST', 'ALBUMARTIST', 'DATE', 'GENRE'])
+const SHARED = new Set<string>(SHARED_FIELDS.map((f) => f.key))
 const LABEL = new Map<string, string>(TAG_FIELDS.map((f) => [f.key, f.label]))
 
 interface Props {
@@ -31,8 +32,6 @@ interface Props {
   onChange: (album: EditableAlbum) => void
   /** The folder's files, in folder order; each track is written to the file beside it. */
   files: AudioFileInfo[]
-  /** Whether a folder is open (without one, only the tags are shown). */
-  hasFolder: boolean
   playback: FilePlayback
   /** The fields shown after the title, in order. */
   columns: ColumnKey[]
@@ -52,7 +51,6 @@ interface Props {
  * @param props.album - The album being edited.
  * @param props.onChange - Called with the updated album on every change.
  * @param props.files - The folder's files, in folder order.
- * @param props.hasFolder - Whether a folder is open.
  * @param props.playback - What's playing, and how to play a file.
  * @param props.columns - The fields shown after the title.
  * @param props.disabled - Blocks editing.
@@ -62,7 +60,6 @@ export function LineUpTable({
   album,
   onChange,
   files,
-  hasFolder,
   playback,
   columns,
   disabled = false
@@ -245,20 +242,19 @@ export function LineUpTable({
   return (
     <div>
       <p className="hint">
-        {hasFolder
-          ? 'Each row’s tags are written to your file on its left. Drag a track by its handle (or focus it and press ↑ or ↓) to line it up with its file.'
-          : 'Choose a folder to write these tags into its files.'}
+        Each row’s tags are written to your file on its left. Drag a track by its handle (or focus
+        it and press ↑ or ↓) to line it up with its file.
         <HelpTip topic="lineup" />
       </p>
       <div className={styles.scroll}>
         <table aria-label="Tracks" className={`${styles.tracks} ${drag ? styles.reordering : ''}`}>
           <thead>
             <tr className={styles.groups}>
-              {hasFolder && <th className={styles.fileSide}>Your files · folder order</th>}
+              <th className={styles.fileSide}>Your files · folder order</th>
               <th colSpan={span}>Tags to write</th>
             </tr>
             <tr>
-              {hasFolder && <th className={styles.fileSide}>File</th>}
+              <th className={styles.fileSide}>File</th>
               <th>
                 <span className="visually-hidden">Reorder</span>
               </th>
@@ -273,19 +269,17 @@ export function LineUpTable({
           </thead>
           <tbody>
             {album.tracks.map((t, i) => {
-              const file = hasFolder ? files.at(i) : undefined
+              const file = files.at(i)
               const now = tagsForTrack(album, t)
               return (
                 <tr key={t.id} ref={reorder.rowRef(i)} className={rowClass(i, file)}>
-                  {hasFolder && (
-                    <td className={styles.fileSide}>
-                      {file ? (
-                        <FileSummary file={file} playback={playback} />
-                      ) : (
-                        <span className={styles.missing}>No file in this position</span>
-                      )}
-                    </td>
-                  )}
+                  <td className={styles.fileSide}>
+                    {file ? (
+                      <FileSummary file={file} playback={playback} />
+                    ) : (
+                      <span className={styles.missing}>No file in this position</span>
+                    )}
+                  </td>
                   <td className={styles.gripCell}>
                     <button
                       type="button"
@@ -346,20 +340,19 @@ export function LineUpTable({
                 </tr>
               )
             })}
-            {hasFolder &&
-              files.slice(album.tracks.length).map((f) => (
-                <tr
-                  key={f.name}
-                  className={`${styles.extraFile} ${playback.file === f.name ? styles.playing : ''}`}
-                >
-                  <td className={styles.fileSide}>
-                    <FileSummary file={f} playback={playback} />
-                  </td>
-                  <td colSpan={span} className="muted small">
-                    No track for this file, so it won’t be tagged
-                  </td>
-                </tr>
-              ))}
+            {files.slice(album.tracks.length).map((f) => (
+              <tr
+                key={f.name}
+                className={`${styles.extraFile} ${playback.file === f.name ? styles.playing : ''}`}
+              >
+                <td className={styles.fileSide}>
+                  <FileSummary file={f} playback={playback} />
+                </td>
+                <td colSpan={span} className="muted small">
+                  No track for this file, so it won’t be tagged
+                </td>
+              </tr>
+            ))}
           </tbody>
         </table>
       </div>

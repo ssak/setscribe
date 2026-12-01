@@ -94,20 +94,6 @@ export function existingValue(tags: ExistingTags | undefined, key: string): stri
 }
 
 /**
- * Lists the existing tags this app doesn't manage (genre, comments…), which
- * are kept as they are when writing.
- *
- * @param tags - A file's existing tags (may be undefined).
- * @returns [key, value] pairs sorted by key.
- */
-export function otherTags(tags: ExistingTags | undefined): [string, string][] {
-  return Object.keys(tags ?? {})
-    .filter((k) => !TAG_KEYS.has(k))
-    .sort()
-    .map((k) => [k, existingValue(tags, k)!])
-}
-
-/**
  * Builds the values to write for one song.
  *
  * @param album - The (edited) album: title, artist, album artist, date and all tracks.

@@ -245,6 +245,17 @@ describe('setlist:save-text', () => {
     )
   })
 
+  it('keeps a track’s own date and album (the per-row values reach the main process)', async () => {
+    const target = join(dir, 'rows.txt')
+    m.showSaveDialog.mockResolvedValueOnce({ canceled: false, filePath: target })
+    const [first, ...rest] = request.tracks
+    const tracks = [{ ...first, fields: { DATE: '1977-05-09', ALBUM: 'Bonus' } }, ...rest]
+    await invoke('setlist:save-text', { ...request, tracks })
+    const lines = (await readFile(target, 'utf8')).split('\r\n')
+    expect(lines[0]).toBe('\ufeff1977-05-09|Bonus|Minglewood|1|1')
+    expect(lines[1]).toBe(`1977-05-08|${ALBUM}|Loser|2|1`)
+  })
+
   it('suggests Documents/<album title>.txt, made safe as renamed files are', async () => {
     m.showSaveDialog.mockResolvedValueOnce({ canceled: true })
     await invoke('setlist:save-text', { ...request, albumTitle: 'AC/DC: "Live" <1979>?' })

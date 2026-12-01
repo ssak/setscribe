@@ -49,7 +49,18 @@ const setlistId = z
 const track = z.object({
   title: z.string(),
   track: z.number().int().min(1),
-  disc: z.number().int().min(1)
+  disc: z.number().int().min(1),
+  /** The track's own values, where they differ from the album's. */
+  fields: z
+    .object({
+      ALBUM: z.string(),
+      ARTIST: z.string(),
+      ALBUMARTIST: z.string(),
+      DATE: z.string(),
+      GENRE: z.string()
+    })
+    .partial()
+    .optional()
 })
 
 const album = z.object({

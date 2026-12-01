@@ -19,7 +19,6 @@ import {
   cellsFor,
   defaultCells,
   differs,
-  NO_FILES,
   writeSummary,
   type PairedRow,
   type Row,
@@ -32,8 +31,8 @@ import type { WriteState } from './WriteBar'
 /** What the page needs to tell the writer. */
 export interface TagWriterOptions {
   album: EditableAlbum
-  /** The chosen folder, or null before one is chosen. */
-  folder: AudioFolder | null
+  /** The open folder. */
+  folder: AudioFolder
   /** What must be fixed before writing; while there are any, writing is blocked. */
   problems: string[]
   /** Stops and unloads the player (a file can't be replaced while it's open). */
@@ -104,7 +103,7 @@ export function useTagWriter({
 }: TagWriterOptions): TagWriter {
   const [state, setState] = useState<WriteState>({ kind: 'idle' })
   const [confirming, setConfirming] = useState(false)
-  const files = folder?.files ?? NO_FILES
+  const files = folder.files
   const rows = useMemo(() => buildRows(files, album), [files, album])
   const paired = rows.filter((r): r is PairedRow => r.newTags !== undefined)
   // Every field of every file starts ticked, except albums, dates and genres already set.
@@ -139,7 +138,6 @@ export function useTagWriter({
    * @returns Resolves when writing (and the re-read) is done or has failed.
    */
   async function write(): Promise<void> {
-    if (!folder) return
     // Release the file being played: Windows can't replace a file that's open.
     onStopPlayback()
     onWritingChange(true)
