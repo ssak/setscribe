@@ -178,6 +178,46 @@ const CONTENT: Record<HelpTopic, React.JSX.Element> = {
       </p>
     </>
   ),
+  convert: (
+    <>
+      <p>
+        SetScribe can’t play or tag SHN (Shorten), APE (Monkey’s Audio), WavPack, WAV or AIFF files,
+        but it can convert them. A folder that holds only such files shows the conversion straight
+        away; a folder that also has other audio shows a note with <em>Convert…</em>.
+      </p>
+      <ul>
+        <li>
+          <strong>FLAC</strong> is lossless: the new file holds exactly the same audio, and
+          SetScribe checks that it does before keeping it. The compression level only trades size
+          for speed. Bit depth and sample rate are kept.
+        </li>
+        <li>
+          <strong>MP3</strong> is smaller but lossy: choose VBR V0 or V2, or a constant bitrate.
+          Keep the originals if you might want lossless copies later.
+        </li>
+        <li>
+          <strong>Checksums:</strong> if the folder has <code>.md5</code> or <code>.st5</code> files
+          listing the originals, each original is checked first. One that doesn’t match is left
+          alone and reported, as the copy may be damaged.
+        </li>
+        <li>
+          <strong>The originals</strong> can be moved into a subfolder (<code>shn</code> by
+          default), with copies of the folder’s text and checksum files, or left where they are.
+          Only files that converted are moved, and nothing is ever replaced. If the subfolder
+          already holds an identical copy (from an earlier conversion), the original is deleted
+          instead.
+        </li>
+        <li>
+          <strong>Afterwards</strong> the folder is read again and the new files show, ready to tag.
+          SHN files carry no tags, so the new ones start empty: if a text file in the folder lists
+          the tracks, the artist, date and titles are filled in from it straight away, as{' '}
+          <em>Open text file</em> would; otherwise the setlist.fm search opens, filled in from the
+          folder’s name (nothing is searched until you click <em>Find shows</em>). <em>Cancel</em>{' '}
+          stops after discarding the file being converted.
+        </li>
+      </ul>
+    </>
+  ),
   key: (
     <>
       <p>
@@ -269,7 +309,7 @@ interface Props {
 
 /**
  * The help: contents links, then a section per topic (getting started, the
- * tag source, editing, writing, the API key, troubleshooting). Opens
+ * tag source, editing, writing, converting, the API key, troubleshooting). Opens
  * scrolled to `topic`.
  *
  * @param props - The component's props.

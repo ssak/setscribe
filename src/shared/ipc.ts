@@ -11,6 +11,8 @@ import type {
   AudioRenameResult,
   AudioWriteRequest,
   AudioWriteResult,
+  ConvertRequest,
+  ConvertResult,
   LookupResult,
   SetlistFile,
   ShowQuery,
@@ -33,6 +35,8 @@ export interface IpcChannels {
   'audio:pick-setlist': (suggested: string | null) => SetlistFile | null
   'audio:write': (request: AudioWriteRequest) => AudioWriteResult[]
   'audio:rename': (request: AudioRenameRequest) => AudioRenameResult[]
+  'audio:convert': (request: ConvertRequest) => ConvertResult[]
+  'audio:cancel-convert': () => void
   'key:status': () => ApiKeyStatus
   'key:save': (key: string) => ApiKeyStatus
   'key:remove': () => ApiKeyStatus
@@ -54,6 +58,17 @@ export const WRITE_PROGRESS = 'audio:progress'
 export interface WriteProgress {
   done: number
   total: number
+}
+
+/** Event channel the main process uses to report progress while converting files. */
+export const CONVERT_PROGRESS = 'audio:convert-progress'
+
+export interface ConvertProgress {
+  /** Files finished. */
+  done: number
+  total: number
+  /** The file being converted now (absent once all are done). */
+  file?: string
 }
 
 /** Event channel the main process uses to ask the page for an API key (see KeyNeededReason). */

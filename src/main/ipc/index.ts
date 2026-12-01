@@ -1,7 +1,7 @@
 // Wiring IPC channels to the services that answer them.
 
 import { BrowserWindow, type IpcMainInvokeEvent } from 'electron'
-import { WRITE_PROGRESS } from '../../shared/ipc'
+import { CONVERT_PROGRESS, WRITE_PROGRESS } from '../../shared/ipc'
 import type { ApiKeyStore } from '../api-key'
 import type { AudioFolderSession } from '../audio-folder'
 import type { SetlistService } from '../setlistfm'
@@ -47,6 +47,10 @@ export function registerIpcHandlers({ setlist, folders, keys, verifyKey }: Servi
     folders.write(request, (progress) => e.sender.send(WRITE_PROGRESS, progress))
   )
   handle('audio:rename', (_e, request) => folders.rename(request))
+  handle('audio:convert', (e, request) =>
+    folders.convert(request, (progress) => e.sender.send(CONVERT_PROGRESS, progress))
+  )
+  handle('audio:cancel-convert', () => folders.cancelConvert())
   handle('key:status', () => keys.status())
   handle('key:save', async (_e, key) => {
     await verifyKey(key)

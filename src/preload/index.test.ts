@@ -54,6 +54,9 @@ describe('preload bridge', () => {
       'yearRange'
     ])
     expect(Object.keys(api.audio).sort()).toEqual([
+      'cancelConvert',
+      'convert',
+      'onConvertProgress',
       'onProgress',
       'openRecent',
       'pickFolder',
@@ -111,6 +114,26 @@ describe('preload bridge', () => {
       'audio:rename',
       [{ folder: '/f', files: [{ from: 'a.flac', to: 'b.flac' }] }]
     ],
+    [
+      'audio.convert',
+      () =>
+        api.audio.convert({
+          folder: '/f',
+          files: ['a.shn'],
+          output: { format: 'flac', level: 5 },
+          originals: { mode: 'keep' }
+        }),
+      'audio:convert',
+      [
+        {
+          folder: '/f',
+          files: ['a.shn'],
+          output: { format: 'flac', level: 5 },
+          originals: { mode: 'keep' }
+        }
+      ]
+    ],
+    ['audio.cancelConvert', () => api.audio.cancelConvert(), 'audio:cancel-convert', []],
     ['key.status', () => api.key.status(), 'key:status', []],
     ['key.save', () => api.key.save('abc'), 'key:save', ['abc']],
     ['key.remove', () => api.key.remove(), 'key:remove', []]
@@ -130,6 +153,19 @@ describe('preload bridge', () => {
 
     unsubscribe()
     expect(m.removeListener).toHaveBeenCalledWith('audio:progress', handler)
+  })
+
+  it('audio.onConvertProgress forwards conversion progress and can unsubscribe', () => {
+    const cb = vi.fn()
+    const unsubscribe = api.audio.onConvertProgress(cb)
+    const [channel, handler] = m.on.mock.calls[0]
+    expect(channel).toBe('audio:convert-progress')
+
+    handler({ sender: 'ignored' }, { done: 1, total: 3, file: 'b.shn' })
+    expect(cb).toHaveBeenCalledWith({ done: 1, total: 3, file: 'b.shn' })
+
+    unsubscribe()
+    expect(m.removeListener).toHaveBeenCalledWith('audio:convert-progress', handler)
   })
 
   it('key.onNeeded forwards key requests and can unsubscribe', () => {

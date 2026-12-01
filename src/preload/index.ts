@@ -3,11 +3,13 @@
 
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
 import {
+  CONVERT_PROGRESS,
   KEY_NEEDED,
   WRITE_PROGRESS,
   type Channel,
   type ChannelArgs,
   type ChannelResult,
+  type ConvertProgress,
   type IpcResult,
   type WriteProgress
 } from '../shared/ipc'
@@ -20,6 +22,8 @@ import type {
   AudioRenameResult,
   AudioWriteRequest,
   AudioWriteResult,
+  ConvertRequest,
+  ConvertResult,
   LookupResult,
   SetlistFile,
   ShowQuery,
@@ -148,6 +152,30 @@ const api = {
      */
     rename: (request: AudioRenameRequest): Promise<AudioRenameResult[]> =>
       call('audio:rename', request),
+    /**
+     * Converts files in the chosen folder to FLAC or MP3 (see onConvertProgress).
+     *
+     * @param request - The folder, the files, the output and where the originals go.
+     * @returns Each file's result.
+     */
+    convert: (request: ConvertRequest): Promise<ConvertResult[]> => call('audio:convert', request),
+    /**
+     * Stops the conversion that's running.
+     *
+     * @returns Resolves once asked.
+     */
+    cancelConvert: (): Promise<void> => call('audio:cancel-convert'),
+    /**
+     * Subscribes to conversion progress.
+     *
+     * @param cb - Called before each file and when all are done.
+     * @returns Unsubscribes.
+     */
+    onConvertProgress: (cb: (p: ConvertProgress) => void): (() => void) => {
+      const handler = (_e: IpcRendererEvent, p: ConvertProgress): void => cb(p)
+      ipcRenderer.on(CONVERT_PROGRESS, handler)
+      return () => ipcRenderer.removeListener(CONVERT_PROGRESS, handler)
+    },
     /**
      * Subscribes to progress while tags are written.
      *

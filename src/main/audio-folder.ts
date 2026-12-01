@@ -1,12 +1,12 @@
 // The audio folder the user picked: scanning it, and writing tags into it.
 
 import { randomBytes } from 'node:crypto'
-import { lstat, rename } from 'node:fs/promises'
+import { copyFile, constants, lstat, mkdir, readdir, rename, rm } from 'node:fs/promises'
 import { basename, dirname, extname, join } from 'node:path'
 import { app, dialog, type BrowserWindow } from 'electron'
 import { parseNumbersFromName, parseTrackTags } from '../shared/audio-match'
 import { isSafeFileName } from '../shared/file-names'
-import type { WriteProgress } from '../shared/ipc'
+import type { ConvertProgress, WriteProgress } from '../shared/ipc'
 import type {
   AudioFileInfo,
   AudioFolder,
@@ -14,9 +14,19 @@ import type {
   AudioRenameResult,
   AudioWriteRequest,
   AudioWriteResult,
+  ConvertRequest,
+  ConvertResult,
   SetlistFile
 } from '../shared/types'
 import { detectFormat, listAudioFiles, readAudioTags, writeAudioTags } from './audio'
+import {
+  CancelledError,
+  convertFile,
+  listConvertibleFiles,
+  pcmMd5,
+  probeAudio
+} from './audio/convert'
+import { CHECKSUM_EXTENSIONS, fileMd5, readChecksums, type Checksums } from './checksums'
 import { RecentFolders } from './recent-folders'
 import { readSetlistFile, readSetlistFiles } from './setlist-files'
 
@@ -67,7 +77,55 @@ export async function scanFolder(folder: string): Promise<AudioFolder> {
       }
     })
   )
-  return { folder, files, setlists: await readSetlistFiles(folder) }
+  const convertible = await listConvertibleFiles(folder)
+  return {
+    folder,
+    files,
+    setlists: await readSetlistFiles(folder),
+    ...(convertible.length > 0
+      ? {
+          convertible: {
+            files: convertible,
+            ...(await probeAudio(join(folder, convertible[0].name)).then((about) =>
+              about ? { about } : {}
+            ))
+          }
+        }
+      : {})
+  }
+}
+
+/** Files copied into the subfolder with the originals: the text and checksum files. */
+const COMPANION_EXTENSIONS = new Set(['.txt', '.ffp', ...CHECKSUM_EXTENSIONS])
+
+/**
+ * Checks a file against the folder's checksum files, if they list it.
+ *
+ * @param folder - The folder.
+ * @param name - The file.
+ * @param sums - The folder's checksums.
+ * @param bits - Its bits per sample.
+ * @param signal - Cancels it.
+ * @returns Whether it was listed, and its audio MD5 if that was worked out.
+ * @throws If it doesn't match.
+ */
+async function checkSource(
+  folder: string,
+  name: string,
+  sums: Checksums,
+  bits: number | undefined,
+  signal: AbortSignal
+): Promise<{ listed: boolean; pcm?: string }> {
+  const key = name.toLowerCase()
+  const damaged = (from: string): Error =>
+    new Error(`It doesn’t match its checksum in “${from}”, so the copy may be damaged.`)
+  const whole = sums.file.get(key)
+  if (whole && (await fileMd5(join(folder, name))) !== whole.md5) throw damaged(whole.from)
+  const audio = sums.pcm.get(key)
+  if (!audio) return { listed: whole !== undefined }
+  const pcm = await pcmMd5(join(folder, name), bits, signal)
+  if (pcm !== audio.md5) throw damaged(audio.from)
+  return { listed: true, pcm }
 }
 
 /**
@@ -76,6 +134,8 @@ export async function scanFolder(folder: string): Promise<AudioFolder> {
  */
 export class AudioFolderSession {
   private folder: string | null = null
+  /** Cancels the conversion that's running. */
+  private converting: AbortController | null = null
 
   /**
    * @param recent - Where recently opened folders are remembered (in memory only by default).
@@ -239,6 +299,121 @@ export class AudioFolderSession {
       onProgress({ done: i + 1, total: request.files.length })
     }
     return results
+  }
+
+  /**
+   * Converts files in the chosen folder to FLAC or MP3, one at a time,
+   * checking each against the folder's checksum files first. Then the
+   * originals that converted are moved into a subfolder (with copies of the
+   * text and checksum files), or left in place.
+   *
+   * @param request - The folder, the files, the output and where the originals go.
+   * @param onProgress - Told before each file and when all are done.
+   * @returns Each file's result, in the order asked.
+   * @throws If the folder isn't the chosen one, a file isn't a convertible file in it, the subfolder name can't be used, or a conversion is already running.
+   */
+  async convert(
+    request: ConvertRequest,
+    onProgress: (progress: ConvertProgress) => void
+  ): Promise<ConvertResult[]> {
+    const folder = this.folder
+    if (!folder || request.folder !== folder) {
+      throw new Error('Choose the folder again before converting files.')
+    }
+    if (this.converting) throw new Error('Files are already being converted.')
+    // Claimed before anything is awaited, so a second request can't slip in.
+    const controller = new AbortController()
+    this.converting = controller
+    const results: ConvertResult[] = []
+    const total = request.files.length
+    try {
+      const available = new Set((await listConvertibleFiles(folder)).map((f) => f.name))
+      const unknown = request.files.find((f) => !available.has(f))
+      if (unknown) {
+        throw new Error(`"${unknown}" isn’t a file that can be converted in this folder.`)
+      }
+      if (new Set(request.files).size !== total) throw new Error('A file is listed twice.')
+      const { originals } = request
+      if (originals.mode === 'subfolder' && !isSafeFileName(originals.name)) {
+        throw new Error(`"${originals.name}" can’t be used as a folder name.`)
+      }
+
+      const sums = await readChecksums(folder)
+      for (const [i, file] of request.files.entries()) {
+        onProgress({ done: i, total, file })
+        try {
+          const bits = (await probeAudio(join(folder, file)))?.bits
+          const { listed, pcm } = await checkSource(folder, file, sums, bits, controller.signal)
+          const output = await convertFile(folder, file, request.output, {
+            sourceMd5: pcm,
+            bits,
+            signal: controller.signal
+          })
+          results.push({ file, ok: true, output, checksum: listed ? 'ok' : 'none' })
+        } catch (err) {
+          results.push({ file, ok: false, error: (err as Error).message })
+          if (err instanceof CancelledError) break
+        }
+      }
+      for (const file of request.files.slice(results.length)) {
+        results.push({ file, ok: false, error: new CancelledError().message })
+      }
+      if (originals.mode === 'subfolder' && results.some((r) => r.ok)) {
+        await this.moveOriginals(folder, originals.name, results)
+      }
+    } finally {
+      this.converting = null
+    }
+    onProgress({ done: total, total })
+    return results
+  }
+
+  /**
+   * Moves the converted originals into a subfolder (created if needed) and
+   * copies the folder's text and checksum files there. Nothing in the
+   * subfolder is replaced. An original the subfolder already holds (from an
+   * earlier conversion) is deleted, but only if the two are identical; one
+   * that differs, or can't be moved, stays in place.
+   *
+   * @param folder - The chosen folder.
+   * @param name - The subfolder's name.
+   * @param results - The conversion results; `moved` is set on those moved.
+   */
+  private async moveOriginals(
+    folder: string,
+    name: string,
+    results: ConvertResult[]
+  ): Promise<void> {
+    const sub = join(folder, name)
+    await mkdir(sub, { recursive: true })
+    for (const r of results.filter((r) => r.ok)) {
+      const from = join(folder, r.file)
+      const to = join(sub, r.file)
+      try {
+        if (await exists(to)) {
+          if ((await fileMd5(from)) !== (await fileMd5(to))) continue
+          await rm(from)
+        } else {
+          await rename(from, to)
+        }
+        r.moved = true
+      } catch {
+        // Left where it is.
+      }
+    }
+    const companions = (await readdir(folder, { withFileTypes: true })).filter(
+      (e) => e.isFile() && COMPANION_EXTENSIONS.has(extname(e.name).toLowerCase())
+    )
+    for (const { name: file } of companions) {
+      await copyFile(join(folder, file), join(sub, file), constants.COPYFILE_EXCL).catch(
+        () => undefined
+      )
+    }
+  }
+
+  /** Stops the conversion that's running, if any; the file being converted is discarded. */
+  cancelConvert(): void {
+    this.converting?.abort()
   }
 
   /**

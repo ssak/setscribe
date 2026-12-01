@@ -2,6 +2,7 @@ import { mkdir, readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import { makeFlac } from './test-utils/flac-fixture'
+import { makeShn } from './test-utils/shn-fixture'
 import { useTempDir } from './test-utils/temp-dir'
 
 const showOpenDialog = vi.hoisted(() => vi.fn())
@@ -240,5 +241,28 @@ describe('AudioFolderSession.rename', () => {
     await expect(
       new AudioFolderSession().rename({ folder: dir.path, files: [{ from: 'a', to: 'b' }] })
     ).rejects.toThrow('Choose the folder again')
+  })
+})
+
+describe('AudioFolderSession.convert', () => {
+  it('leaves an original in place if it can’t be moved into the subfolder', async () => {
+    await dir.put('a.shn', makeShn())
+    const session = new AudioFolderSession()
+    showOpenDialog.mockResolvedValueOnce({ canceled: false, filePaths: [dir.path] })
+    await session.pick(null)
+    // The first rename gives the new file its name; the second moves the original.
+    const real = fsRename.fn.getMockImplementation()!
+    fsRename.fn.mockImplementationOnce(real).mockRejectedValueOnce(new Error('EBUSY'))
+    const [result] = await session.convert(
+      {
+        folder: dir.path,
+        files: ['a.shn'],
+        output: { format: 'flac', level: 0 },
+        originals: { mode: 'subfolder', name: 'shn' }
+      },
+      () => {}
+    )
+    expect(result).toEqual({ file: 'a.shn', ok: true, output: 'a.flac', checksum: 'none' })
+    expect((await readdir(dir.path)).sort()).toEqual(['a.flac', 'a.shn', 'shn'])
   })
 })

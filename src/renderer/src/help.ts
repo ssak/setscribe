@@ -6,6 +6,7 @@ export const HELP_TOPICS = [
   { id: 'source', title: 'Tag source' },
   { id: 'lineup', title: 'Editing tags' },
   { id: 'writing', title: 'Reviewing and writing tags' },
+  { id: 'convert', title: 'Converting SHN and other formats' },
   { id: 'key', title: 'setlist.fm API key' },
   { id: 'trouble', title: 'Troubleshooting' }
 ] as const
