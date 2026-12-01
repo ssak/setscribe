@@ -57,6 +57,7 @@ describe('preload bridge', () => {
       'onProgress',
       'openRecent',
       'pickFolder',
+      'pickSetlist',
       'recentFolders',
       'rename',
       'rescan',
@@ -97,6 +98,7 @@ describe('preload bridge', () => {
     ['audio.recentFolders', () => api.audio.recentFolders(), 'audio:recent-folders', []],
     ['audio.openRecent', () => api.audio.openRecent('/m/s'), 'audio:open-recent', ['/m/s']],
     ['audio.rescan', () => api.audio.rescan(), 'audio:rescan', []],
+    ['audio.pickSetlist', () => api.audio.pickSetlist('a.txt'), 'audio:pick-setlist', ['a.txt']],
     [
       'audio.write',
       () => api.audio.write({ folder: '/f', files: [{ file: 'a.flac', tags: { TITLE: 'T' } }] }),

@@ -361,7 +361,7 @@ describe('App: choosing the folder first', () => {
    */
   async function choose(
     user: ReturnType<typeof userEvent.setup>,
-    folder: { folder: string; files: unknown[] }
+    folder: { folder: string; files: unknown[]; setlists?: unknown[] }
   ): Promise<void> {
     mock.api.audio.pickFolder.mockResolvedValueOnce(folder)
     await user.click(screen.getByRole('button', { name: 'Choose folder…' }))
@@ -384,6 +384,90 @@ describe('App: choosing the folder first', () => {
     expect(within(list).getByText('b.flac').closest('tr')).toHaveClass('playing')
     // Nothing in the folder says which show it is, so nothing is searched.
     expect(mock.api.setlist.findArtists).not.toHaveBeenCalled()
+  })
+
+  describe('filling in the show from a setlist text file', () => {
+    const taped = {
+      folder: '/music/gd77-05-08.sbd',
+      files: [{ name: 'gd77-05-08d1t01.flac' }, { name: 'gd77-05-08d1t02.flac' }],
+      setlists: [
+        { name: 'checksums.txt', setlist: { tracks: [{ title: 'x' }] } },
+        {
+          name: 'gd77-05-08.txt',
+          setlist: {
+            artist: 'Grateful Dead',
+            date: '1977-05-08',
+            venue: 'Barton Hall',
+            city: 'Ithaca',
+            state: 'NY',
+            tracks: [
+              { title: 'New Minglewood Blues', disc: 1, track: 1 },
+              { title: 'Loser', disc: 1, track: 2 }
+            ]
+          }
+        }
+      ]
+    }
+
+    it('warns without a folder, then asks for the file with the best one selected', async () => {
+      const user = userEvent.setup()
+      render(<App />)
+      await user.click(screen.getByRole('button', { name: 'Use text file' }))
+      expect(screen.getByRole('alert')).toHaveTextContent('Choose a folder first')
+      expect(mock.api.audio.pickSetlist).not.toHaveBeenCalled()
+
+      await choose(user, taped)
+      mock.api.audio.pickSetlist.mockResolvedValueOnce(taped.setlists[1])
+      await user.click(screen.getByRole('button', { name: 'Use text file' }))
+      // checksums.txt lists 1 track for 2 files; gd77-05-08.txt fits.
+      expect(mock.api.audio.pickSetlist).toHaveBeenCalledWith('gd77-05-08.txt')
+      const hero = await screen.findByRole('region', { name: 'Open show' })
+      expect(
+        within(hero).getByRole('heading', { name: '1977-05-08 Barton Hall - Ithaca, NY' })
+      ).toBeInTheDocument()
+      expect(hero).toHaveTextContent('Barton Hall · Ithaca, NY · from gd77-05-08.txt')
+      expect(screen.getByLabelText('Title of track 1')).toHaveValue('New Minglewood Blues')
+      expect(screen.getByLabelText('Title of track 2')).toHaveValue('Loser')
+      expect(mock.api.setlist.findArtists).not.toHaveBeenCalled()
+    })
+
+    it('selects nothing when no text file lists a setlist, and warns if the chosen one doesn’t', async () => {
+      const user = userEvent.setup()
+      render(<App />)
+      await choose(user, { folder: '/music/plain', files: [{ name: 'a.flac' }] })
+      mock.api.audio.pickSetlist.mockResolvedValueOnce({
+        name: 'notes.txt',
+        setlist: { tracks: [] }
+      })
+      await user.click(screen.getByRole('button', { name: 'Use text file' }))
+      expect(mock.api.audio.pickSetlist).toHaveBeenCalledWith(null)
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'notes.txt doesn’t list a setlist.'
+      )
+      expect(screen.queryByRole('region', { name: 'Open show' })).toBeNull()
+    })
+
+    it('does nothing when the file chooser is cancelled, and shows why a file couldn’t be read', async () => {
+      const user = userEvent.setup()
+      render(<App />)
+      await choose(user, taped)
+      await user.click(screen.getByRole('button', { name: 'Use text file' }))
+      await waitFor(() => expect(mock.api.audio.pickSetlist).toHaveBeenCalledOnce())
+      expect(screen.queryByRole('alert')).toBeNull()
+      expect(screen.queryByRole('region', { name: 'Open show' })).toBeNull()
+
+      mock.api.audio.pickSetlist.mockRejectedValueOnce(new Error('EACCES: permission denied'))
+      await user.click(screen.getByRole('button', { name: 'Use text file' }))
+      expect(await screen.findByRole('alert')).toHaveTextContent('EACCES')
+    })
+
+    it('says when the folder has no audio files', async () => {
+      const user = userEvent.setup()
+      render(<App />)
+      await choose(user, { folder: '/music/empty', files: [], setlists: taped.setlists })
+      await user.click(screen.getByRole('button', { name: 'Use text file' }))
+      expect(screen.getByRole('alert')).toHaveTextContent('no audio files in this folder to tag')
+    })
   })
 
   describe('editing the files’ own tags, without a show', () => {

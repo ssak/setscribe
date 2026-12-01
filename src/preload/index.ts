@@ -21,6 +21,7 @@ import type {
   AudioWriteRequest,
   AudioWriteResult,
   LookupResult,
+  SetlistFile,
   ShowQuery,
   ShowSummary,
   KeyNeededReason,
@@ -123,6 +124,14 @@ const api = {
      * @returns The folder's files, or null if no folder has been chosen.
      */
     rescan: (): Promise<AudioFolder | null> => call('audio:rescan'),
+    /**
+     * Shows a file picker in the chosen folder and reads the file chosen as a setlist.
+     *
+     * @param suggested - The name of the file to select first, if any.
+     * @returns The file's name and its setlist, or null if cancelled.
+     */
+    pickSetlist: (suggested: string | null): Promise<SetlistFile | null> =>
+      call('audio:pick-setlist', suggested),
     /**
      * Writes the selected fields into files in the chosen folder.
      *

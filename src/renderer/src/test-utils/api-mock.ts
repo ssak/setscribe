@@ -37,6 +37,7 @@ export function mockApi(): {
       recentFolders: vi.fn().mockResolvedValue([]),
       openRecent: vi.fn(),
       rescan: vi.fn().mockResolvedValue(null),
+      pickSetlist: vi.fn().mockResolvedValue(null),
       write: vi.fn(),
       rename: vi.fn(),
       onProgress: vi.fn((cb: (p: Progress) => void) => {

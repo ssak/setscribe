@@ -50,6 +50,8 @@ The header shows how far you've got through the three steps (**Folder**, **Show*
 
 3. Check the album title. If the show doesn't fit `yyyy-mm-dd Venue - City, State`, you're asked for one.
 
+   **Have the taper's text file?** **Use text file**, beside **Find shows**, opens a file chooser in the folder with the most likely setlist text file selected (such as an etree.org info file; of several, the one whose track count best fits the audio files), and fills in the show from the file you choose. The track titles come from its list, the date, venue and city from its header, and each track goes beside the file its number names (`d1t01`, `s2t03`, `101`), otherwise in order. A file that lists no setlist gets a warning instead. See [Setlist text files](#setlist-text-files-srcsharedsetlist-textts).
+
    **No show on setlist.fm?** **Edit tags**, beside **Find shows**, opens the same editor with the files' own tags instead: a track per file titled from its title tag (or its name), and the album, artist, album artist and date the files share (artist and date otherwise from the folder name). **Find the show** goes back to the search. Without a folder open (or with one that has no audio files), Edit tags says so instead.
 
 4. **Line the setlist up with your files.** Your files are on the left, in folder order, and setlist.fm's tracks on the right; the track in each row is written to the file in that row. Drag tracks, insert or duplicate rows, and tick **Not a song** for tuning or crowd files until each track sits beside its file. When the files' titles match the setlist, **Line up by titles** does this in one click (and can be undone). Edit the album title, artist, album artist, date and track titles as needed.
@@ -302,6 +304,19 @@ Electron runs two kinds of process, and this app keeps privileged work in the ma
 - **Networking:** requests go through Electron's `net.fetch` (Chromium networking). That means IPv4/IPv6 fallback, system proxies and a 15-second timeout. It sends `Accept-Language: en`, because setlist.fm rejects locales such as `en-US` with _406_.
 - **Errors:** 404 means "no results". Other errors become plain-language messages (bad key, rate-limited, offline, timed out, setlist.fm down).
 
+### Setlist text files ([`src/shared/setlist-text.ts`](src/shared/setlist-text.ts))
+
+Recordings traded on etree.org and the Live Music Archive usually come with a text file describing the show. Their layout varies from taper to taper, so the parser reads what it can and leaves the rest:
+
+- **Which file:** when a folder is opened, its `.txt` files (up to 40, each under 512 KB) are read, as UTF-8 or, if that isn't valid, Windows-1252 ([`setlist-files.ts`](src/main/setlist-files.ts)). Those that list tracks are ranked by how well their track count fits the audio files, and **Use text file** opens the file chooser with the best one selected (or none, if no file lists a setlist). Checksum and `shntool` length listings list no tracks, so they're never preselected. Any file can be chosen; only that file is read.
+- **Track lines:** a number, then the title: `d1t01 - Title`, `s1t01 - Title`, `101-d1t01 - Title`, `101 - Title`, `01 - Title`, `1. Title`, `1) Title` or `01 Title`. Only lines numbered the way most of them are count, so numbered notes ("1) Traffic was confirmed…") and checksum or length lines are left out. When notes mention a track again ("d1t02 - removed click"), the first line wins.
+- **Titles** lose their times (`4:23`, `(4:59)`, `[5:53]`), segue marks (`->`, `>`, `//`, `*`, `%`, `#`) and encore markers (`[enc]`, `E:`, `Encore:`).
+- **Header:** labelled lines win (`Band:`, `Date:`, `Venue:`, `Location:`, `City`, `State`). Otherwise the date is found in any common form (`November 06, 1977`, `11/6/77`, `1977-11-06`), not counting release or seeding dates. The artist is on the line before it, or before it on the same line. The venue and `City, ST` follow it, or come just before it. A place needs a two-letter state, a US state, a Canadian province or a country, so `Cotterrell Gym, Colgate University` stays part of the venue.
+- **Pairing** ([`album.ts`](src/renderer/src/album.ts)): when at least 80% of the listed tracks name a disc and track (`d1t03`, `s2t01`, `103`) that matches a file's name, each goes beside that file. Otherwise they pair in order, so a list numbered by set isn't forced onto files numbered by disc. Each track takes its file's disc. Files the text has no track for keep their own title, tracks left over go at the end, and tuning or crowd tracks are marked _Not a song_.
+- **Album title:** built as for a setlist.fm show; if the text lacks the venue, city or state, you're asked for it. The artist and date fall back to the files' tags or the folder name.
+
+On a collection of 952 Grateful Dead recordings, the chosen file lists exactly as many tracks as the folder has files for 850 of them, and the date, venue and city are found for over 90%.
+
 ### 2. Album title ([`src/shared/album-title.ts`](src/shared/album-title.ts))
 
 - **Format:** `yyyy-mm-dd Venue - City, State`, e.g. `1977-05-08 Barton Hall, Cornell University - Ithaca, NY`.
@@ -412,6 +427,7 @@ src/
       api-types.ts           setlist.fm response shapes
     audio-folder.ts          AudioFolderSession: scan the picked folder, write tags into it
     recent-folders.ts        remembers recently opened folders (user-data JSON)
+    setlist-files.ts         reads a folder's text files and keeps those with a setlist
     api-key.ts               the API key: environment, else saved (encrypted) in user data
     text-export.ts           save the Mp3tag text file
     track-protocol.ts        serves the picked folder's audio files to the player (setscribe-audio://)
@@ -469,6 +485,7 @@ src/
     mp3tag.ts                Mp3tag rows
     audio-match.ts           track numbers from tags and names; title similarity and alignment
     folder-hints.ts          band and date to search for, from a folder's name and tags
+    setlist-text.ts          reading a setlist text file: tracks, date, venue, place
     tag-fields.ts            the fields written, comparison helpers
     text.ts                  plural helpers
     defaults.ts              the built-in band (Grateful Dead, known without a lookup)

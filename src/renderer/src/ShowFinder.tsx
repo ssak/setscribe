@@ -39,6 +39,15 @@ interface Props {
    * shows this as a warning instead of calling `onEditTags`.
    */
   editTagsBlocked?: string
+  /**
+   * Fills in the show from a setlist text file the user chooses (the Use text
+   * file button).
+   *
+   * @returns A warning to show if the chosen file can't be used.
+   */
+  onUseText?: () => Promise<string | undefined>
+  /** Why Use text file can't be used yet; clicking it then shows this as a warning. */
+  useTextBlocked?: string
   /** Says where the starting values came from, e.g. "Filled in from the folder…". */
   note?: string
 }
@@ -56,6 +65,8 @@ interface Props {
  * @param props.initial - Band and date to start with.
  * @param props.onEditTags - Edits the folder's own tags.
  * @param props.editTagsBlocked - Why Edit tags can't be used yet, if it can't.
+ * @param props.onUseText - Fills in the show from a text file the user chooses.
+ * @param props.useTextBlocked - Why Use text file can't be used yet, if it can't.
  * @param props.note - Where the starting values came from.
  * @returns The finder.
  */
@@ -65,6 +76,8 @@ export function ShowFinder({
   initial,
   onEditTags,
   editTagsBlocked,
+  onUseText,
+  useTextBlocked,
   note
 }: Props): React.JSX.Element {
   const [band, setBand] = useState<string>(initial?.band ?? '')
@@ -74,9 +87,12 @@ export function ShowFinder({
   /** The latest search's id; async work for an older search is dropped. */
   const latestSearch = useRef(0)
 
-  /** Set once Edit tags is clicked while it can't be used; shown until it can. */
-  const [editTagsTried, setEditTagsTried] = useState(false)
-  const editTagsWarning = editTagsTried ? editTagsBlocked : undefined
+  /** Which button was clicked while it couldn't be used; its warning shows until it can. */
+  const [tried, setTried] = useState<'edit' | 'text' | null>(null)
+  /** Why the text file just chosen couldn't be used. */
+  const [textWarning, setTextWarning] = useState<string | undefined>()
+  const warning =
+    tried === 'edit' ? editTagsBlocked : tried === 'text' ? useTextBlocked : textWarning
 
   const query = parseDateQuery(dateText)
   const busy = stage.kind === 'searching'
@@ -154,8 +170,9 @@ export function ShowFinder({
    * @returns Resolves when results (or an error) are shown.
    */
   async function search(): Promise<void> {
+    if (!query) return
+    // Find shows stays disabled until a band is typed.
     const name = band.trim()
-    if (!query || !name) return
     const searchId = ++latestSearch.current
     // A new search never carries over the open show.
     onSearch()
@@ -248,17 +265,32 @@ export function ShowFinder({
           type="button"
           className="primary"
           onClick={() => {
-            if (editTagsBlocked) setEditTagsTried(true)
+            if (editTagsBlocked) setTried('edit')
             else onEditTags?.()
           }}
           title="No show on setlist.fm? Edit the tags the folder’s files already have."
         >
           Edit tags
         </button>
+        <button
+          type="button"
+          className="primary"
+          onClick={() => {
+            setTextWarning(undefined)
+            if (useTextBlocked) setTried('text')
+            else {
+              setTried(null)
+              void onUseText?.().then(setTextWarning)
+            }
+          }}
+          title="Fill in the show from a setlist text file kept with the recording."
+        >
+          Use text file
+        </button>
       </form>
-      {editTagsWarning && (
+      {warning && (
         <p className="warning" role="alert">
-          {editTagsWarning}
+          {warning}
         </p>
       )}
       <p id="date-help" className={query ? 'hint' : 'error'}>

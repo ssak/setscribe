@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { describeHints, showHints, type ShowHints } from '../../shared/folder-hints'
 import type { AudioFolder } from '../../shared/types'
 import type { EditableAlbum } from './album'
-import { albumProblems, lookupFromFiles } from './album'
+import { albumProblems, lookupFromFiles, lookupFromText, rankSetlistFiles } from './album'
 import { AlbumPanel, type ExportMode } from './AlbumPanel'
 import { ApiKeyPrompt } from './ApiKeyPrompt'
 import { FolderBar, splitPath } from './audio-export/FolderBar'
@@ -11,6 +11,7 @@ import { NO_FILES, nextPlayable } from './audio-export/pairing'
 import { PlayerBar } from './audio-export/PlayerBar'
 import { useAudioFolder } from './audio-export/useAudioFolder'
 import { useTrackPlayer } from './audio-export/useTrackPlayer'
+import { cleanError } from './errors'
 import { HelpContext, useHelpDialog } from './help'
 import { HelpDialog } from './HelpDialog'
 import { HelpTip } from './HelpTip'
@@ -91,8 +92,27 @@ export default function App(): React.JSX.Element {
     resetForFolder(showHints(splitPath(opened.folder).name, opened.files))
   }
 
+  /**
+   * Asks for the setlist text file, with the most likely one in the folder
+   * selected, and opens the show it describes.
+   *
+   * @returns Why the chosen file can't be used, if it can't.
+   */
+  async function useTextFile(): Promise<string | undefined> {
+    try {
+      const chosen = await window.api.audio.pickSetlist(textFiles[0]?.name ?? null)
+      if (!chosen) return undefined
+      if (chosen.setlist.tracks.length === 0) return `${chosen.name} doesn’t list a setlist.`
+      show.open(lookupFromText(folderName, files, chosen))
+      return undefined
+    } catch (err) {
+      return cleanError(err)
+    }
+  }
+
   const playback = { file: player.file, playing: player.playing, onToggle: player.toggle }
   const folderName = folders.folder ? splitPath(folders.folder.folder).name : ''
+  const textFiles = rankSetlistFiles(folders.folder?.setlists ?? [], files.length)
   const steps = describeSteps({
     folderName,
     fileCount: files.length,
@@ -188,6 +208,14 @@ export default function App(): React.JSX.Element {
                       ? 'Choose a folder first: Edit tags edits the tags its files already have.'
                       : files.length === 0
                         ? 'There are no audio files in this folder to edit.'
+                        : undefined
+                  }
+                  onUseText={useTextFile}
+                  useTextBlocked={
+                    !folders.folder
+                      ? 'Choose a folder first: Use text file reads the setlist from a text file in it.'
+                      : files.length === 0
+                        ? 'There are no audio files in this folder to tag.'
                         : undefined
                   }
                   note={finder.note}

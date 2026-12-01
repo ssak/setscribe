@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { AudioFileInfo, LookupResult } from '../../shared/types'
+import type { AudioFileInfo, LookupResult, SetlistFile } from '../../shared/types'
 import {
   NOT_A_SONG_TITLE,
   describeTrackCount,
@@ -10,6 +10,9 @@ import {
   albumProblems,
   insertionIndex,
   lookupFromFiles,
+  lookupFromText,
+  pairTextTracks,
+  rankSetlistFiles,
   moveItem,
   movesItem,
   nextTrackId,
@@ -273,5 +276,161 @@ describe('lookupFromFiles', () => {
       artist: '',
       date: ''
     })
+  })
+})
+
+describe('pairTextTracks', () => {
+  const named = (...names: string[]): AudioFileInfo[] => names.map((name) => ({ name }))
+  const summary = (tracks: ReturnType<typeof pairTextTracks>): string[] =>
+    tracks.map((t) => `${t.disc} ${t.title}${t.notSong ? '*' : ''}`)
+
+  it('puts each track beside the file its disc and track name', () => {
+    const files = named('gd77s1t01.flac', 'gd77s1t02.flac', 'gd77s2t01.flac')
+    const listed = [
+      { title: 'Samson & Delilah', disc: 2, track: 1 },
+      { title: 'Bertha', disc: 1, track: 1 },
+      { title: 'Tuning', disc: 1, track: 2 }
+    ]
+    expect(summary(pairTextTracks(files, listed))).toEqual([
+      '1 Bertha',
+      '1 Tuning*',
+      '2 Samson & Delilah'
+    ])
+  })
+
+  it('pairs in order when the ids don’t match the files (sets against discs)', () => {
+    const files = named('gd71d1t01.flac', 'gd71d1t02.flac', 'gd71d2t01.flac')
+    const listed = [
+      { title: 'Bertha', disc: 1, track: 1 },
+      { title: 'Truckin’', disc: 2, track: 1 },
+      { title: 'Drums', disc: 2, track: 2 }
+    ]
+    // Only 2 of 3 ids match a file, so order wins; the discs are the files'.
+    expect(summary(pairTextTracks(files, listed))).toEqual(['1 Bertha', '1 Truckin’', '2 Drums'])
+  })
+
+  it('pairs in order when the text has no ids, using the files’ own discs', () => {
+    const files: AudioFileInfo[] = [
+      { name: '01.flac', discNumber: 1 },
+      { name: '02.flac', discNumber: 2 }
+    ]
+    expect(summary(pairTextTracks(files, [{ title: 'A' }, { title: 'B' }]))).toEqual(['1 A', '2 B'])
+  })
+
+  it('keeps a file’s own title when the text runs out, and adds tracks left over', () => {
+    const files: AudioFileInfo[] = [{ name: '01 Loser.flac' }, { name: '02.flac', title: 'Deal' }]
+    expect(summary(pairTextTracks(files, [{ title: 'Bertha' }]))).toEqual(['1 Bertha', '1 Deal'])
+    expect(
+      summary(pairTextTracks(named('01.flac'), [{ title: 'A' }, { title: 'B', disc: 2 }]))
+    ).toEqual(['1 A', '2 B'])
+  })
+
+  it('marks a file’s own tuning title as not a song when the text runs out', () => {
+    expect(
+      summary(
+        pairTextTracks([{ name: 'a.flac', title: 'tuning' }, { name: 'b.flac' }], [{ title: 'A' }])
+      )
+    ).toEqual(['1 A', '1 b'])
+    expect(
+      summary(
+        pairTextTracks([{ name: 'a.flac' }, { name: 'b.flac', title: 'tuning' }], [{ title: 'A' }])
+      )
+    ).toEqual(['1 A', '1 tuning*'])
+  })
+
+  it('pairs a track whose id matches no file with a file left over', () => {
+    const files = named('d1t01.flac', 'd1t02.flac', 'd1t03.flac', 'd1t04.flac', 'bonus.flac')
+    const listed = [
+      { title: 'A', disc: 1, track: 1 },
+      { title: 'B', disc: 1, track: 2 },
+      { title: 'C', disc: 1, track: 3 },
+      { title: 'D', disc: 1, track: 4 },
+      { title: 'Deal', disc: 3, track: 9 }
+    ]
+    // The bonus file has no disc of its own, so it takes the text's.
+    expect(summary(pairTextTracks(files, listed))).toEqual(['1 A', '1 B', '1 C', '1 D', '3 Deal'])
+  })
+
+  it('ignores ids that repeat, pairing those tracks in order', () => {
+    const files = named('d1t01.flac', 'd1t02.flac', 'd1t03.flac')
+    const listed = [
+      { title: 'A', disc: 1, track: 1 },
+      { title: 'B', disc: 1, track: 3 },
+      { title: 'C', disc: 1, track: 3 }
+    ]
+    // Only one id is usable, too few to trust: everything pairs in order.
+    expect(summary(pairTextTracks(files, listed))).toEqual(['1 A', '1 B', '1 C'])
+  })
+})
+
+describe('rankSetlistFiles', () => {
+  const file = (name: string, count: number): SetlistFile => ({
+    name,
+    setlist: { tracks: Array.from({ length: count }, (_, i) => ({ title: `T${i}` })) }
+  })
+
+  it('puts the file whose track count is closest to the folder’s first, then the longer', () => {
+    const ranked = rankSetlistFiles([file('a.txt', 3), file('b.txt', 10), file('c.txt', 12)], 11)
+    expect(ranked.map((f) => f.name)).toEqual(['c.txt', 'b.txt', 'a.txt'])
+  })
+})
+
+describe('lookupFromText', () => {
+  const files: AudioFileInfo[] = [
+    { name: 'gd77-05-08d1t01.flac', tags: { ARTIST: ['Grateful Dead'] } },
+    { name: 'gd77-05-08d1t02.flac', tags: { ARTIST: ['Grateful Dead'] } }
+  ]
+  const text: SetlistFile = {
+    name: 'gd77-05-08.txt',
+    setlist: {
+      artist: 'Grateful Dead',
+      date: '1977-05-08',
+      venue: 'Barton Hall',
+      city: 'Ithaca',
+      state: 'NY',
+      tracks: [
+        { title: 'Minglewood', disc: 1, track: 1 },
+        { title: 'Loser', disc: 1, track: 2 }
+      ]
+    }
+  }
+
+  it('builds the show and its album title from the text, marked with the file', () => {
+    const result = lookupFromText('gd77-05-08', files, text)
+    expect(result).toMatchObject({
+      show: {
+        artist: 'Grateful Dead',
+        date: '1977-05-08',
+        venue: 'Barton Hall',
+        city: 'Ithaca',
+        state: 'NY'
+      },
+      suggestedTitle: '1977-05-08 Barton Hall - Ithaca, NY',
+      titleIssues: [],
+      fromFolder: 'gd77-05-08',
+      fromText: 'gd77-05-08.txt'
+    })
+    expect(albumFromLookup(result, result.suggestedTitle).tracks.map((t) => t.title)).toEqual([
+      'Minglewood',
+      'Loser'
+    ])
+  })
+
+  it('falls back to the files and folder name for the artist and date, and says what’s missing', () => {
+    const result = lookupFromText('gd77-05-08', files, {
+      name: 'list.txt',
+      setlist: { tracks: text.setlist.tracks }
+    })
+    expect(result.show).toMatchObject({ artist: 'Grateful Dead', date: '1977-05-08', venue: '' })
+    expect(result.titleIssues).toContain('The text file doesn’t know the venue.')
+    expect(result.titleIssues).toContain('The text file doesn’t list a city.')
+  })
+
+  it('leaves the artist and date empty when nothing says them', () => {
+    const result = lookupFromText('stuff', [{ name: 'a.flac' }], {
+      name: 'x.txt',
+      setlist: { tracks: [] }
+    })
+    expect(result.show).toMatchObject({ artist: '', date: '' })
   })
 })
