@@ -38,6 +38,26 @@ describe('App: searching setlist.fm', () => {
     expect(screen.getByLabelText('Shared genre')).toHaveValue('Rock')
   })
 
+  it('takes the shnid from a text file’s name, opens that recording, and names it once open', async () => {
+    const user = start()
+    await choose(user, {
+      ...gdFolder,
+      setlists: [{ name: 'gd77-05-08.2453.txt', setlist: { tracks: [] } }]
+    })
+    expect(sourceBar()).toHaveTextContent(
+      'Grateful Dead · 1977-05-08 · shnid 2453, from the folder.'
+    )
+    await openSearch(user)
+    expect(within(finder()).getByRole('group', { name: 'Exact recording' })).toHaveTextContent(
+      'shnid 2453'
+    )
+    expect(finder()).toHaveTextContent('the shnid from a text file’s name')
+    mock.api.etree.openSource.mockResolvedValueOnce({ ...fits, fromEtree: 1009, fromShnid: 2453 })
+    await user.click(within(finder()).getByRole('button', { name: 'Look up shnid' }))
+    expect(mock.api.etree.openSource).toHaveBeenCalledWith(2453, 'Grateful Dead')
+    await waitFor(() => expect(sourceBar()).toHaveTextContent('etree · shnid 2453'))
+  })
+
   it('keeps the search while closed, and closes with Close or Escape', async () => {
     const user = start()
     await choose(user, gdFolder)

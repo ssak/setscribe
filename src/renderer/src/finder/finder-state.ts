@@ -7,7 +7,8 @@ import type { ArtistMatch, DateQuery, ShowSummary } from '../../../shared/types'
 /** What the finder is showing below the search form. */
 export type Stage =
   | { kind: 'idle' }
-  | { kind: 'searching' }
+  /** `label` says what's being looked for, when it's not the usual search. */
+  | { kind: 'searching'; label?: string }
   | { kind: 'error'; message: string }
   | {
       kind: 'pick-artist'
@@ -30,11 +31,15 @@ export interface FinderState {
   openError: string | null
   /** The list is hidden while a show is open, until "Choose another show". */
   collapsed: boolean
+  /** Says the results come from the other source, because the chosen one found nothing. */
+  fallbackNote?: string
+  /** Says which recording was opened by its shnid. */
+  exactNote?: string
 }
 
 export type FinderAction =
   | { type: 'search'; searchId: number }
-  | { type: 'searching'; searchId: number }
+  | { type: 'searching'; searchId: number; label?: string }
   | { type: 'failed'; searchId: number; message: string }
   | {
       type: 'pick-artist'
@@ -51,6 +56,9 @@ export type FinderAction =
   | { type: 'opened'; searchId: number; id: string }
   | { type: 'open-failed'; searchId: number; message: string }
   | { type: 'show-list' }
+  /** The recording found by its shnid was opened; `id` is its show's. */
+  | { type: 'exact-opened'; searchId: number; id: string; message: string }
+  | { type: 'fell-back'; searchId: number; message: string }
 
 export const initialFinderState: FinderState = {
   searchId: 0,
@@ -76,7 +84,10 @@ export function finderReducer(state: FinderState, action: FinderAction): FinderS
 
   switch (action.type) {
     case 'searching':
-      return { ...state, stage: { kind: 'searching' } }
+      return {
+        ...state,
+        stage: { kind: 'searching', ...(action.label ? { label: action.label } : {}) }
+      }
     case 'failed':
       return { ...state, stage: { kind: 'error', message: action.message } }
     case 'pick-artist':
@@ -118,5 +129,19 @@ export function finderReducer(state: FinderState, action: FinderAction): FinderS
       return { ...state, openingId: undefined, openedId: action.id, collapsed: true }
     case 'open-failed':
       return { ...state, openingId: undefined, openError: action.message }
+    case 'exact-opened':
+      return {
+        ...state,
+        // Shows listed alongside stay, behind "Choose another show".
+        stage:
+          state.stage.kind === 'list' || state.stage.kind === 'years'
+            ? state.stage
+            : { kind: 'idle' },
+        openedId: action.id,
+        collapsed: true,
+        exactNote: action.message
+      }
+    case 'fell-back':
+      return { ...state, fallbackNote: action.message }
   }
 }

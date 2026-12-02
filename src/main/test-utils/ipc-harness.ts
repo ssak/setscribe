@@ -29,7 +29,7 @@ export const m: {
   showSaveDialog: Fn
   showOpenDialog: Fn
   setlist: Lookups
-  etree: Lookups
+  etree: Lookups & Record<'openSource', Fn>
   keys: Record<'status' | 'save' | 'remove', Fn>
   verifyKey: Mock<(key: string) => Promise<void>>
   trashItem: Fn
@@ -51,7 +51,8 @@ export const m: {
     yearRange: vi.fn(),
     countYear: vi.fn(),
     shows: vi.fn(),
-    open: vi.fn()
+    open: vi.fn(),
+    openSource: vi.fn()
   },
   keys: { status: vi.fn(), save: vi.fn(), remove: vi.fn() },
   verifyKey: vi.fn<(key: string) => Promise<void>>(),

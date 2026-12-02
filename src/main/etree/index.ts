@@ -1,16 +1,19 @@
 // etreedb.org: finding bands, their years and shows, and opening a show — the
-// same questions SetlistService answers, without an API key.
+// same questions SetlistService answers, without an API key. Also finding the
+// exact recording (a "source", whose id is its shnid).
 //
 //   client.ts    GraphQL over HTTP: timeout and errors
 //   convert.ts   etree data → the app's shows, tracks and dates
 
 import { buildAlbumTitle } from '../../shared/album-title'
+import { parseSetlistText } from '../../shared/setlist-text'
 import type {
   ArtistMatch,
   ArtistSearch,
   LookupResult,
   ShowQuery,
   ShowSummary,
+  Track,
   YearRange
 } from '../../shared/types'
 import { EtreeClient } from './client'
@@ -32,6 +35,28 @@ interface Edges<T> {
 
 /** The most shows a list asks for at once (a band plays well under this many a year). */
 const MAX_SHOWS = 1000
+
+/** A source (one recording of a performance) as openSource asks for it. */
+interface EtreeSource {
+  id: number
+  /** The taper's info file, as kept with the recording. */
+  textdoc?: string | null
+  performance?: EtreePerformance | null
+}
+
+/**
+ * The tracks a recording's info file lists, numbered in order.
+ *
+ * @param textdoc - The info file's text.
+ * @returns The tracks, on the discs the file names (disc 1 otherwise); empty if it lists none.
+ */
+export function tracksFromTextdoc(textdoc: string | null | undefined): Track[] {
+  return parseSetlistText(textdoc ?? '').tracks.map((t, i) => ({
+    title: t.title,
+    track: i + 1,
+    disc: t.disc ?? 1
+  }))
+}
 
 export class EtreeService {
   /** Every performance fetched, kept for the session so opening a listed show costs nothing. */
@@ -157,19 +182,25 @@ export class EtreeService {
   }
 
   /**
-   * Opens a show for tagging, from its set lists.
+   * Opens a show for tagging, from its set lists — or, when the folder's
+   * recording (its shnid) is one of the show's sources, from that recording.
    *
    * @param id - "etree-<performance id>", as listed.
    * @param fallbackArtist - The band's name, if the performance doesn't say.
+   * @param shnid - The folder's shnid, if it has one.
    * @returns The show, its tracks and a suggested album title.
    * @throws If etree doesn't have the show, or lists no songs for it.
    */
-  async open(id: string, fallbackArtist = ''): Promise<LookupResult> {
+  async open(id: string, fallbackArtist = '', shnid?: number): Promise<LookupResult> {
     const n = Number(id.replace(/^etree-/, ''))
+    if (shnid !== undefined) {
+      const source = await this.openSource(shnid, fallbackArtist).catch(() => undefined)
+      if (source?.fromEtree === n) return source
+    }
     let found = this.performances.get(n)
     if (!found) {
       const data = await this.client.query<{ performance: EtreePerformance | null }>(
-        `query ($id: Int) { performance(id: $id) { ${PERFORMANCE_FIELDS} } }`,
+        `query ($id: Int!) { performance(id: $id) { ${PERFORMANCE_FIELDS} } }`,
         { id: n }
       )
       if (!data.performance) throw new Error('etreedb.org no longer has that show.')
@@ -183,5 +214,39 @@ export class EtreeService {
     const show = toShowInfo(found, fallbackArtist)
     const { title, issues } = buildAlbumTitle(show, 'etree')
     return { show, tracks, suggestedTitle: title, titleIssues: issues, fromEtree: n }
+  }
+
+  /**
+   * Opens one recording for tagging: the tracks from its info file (or, if
+   * that lists none, its show's set lists).
+   *
+   * @param shnid - The recording's id on etreedb.org.
+   * @param fallbackArtist - The band's name, if the performance doesn't say.
+   * @returns The show, its tracks and a suggested album title.
+   * @throws If etree doesn't have the recording, or lists no songs for it.
+   */
+  async openSource(shnid: number, fallbackArtist = ''): Promise<LookupResult> {
+    const data = await this.client.query<{ source: EtreeSource | null }>(
+      `query ($id: Int!) { source(id: $id) { id textdoc performance { ${PERFORMANCE_FIELDS} } } }`,
+      { id: shnid }
+    )
+    const performance = data.source?.performance
+    if (!performance) throw new Error(`etreedb.org has no recording with shnid ${shnid}.`)
+    this.performances.set(performance.id, performance)
+    const fromText = tracksFromTextdoc(data.source!.textdoc)
+    const tracks = fromText.length > 0 ? fromText : toTracks(performance)
+    if (tracks.length === 0) {
+      throw new Error(`etreedb.org has shnid ${shnid} but no songs listed for it.`)
+    }
+    const show = toShowInfo(performance, fallbackArtist)
+    const { title, issues } = buildAlbumTitle(show, 'etree')
+    return {
+      show,
+      tracks,
+      suggestedTitle: title,
+      titleIssues: issues,
+      fromEtree: performance.id,
+      fromShnid: shnid
+    }
   }
 }

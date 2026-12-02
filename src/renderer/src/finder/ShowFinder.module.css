@@ -60,3 +60,31 @@ form.lookup button {
   font-size: 0.85rem;
   color: var(--muted);
 }
+
+/* Search options: exact recording first, and searching the other source. */
+.options {
+  clear: both;
+  margin: 0 0 0.75rem;
+  font-size: 0.85rem;
+}
+
+.options summary {
+  cursor: pointer;
+  color: var(--muted);
+}
+
+.options label {
+  display: flex;
+  margin: 0.35rem 0 0 1rem;
+}
+
+/* The exact recording on etree: the folder's shnid and its button. */
+.exact {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  margin: 0.25rem 0 0.5rem;
+  font-size: 0.85rem;
+  color: var(--muted);
+}

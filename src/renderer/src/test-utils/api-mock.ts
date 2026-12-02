@@ -42,7 +42,8 @@ export function mockApi(): {
       yearRange: vi.fn(),
       countYear: vi.fn(),
       shows: vi.fn(),
-      open: vi.fn()
+      open: vi.fn(),
+      openSource: vi.fn()
     },
     audio: {
       pickFolder: vi.fn(),

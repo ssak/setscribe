@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import type { ArtistMatch, ShowSummary } from '../../../shared/types'
 import { cleanError } from '../errors'
 import { catalog, SOURCE_NAMES, sourceOf } from './catalog'
-import { ShowList } from './ShowList'
+import { ShowList, type ExactShow } from './ShowList'
 import { plural } from '../../../shared/text'
 import styles from './YearBrowser.module.css'
 
@@ -11,6 +11,8 @@ interface Props {
   openedId?: string
   openingId?: string
   onOpen: (show: ShowSummary) => void
+  /** The show holding the folder's recording: listed first in its year, and marked. */
+  exact?: ExactShow
 }
 
 type YearShows =
@@ -27,9 +29,16 @@ type YearShows =
  * @param props.openedId - The show currently open, marked in the lists.
  * @param props.openingId - The show being loaded right now.
  * @param props.onOpen - Called with the show the user chose.
+ * @param props.exact - The show holding the folder's recording.
  * @returns The year browser.
  */
-export function YearBrowser({ artist, openedId, openingId, onOpen }: Props): React.JSX.Element {
+export function YearBrowser({
+  artist,
+  openedId,
+  openingId,
+  onOpen,
+  exact
+}: Props): React.JSX.Element {
   const [years, setYears] = useState<number[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   /** Shows per year; null when counting failed. */
@@ -139,6 +148,7 @@ export function YearBrowser({ artist, openedId, openingId, onOpen }: Props): Rea
                       openedId={openedId}
                       openingId={openingId}
                       onOpen={onOpen}
+                      exact={exact}
                     />
                   </div>
                 ) : (

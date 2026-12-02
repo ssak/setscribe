@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
-import { EtreeClient, EtreeService } from '.'
-import { cornell, phish } from '../test-utils/etree-fixture'
+import { EtreeClient, EtreeService, tracksFromTextdoc } from '.'
+import { cornell, phish, phishTextdoc } from '../test-utils/etree-fixture'
 
 type Reply = { data?: unknown; errors?: { message: string }[] } | Response | Error
 
@@ -195,6 +195,8 @@ describe('EtreeService.open', () => {
     const { etree, sent } = service({ data: { performance: { ...cornell, artist: null } } })
     expect((await etree.open('etree-1009', 'Grateful Dead')).show.artist).toBe('Grateful Dead')
     expect(sent[0].variables).toEqual({ id: 1009 })
+    // etree wants the id as a non-null Int.
+    expect(sent[0].query).toContain('($id: Int!)')
     // Kept for next time.
     await etree.open('etree-1009')
     expect(sent).toHaveLength(1)
@@ -209,5 +211,85 @@ describe('EtreeService.open', () => {
         'etree-6'
       )
     ).rejects.toThrow('etreedb.org has this show but no songs listed for it.')
+  })
+})
+
+/** Source 2453 (Phish 1990-06-05), as etreedb.org answers for it. */
+const source2453 = { data: { source: { id: 2453, textdoc: phishTextdoc, performance: phish } } }
+
+describe('tracksFromTextdoc', () => {
+  it('numbers the info file’s tracks in order, on the discs it names', () => {
+    const tracks = tracksFromTextdoc(phishTextdoc)
+    expect(tracks).toHaveLength(26)
+    expect(tracks[0]).toEqual({ title: 'The Squirming Coil', track: 1, disc: 1 })
+    expect(tracks[25]).toEqual({ title: 'Golgi Apparatus', track: 26, disc: 1 })
+    expect(tracksFromTextdoc('d2t01 Loser\nd2t02 Jack Straw')).toEqual([
+      { title: 'Loser', track: 1, disc: 2 },
+      { title: 'Jack Straw', track: 2, disc: 2 }
+    ])
+    expect(tracksFromTextdoc(null)).toEqual([])
+  })
+})
+
+describe('EtreeService.openSource', () => {
+  it('opens a recording with its info file’s tracks and its show’s details', async () => {
+    const { etree, sent } = service(source2453)
+    const result = await etree.openSource(2453)
+    expect(sent[0].variables).toEqual({ id: 2453 })
+    expect(sent[0].query).toContain('($id: Int!)')
+    expect(result).toMatchObject({
+      show: { artist: 'Phish', date: '1990-06-05', venue: "Cat's Cradle" },
+      suggestedTitle: "1990-06-05 Cat's Cradle - Carrboro, NC",
+      fromEtree: 2613,
+      fromShnid: 2453
+    })
+    expect(result.tracks).toHaveLength(26)
+    // The show is kept: opening it from a list costs nothing.
+    await etree.open('etree-2613')
+    expect(sent).toHaveLength(1)
+  })
+
+  it('uses the show’s set lists when the info file lists no tracks', async () => {
+    const { etree } = service({
+      data: { source: { id: 7, textdoc: 'Just notes.', performance: { ...cornell, artist: null } } }
+    })
+    const result = await etree.openSource(7, 'Grateful Dead')
+    expect(result.show.artist).toBe('Grateful Dead')
+    expect(result.tracks.map((t) => t.title)).toContain('Lazy Lightning')
+  })
+
+  it('says when etree has no such recording, or no songs for it', async () => {
+    await expect(service({ data: { source: null } }).etree.openSource(5)).rejects.toThrow(
+      'etreedb.org has no recording with shnid 5.'
+    )
+    await expect(
+      service({ data: { source: { id: 6, performance: null } } }).etree.openSource(6)
+    ).rejects.toThrow('etreedb.org has no recording with shnid 6.')
+    await expect(
+      service({
+        data: {
+          source: { id: 8, textdoc: null, performance: { id: 9, date: '01/01/90', year: 1990 } }
+        }
+      }).etree.openSource(8)
+    ).rejects.toThrow('etreedb.org has shnid 8 but no songs listed for it.')
+  })
+})
+
+describe('EtreeService.open with the folder’s shnid', () => {
+  it('opens the folder’s recording when it’s one of the show’s', async () => {
+    const { etree } = service(source2453)
+    const result = await etree.open('etree-2613', 'Phish', 2453)
+    expect(result.fromShnid).toBe(2453)
+    expect(result.tracks).toHaveLength(26)
+  })
+
+  it('uses the set lists when the recording is another show’s, or can’t be found', async () => {
+    const other = service(source2453, { data: { performance: cornell } })
+    const result = await other.etree.open('etree-1009', '', 2453)
+    expect(result.fromShnid).toBeUndefined()
+    expect(result.fromEtree).toBe(1009)
+
+    const missing = service({ data: { source: null } }, { data: { performance: cornell } })
+    expect((await missing.etree.open('etree-1009', '', 5)).fromShnid).toBeUndefined()
   })
 })

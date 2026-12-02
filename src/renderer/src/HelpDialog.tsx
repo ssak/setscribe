@@ -64,6 +64,25 @@ const CONTENT: Record<HelpTopic, React.JSX.Element> = {
           <em>Open</em>. If several bands share the name, you choose one. The files’ genre is kept.
         </li>
         <li>
+          <strong>The exact recording:</strong> etree lists each recording of a show with its own
+          number, the <em>shnid</em>, often in the folder’s or a text file’s name (
+          <code>ph1990-06-05.2453.txt</code>). The search shows it (it can’t be typed over);{' '}
+          <em>Look up shnid</em> opens that recording, with the tracks from its own info file, so
+          they line up with the files. Opening a listed etree show uses the folder’s recording when
+          it’s one of that show’s. Once found, the recording’s show comes first in every list of
+          shows, marked <em>Your recording</em>. The source line then says e.g.{' '}
+          <em>etree · shnid 2453</em>.
+        </li>
+        <li>
+          <strong>Search options</strong> (remembered): <em>Look for the exact recording first</em>{' '}
+          (on by default) tries the shnid when you click <em>Find shows</em>. The recording found
+          opens, as the best match; the band’s shows are still listed behind{' '}
+          <em>Choose another show</em>. If it isn’t found, the search goes by band and date.{' '}
+          <em>If nothing is found, search the other source</em> (on by default) tries setlist.fm
+          after etree, or etree after setlist.fm, when the band or show isn’t found; setlist.fm is
+          skipped without an API key.
+        </li>
+        <li>
           <strong>Open text file</strong> reads the setlist from a taper’s text file in the folder (
           <code>d1t01 - Bertha</code>, <code>101 - Bertha</code>, <code>01. Bertha</code>…). The
           card names the file that best fits the number of audio files, and clicking it reads that

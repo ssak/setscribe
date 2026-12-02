@@ -4,6 +4,8 @@ import {
   dateFromFolderName,
   dateFromTag,
   describeHints,
+  shnidFromName,
+  shnidHint,
   showHints
 } from './folder-hints'
 import type { AudioFileInfo } from './types'
@@ -126,7 +128,44 @@ describe('describeHints', () => {
     )
   })
 
+  it('says where the shnid came from', () => {
+    expect(describeHints({ shnid: { value: 2453, from: 'folder name' } })).toBe(
+      'Filled in from your folder: the shnid from its name.'
+    )
+    expect(describeHints({ shnid: { value: 2453, from: 'text file' } })).toBe(
+      'Filled in from your folder: the shnid from a text file’s name.'
+    )
+  })
+
   it('says nothing when there are no hints', () => {
     expect(describeHints({})).toBeNull()
+  })
+})
+
+describe('shnidFromName', () => {
+  it.each([
+    ['ph1990-06-05.2453.txt', 2453],
+    ['gd1977-11-06.139055.SBD.Miller.flac16', 139055],
+    ['gd77-05-08.sbd.hicks.4982.sbeok.shnf', 4982],
+    ['gd77-05-08.sbd.hicks.flac16', undefined],
+    ['gd77-05-08.d1t01.flac', undefined],
+    ['gd77-05-08.12.txt', undefined],
+    ['2453.txt', undefined]
+  ])('%s → %s', (name, shnid) => {
+    expect(shnidFromName(name)).toBe(shnid)
+  })
+})
+
+describe('shnidHint', () => {
+  it('takes the folder’s shnid first, then a text file’s', () => {
+    expect(shnidHint('gd1977-11-06.139055.SBD', ['ph1990-06-05.2453.txt'])).toEqual({
+      value: 139055,
+      from: 'folder name'
+    })
+    expect(shnidHint('Phish 1990', ['info.txt', 'ph1990-06-05.2453.txt'])).toEqual({
+      value: 2453,
+      from: 'text file'
+    })
+    expect(shnidHint('Phish 1990')).toBeUndefined()
   })
 })

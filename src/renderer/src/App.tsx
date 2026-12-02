@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { commonTag, describeHints, showHints } from '../../shared/folder-hints'
+import { commonTag, describeHints, shnidHint, showHints } from '../../shared/folder-hints'
 import { plural } from '../../shared/text'
 import type { AudioFileInfo, AudioFolder, ConvertResult, LookupResult } from '../../shared/types'
 import { lookupFromFiles, lookupFromText, rankSetlistFiles } from './sources'
@@ -32,7 +32,7 @@ import styles from './App.module.css'
 interface FinderSetup {
   /** Changes to restart the finder with these values. */
   key: number
-  initial?: { band?: string; date?: string }
+  initial?: { band?: string; date?: string; shnid?: number }
   note?: string
 }
 
@@ -101,22 +101,31 @@ export default function App(): React.JSX.Element {
     if (!opened) return
     player.stop()
     const name = splitPath(opened.folder).name
-    fillSearch(name, opened.files)
+    fillSearch(name, opened)
     openOwnTags(name, opened.files)
   }
 
   /**
-   * Fills the setlist.fm search in from what the folder suggests (but doesn't run it).
+   * Fills the search in from what the folder suggests (but doesn't run it):
+   * the band and date, and the recording's shnid.
    *
    * @param name - The folder's name.
-   * @param list - Its files.
+   * @param folder - The folder as read.
    */
-  function fillSearch(name: string, list: AudioFileInfo[]): void {
-    const hints = showHints(name, list)
-    const known = Boolean(hints.band || hints.date)
+  function fillSearch(name: string, folder: AudioFolder): void {
+    const hints = {
+      ...showHints(name, folder.files),
+      shnid: shnidHint(
+        name,
+        (folder.setlists ?? []).map((s) => s.name)
+      )
+    }
+    const known = Boolean(hints.band || hints.date || hints.shnid)
     setFinder((f) => ({
       key: f.key + 1,
-      initial: known ? { band: hints.band?.value, date: hints.date?.value } : undefined,
+      initial: known
+        ? { band: hints.band?.value, date: hints.date?.value, shnid: hints.shnid?.value }
+        : undefined,
       note: describeHints(hints) ?? undefined
     }))
   }
@@ -142,7 +151,7 @@ export default function App(): React.JSX.Element {
     }
     openOwnTags(name, updated.files)
     if (results.some((r) => r.ok) && updated.files.length > 0) {
-      fillSearch(name, updated.files)
+      fillSearch(name, updated)
       setFinding(true)
     }
   }
@@ -173,7 +182,13 @@ export default function App(): React.JSX.Element {
 
   const playback = { file: player.file, playing: player.playing, onToggle: player.toggle }
   const searchHint = finder.initial
-    ? `${[finder.initial.band, finder.initial.date].filter(Boolean).join(' · ')}, from the folder.`
+    ? `${[
+        finder.initial.band,
+        finder.initial.date,
+        finder.initial.shnid && `shnid ${finder.initial.shnid}`
+      ]
+        .filter(Boolean)
+        .join(' · ')}, from the folder.`
     : undefined
   const textHint = textFiles[0]
     ? `Opens ${textFiles[0].name}, which lists ${plural(textFiles[0].setlist.tracks.length, 'track')}.`

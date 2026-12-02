@@ -28,6 +28,37 @@ export interface Catalog {
 }
 
 /**
+ * Opens a listed show on its source. On etree, the folder's recording (its
+ * shnid) is used instead of the set lists when it's one of the show's.
+ *
+ * @param show - The show's id and source.
+ * @param artist - The band's name, if the show doesn't say.
+ * @param shnid - The folder's shnid, if known.
+ * @returns The show, its tracks and a suggested album title.
+ */
+export function openShow(
+  show: { id: string; source?: ShowSource },
+  artist: string,
+  shnid?: number
+): Promise<LookupResult> {
+  return sourceOf(show) === 'etree' && shnid !== undefined
+    ? window.api.etree.open(show.id, artist, shnid)
+    : catalog(sourceOf(show)).open(show.id, artist)
+}
+
+/**
+ * The other source, to try when the chosen one finds nothing.
+ *
+ * @param source - The source searched.
+ * @param hasKey - Whether there's a setlist.fm API key.
+ * @returns The other source, or undefined when it can't be searched (setlist.fm without a key).
+ */
+export function otherSource(source: ShowSource, hasKey: boolean): ShowSource | undefined {
+  if (source === 'setlistfm') return 'etree'
+  return hasKey ? 'setlistfm' : undefined
+}
+
+/**
  * Says where a band or show was found.
  *
  * @param item - A band or show.

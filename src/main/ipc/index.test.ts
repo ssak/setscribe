@@ -22,6 +22,7 @@ describe('registerIpcHandlers', () => {
       'etree:count-year',
       'etree:find-artists',
       'etree:open',
+      'etree:open-source',
       'etree:shows',
       'etree:year-range',
       'key:remove',
