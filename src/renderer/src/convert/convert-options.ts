@@ -1,6 +1,7 @@
 // The choices for converting SHN and other lossless files: their labels,
 // defaults, and how they become a request.
 
+import { isSafeFileName } from '../../../shared/file-names'
 import { plural } from '../../../shared/text'
 import type {
   AudioFolder,
@@ -33,8 +34,11 @@ export interface ConvertChoices {
   /** FLAC compression level, 0–8. */
   level: number
   mp3: Mp3Quality
-  originals: 'subfolder' | 'keep' | 'trash'
+  /** "copy" for a folder that can't be written to (a CD): the new files are saved elsewhere. */
+  originals: 'subfolder' | 'keep' | 'trash' | 'copy'
   subfolder: string
+  /** With "copy", the name of the folder the new files are saved in. */
+  saveAs: string
 }
 
 export const DEFAULT_LEVEL = 5
@@ -85,6 +89,23 @@ export function defaultSubfolder(files: ConvertibleFile[]): string {
   if (formats.size !== 1) return 'originals'
   const [format] = formats
   return format === 'wavpack' ? 'wv' : format
+}
+
+/**
+ * Names the folder that files converted from a CD are saved in: the CD
+ * folder's own name, or, for a drive ("D:\\", "/mnt/d", "cdda:host=sr0"),
+ * the name of its first text file without the extension, else "CD".
+ *
+ * @param folder - The CD folder's path.
+ * @param textFiles - The names of its text files, the likeliest setlist first.
+ * @returns The suggested name.
+ */
+export function defaultSaveAs(folder: string, textFiles: string[]): string {
+  const trimmed = folder.replace(/[\\/]+$/, '')
+  const name = trimmed.slice(Math.max(trimmed.lastIndexOf('/'), trimmed.lastIndexOf('\\')) + 1)
+  if (isSafeFileName(name) && !/^[a-z]$/i.test(name)) return name
+  const stem = textFiles[0]?.replace(/\.[^.]*$/, '')
+  return stem && isSafeFileName(stem) ? stem : 'CD'
 }
 
 /**
@@ -141,6 +162,8 @@ export function toRequest(
     originals:
       choices.originals === 'subfolder'
         ? { mode: 'subfolder', name: choices.subfolder.trim() }
-        : { mode: choices.originals }
+        : choices.originals === 'copy'
+          ? { mode: 'copy', name: choices.saveAs.trim() }
+          : { mode: choices.originals }
   }
 }

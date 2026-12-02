@@ -2,7 +2,7 @@
 // Shared setup (Electron and the services mocked) is in test-utils/ipc-harness.ts.
 import { dir, event, invoke, m, pickFolder } from '../test-utils/ipc-harness'
 import { createHash } from 'node:crypto'
-import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
+import { chmod, mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -297,5 +297,166 @@ describe('audio:convert', () => {
         originals: { mode: 'keep' }
       })
     ).rejects.toThrow('Choose the folder again')
+  })
+})
+
+describe('converting from a CD (a folder that can’t be written to)', () => {
+  const samples = tone(600)
+  const flac = { format: 'flac', level: 5 }
+  // Root can write anywhere, so a read-only folder can't be made for it.
+  const asRoot = process.getuid?.() === 0
+
+  /**
+   * Makes a read-only "CD" folder with WAV files and a text file, runs the
+   * test, and makes it writable again so it can be removed.
+   *
+   * @param test - The test, given the CD folder.
+   */
+  async function withCd(test: (cd: string) => Promise<void>): Promise<void> {
+    const cd = join(dir, 'gd77-05-08')
+    await mkdir(cd)
+    await writeFile(join(cd, 'd1t01.wav'), makeWav(samples))
+    await writeFile(join(cd, 'd1t02.wav'), makeWav(samples))
+    await writeFile(join(cd, 'gd77-05-08.txt'), 'setlist')
+    await chmod(cd, 0o555)
+    try {
+      await test(cd)
+    } finally {
+      await chmod(cd, 0o755)
+    }
+  }
+
+  /**
+   * Opens a folder in the (mocked) folder picker.
+   *
+   * @param folder - The folder.
+   * @returns The folder as scanned.
+   */
+  async function open(folder: string): Promise<Record<string, unknown>> {
+    m.showOpenDialog.mockResolvedValueOnce({ canceled: false, filePaths: [folder] })
+    return (await invoke('audio:pick-folder')) as Record<string, unknown>
+  }
+
+  /**
+   * Chooses the output folder in the (mocked) folder picker.
+   *
+   * @returns The output folder.
+   */
+  async function chooseOutput(): Promise<string> {
+    const out = join(dir, 'music')
+    await mkdir(out, { recursive: true })
+    m.showOpenDialog.mockResolvedValueOnce({ canceled: false, filePaths: [out] })
+    expect(await invoke('audio:pick-output-folder')).toBe(out)
+    return out
+  }
+
+  it.skipIf(asRoot)('says the folder can’t be written to', async () => {
+    await withCd(async (cd) => {
+      const folder = await open(cd)
+      expect(folder.convertible).toMatchObject({ readOnly: true })
+      expect(await readdir(cd)).not.toContain(expect.stringMatching(/^\.setscribe/))
+    })
+  })
+
+  it('doesn’t mark a folder that can be written to, and leaves no test file behind', async () => {
+    await writeFile(join(dir, 'a.wav'), makeWav(samples))
+    const folder = await pickFolder()
+    expect((folder as Record<string, unknown>).convertible).not.toHaveProperty('readOnly')
+    expect(await readdir(dir)).toEqual(['a.wav'])
+  })
+
+  it('remembers the output folder, and starts the picker there', async () => {
+    expect(await invoke('audio:output-folder')).toBeNull()
+    const out = await chooseOutput()
+    expect(await invoke('audio:output-folder')).toBe(out)
+    m.showOpenDialog.mockResolvedValueOnce({ canceled: true, filePaths: [] })
+    expect(await invoke('audio:pick-output-folder')).toBeNull()
+    expect(m.showOpenDialog.mock.lastCall?.[1]).toMatchObject({
+      defaultPath: out,
+      properties: ['openDirectory', 'createDirectory']
+    })
+    expect(await invoke('audio:output-folder')).toBe(out)
+  })
+
+  it('opens the picker without a window too', async () => {
+    m.window = null
+    m.showOpenDialog.mockResolvedValueOnce({ canceled: false, filePaths: [dir] })
+    expect(await invoke('audio:pick-output-folder')).toBe(dir)
+    expect(m.showOpenDialog.mock.lastCall?.[0]).not.toHaveProperty('id')
+  })
+
+  it.skipIf(asRoot)(
+    'saves the new files and the text file in a folder in the output folder, then opens it',
+    async () => {
+      await withCd(async (cd) => {
+        await open(cd)
+        const out = await chooseOutput()
+        const results = await invoke('audio:convert', {
+          folder: cd,
+          files: ['d1t01.wav', 'd1t02.wav'],
+          output: flac,
+          originals: { mode: 'copy', name: 'gd77-05-08' }
+        })
+        expect(results).toEqual([
+          { file: 'd1t01.wav', ok: true, output: 'd1t01.flac', checksum: 'none' },
+          { file: 'd1t02.wav', ok: true, output: 'd1t02.flac', checksum: 'none' }
+        ])
+        const saved = join(out, 'gd77-05-08')
+        expect((await readdir(saved)).sort()).toEqual([
+          'd1t01.flac',
+          'd1t02.flac',
+          'gd77-05-08.txt'
+        ])
+        expect((await readdir(cd)).sort()).toEqual(['d1t01.wav', 'd1t02.wav', 'gd77-05-08.txt'])
+        const now = (await invoke('audio:rescan')) as { folder: string; files: unknown[] }
+        expect(now.folder).toBe(saved)
+        expect(now.files).toHaveLength(2)
+        expect(await invoke('audio:recent-folders')).toContain(saved)
+      })
+    }
+  )
+
+  it('never replaces files already in that folder, and stays on the CD when nothing converted', async () => {
+    await writeFile(join(dir, 'a.wav'), makeWav(samples))
+    await pickFolder()
+    const out = await chooseOutput()
+    await mkdir(join(out, 'show'))
+    await writeFile(join(out, 'show', 'a.flac'), 'mine')
+    const [result] = (await invoke('audio:convert', {
+      folder: dir,
+      files: ['a.wav'],
+      output: flac,
+      originals: { mode: 'copy', name: 'show' }
+    })) as Record<string, unknown>[]
+    expect(result).toMatchObject({ ok: false, error: '“a.flac” is already in the folder.' })
+    expect(await readFile(join(out, 'show', 'a.flac'), 'utf8')).toBe('mine')
+    expect(((await invoke('audio:rescan')) as { folder: string }).folder).toBe(dir)
+  })
+
+  it('needs an output folder and a name that can be a folder', async () => {
+    await writeFile(join(dir, 'a.wav'), makeWav(samples))
+    await pickFolder()
+    const ask = (name: string): Promise<unknown> =>
+      invoke('audio:convert', {
+        folder: dir,
+        files: ['a.wav'],
+        output: flac,
+        originals: { mode: 'copy', name }
+      })
+    await expect(ask('show')).rejects.toThrow('Choose where to save the files first.')
+    await chooseOutput()
+    await expect(ask('../up')).rejects.toThrow('can’t be used as a folder name')
+  })
+})
+
+describe('an audio CD as Windows shows it', () => {
+  it('is recognised by its .cda files', async () => {
+    await writeFile(join(dir, 'Track01.cda'), 'x')
+    expect(await pickFolder()).toMatchObject({ audioCd: true })
+  })
+
+  it('isn’t flagged for an ordinary folder', async () => {
+    await writeFile(join(dir, 'a.flac'), makeFlac().file)
+    expect(await pickFolder()).not.toHaveProperty('audioCd')
   })
 })

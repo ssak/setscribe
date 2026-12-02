@@ -132,7 +132,11 @@ export interface AudioFolder {
     about?: AudioProbe
     /** Set where there's no real trash (WSL): the "trash" option deletes originals for good. */
     deletePermanently?: boolean
+    /** Set when the folder can't be written to (a CD): the files are saved in another folder. */
+    readOnly?: boolean
   }
+  /** Set when the folder is an audio CD as Windows shows it (.cda files), which can't be read. */
+  audioCd?: boolean
 }
 
 /** Lossless formats that can be converted to FLAC or MP3. */
@@ -157,9 +161,17 @@ export type Mp3Quality = 'v0' | 'v2' | '320' | '256' | '192'
 export type ConvertOutput =
   { format: 'flac'; level: number } | { format: 'mp3'; quality: Mp3Quality }
 
-/** Where the original files go once converted: left in place, a subfolder, or the trash. */
+/**
+ * Where the original files go once converted: left in place, a subfolder, or
+ * the trash. With "copy" (for a folder that can't be written to, such as a
+ * CD) they're left alone and the new files go to a folder of that name in the
+ * remembered output folder.
+ */
 export type ConvertOriginals =
-  { mode: 'keep' } | { mode: 'subfolder'; name: string } | { mode: 'trash' }
+  | { mode: 'keep' }
+  | { mode: 'subfolder'; name: string }
+  | { mode: 'trash' }
+  | { mode: 'copy'; name: string }
 
 export interface ConvertRequest {
   folder: string

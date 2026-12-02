@@ -7,6 +7,8 @@ A desktop app for tagging live recordings. Open a show's folder and its files' t
 
 Older trades in **SHN** (Shorten), **APE**, **WavPack**, **WAV** or **AIFF** can be converted to FLAC or MP3 first: a folder of only such files offers it straight away. FLAC results are checked to hold exactly the same audio, and any `.md5` or `.st5` checksums in the folder are checked first. The originals can go into a subfolder with copies of the text files, stay in place, or go to the trash (Recycle Bin; under WSL, where there's none for Windows drives, they're deleted permanently). SHN files carry no tags, so afterwards the artist, date and titles come from a text file in the folder that lists the tracks; without one, the setlist.fm search opens, filled in from the folder's name.
 
+**From a CD** (or any folder that can't be written to), the new files are saved in a folder named after the CD inside an output folder you choose once (it's remembered), with copies of the text and checksum files; that folder then opens to tag. Audio CDs show as WAV files on Linux and AIFF on macOS; Windows' `.cda` tracks can't be read yet.
+
 It's built for live-recordings of shows which often have tuning, banter, or audience noise as tracks. So the new tags sit beside the folder's files, row by row, and you line the two up before anything is written.
 
 Built with Electron 45, React 19, TypeScript 6 and electron-vite, with tag writing for MP3/AAC/M4A by [node-taglib-sharp](https://github.com/benrr101/node-taglib-sharp), for FLAC by its own Vorbis comment writer, and conversion by a bundled [ffmpeg](https://ffmpeg.org) ([ffmpeg-static](https://github.com/eugeneware/ffmpeg-static)).

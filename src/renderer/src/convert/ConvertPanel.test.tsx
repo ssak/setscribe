@@ -264,3 +264,91 @@ describe('ConvertPanel: converting', () => {
     expect(mock.convertListeners()).toBe(0)
   })
 })
+
+describe('ConvertPanel: from a CD (a folder that can’t be written to)', () => {
+  const cd = { folder: '/media/me/gd77-05-08', readOnly: true }
+
+  it('asks where to save the files first, naming the folder after the CD', async () => {
+    const { user } = open(cd)
+    expect(await screen.findByRole('button', { name: 'Choose where to save…' })).toBeInTheDocument()
+    expect(screen.queryByRole('radio', { name: 'Move them into a subfolder' })).toBeNull()
+    expect(screen.getByRole('textbox', { name: 'Folder name' })).toHaveValue('gd77-05-08')
+    expect(convertButton()).toBeDisabled()
+
+    mock.api.audio.pickOutputFolder.mockResolvedValueOnce(null)
+    await user.click(screen.getByRole('button', { name: 'Choose where to save…' }))
+    expect(convertButton()).toBeDisabled()
+
+    mock.api.audio.pickOutputFolder.mockResolvedValueOnce('/music')
+    await user.click(screen.getByRole('button', { name: 'Choose where to save…' }))
+    expect(screen.getByText('/music')).toBeInTheDocument()
+    expect(convertButton()).toBeEnabled()
+  })
+
+  it('uses the remembered folder, and saves the new files in the named folder', async () => {
+    mock.api.audio.outputFolder.mockResolvedValue('/music')
+    mock.api.audio.convert.mockResolvedValue([
+      { file: 'd1t01.shn', ok: true, output: 'd1t01.flac', checksum: 'none' },
+      { file: 'd1t02.shn', ok: true, output: 'd1t02.flac', checksum: 'none' }
+    ])
+    const { user } = open(cd)
+    expect(await screen.findByText('/music')).toBeInTheDocument()
+    const name = screen.getByRole('textbox', { name: 'Folder name' })
+    await user.clear(name)
+    await user.type(name, 'Cornell 77')
+    await user.click(convertButton())
+    expect(mock.api.audio.convert).toHaveBeenCalledWith(
+      expect.objectContaining({ originals: { mode: 'copy', name: 'Cornell 77' } })
+    )
+    expect(screen.getByRole('status')).toHaveTextContent('Converted 2 files. Saved in Cornell 77/.')
+  })
+
+  it('names the folder after the setlist text file for a whole drive', async () => {
+    mock.api.audio.outputFolder.mockResolvedValue('/music')
+    open({ folder: 'D:\\', readOnly: true, textFiles: ['gd77-05-08.txt'] })
+    expect(await screen.findByText('/music')).toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: 'Folder name' })).toHaveValue('gd77-05-08')
+  })
+
+  it('won’t convert into a folder name that can’t be used', async () => {
+    mock.api.audio.outputFolder.mockResolvedValue('/music')
+    const { user } = open(cd)
+    await screen.findByText('/music')
+    await user.clear(screen.getByRole('textbox', { name: 'Folder name' }))
+    expect(screen.getByText('That can’t be used as a folder name.')).toBeInTheDocument()
+    expect(convertButton()).toBeDisabled()
+  })
+
+  it('treats a failure to read the remembered folder as none, and shows a failure to choose', async () => {
+    mock.api.audio.outputFolder.mockRejectedValue(new Error('gone'))
+    mock.api.audio.pickOutputFolder.mockRejectedValueOnce(new Error('No dialog'))
+    const { user } = open(cd)
+    await user.click(await screen.findByRole('button', { name: 'Choose where to save…' }))
+    expect(screen.getByText(/No dialog/)).toBeInTheDocument()
+  })
+
+  it('changes the remembered folder', async () => {
+    mock.api.audio.outputFolder.mockResolvedValue('/music')
+    mock.api.audio.pickOutputFolder.mockResolvedValueOnce('/other')
+    const { user } = open(cd)
+    await user.click(await screen.findByRole('button', { name: 'Choose…' }))
+    expect(screen.getByText('/other')).toBeInTheDocument()
+  })
+
+  it('ignores the remembered folder if closed before it arrives', async () => {
+    const later = deferred<string | null>()
+    mock.api.audio.outputFolder.mockReturnValue(later.promise)
+    const { unmount } = render(
+      <ConvertPanel
+        folder="/cd"
+        files={files}
+        readOnly
+        onBusyChange={vi.fn()}
+        onFinished={vi.fn()}
+      />
+    )
+    unmount()
+    await act(async () => later.resolve('/music'))
+    expect(screen.queryByText('/music')).toBeNull()
+  })
+})

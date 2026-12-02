@@ -128,6 +128,18 @@ The bar pinned above the player says how many values will change in how many fil
 | `id3.ts`  | `.mp3`, raw ADTS `.aac`      | ID3v2.3 (v2.4 kept if already used) | Written with node-taglib-sharp. Dates use `TYER` + `TDAT` in the spec's **DDMM** order (the library would write MMDD); v2.4 files get `TDRC`. Artist, album artist and composer are read and written whole, so **AC/DC** isn't split on ID3v2.3's "/" separator. No ID3v1 tag is added if the file didn't have one. |
 | `mp4.ts`  | `.m4a`, `.mp4` (AAC or ALAC) | iTunes-style atoms                  | Written with node-taglib-sharp; the date goes in `©day`. If a file has no `udta` box (the library crashes on those), an empty `udta/meta/ilst` is added first and every `stco`/`co64` chunk offset is moved so the audio is still found.                                                                            |
 
+## Converting ([`convert.ts`](../src/main/audio/convert.ts), [`ConvertPanel.tsx`](../src/renderer/src/convert/ConvertPanel.tsx))
+
+SHN, APE, WavPack, WAV and AIFF files are converted to FLAC or MP3 with the bundled ffmpeg, one at a time. Each result is written under a hidden temporary name and only then given its own, so a failed or cancelled conversion leaves nothing behind and no file is ever replaced; a FLAC result must decode to exactly the original's audio.
+
+**From a CD.** When a folder holds convertible files, the main process checks that it can be written to by creating and removing an empty hidden file (asking for write permission isn't reliable for CDs on Windows or under WSL). If it can't, the panel asks where to save instead of where the originals go:
+
+- **The output folder** is chosen with the system dialog and kept in `output-folder.json` in the user-data folder. The page only ever sends a folder _name_; the main process joins it to the remembered path, so it can't write anywhere else.
+- **The folder name** starts as the CD folder's name. For a whole drive (`D:\`, `/mnt/d`, GVFS's `cdda:host=sr0`) it's the first text file's name without its extension, else `CD`.
+- The new files and copies of the text and checksum files go to `<output>/<name>/` (created if needed; files already there are never replaced). The originals are left alone.
+- If any file converted, that folder becomes the chosen one and joins the recent list, so the usual step after converting (tags from a text file, or the search filled in from the name) runs on it.
+- **Audio CDs:** Linux (GVFS) shows the tracks as WAV files and macOS as AIFF, so they convert like any other. Windows (and WSL, which sees the drive through Windows) shows only `.cda` placeholders with no audio; such a folder is recognised and the app says it can't read it yet.
+
 ## Playing a track
 
 Each file has a ▶ button in the table, and the playing file's row is highlighted. The player bar docked at the bottom of the window has play/pause, a position slider with times, **+30s**, **Next file**, **Stop** and _Play next file automatically_. One file plays at a time.

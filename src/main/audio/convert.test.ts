@@ -236,4 +236,27 @@ describe('convertFile', () => {
     ).rejects.toBeInstanceOf(CancelledError)
     expect(await readdir(dir.path)).toEqual(['a.shn'])
   })
+
+  it('writes into another folder, leaving the original’s folder untouched', async () => {
+    await dir.put('cd/a.wav', makeWav(samples))
+    const out = join(dir.path, 'out')
+    await mkdir(out)
+    expect(await convertFile(join(dir.path, 'cd'), 'a.wav', flac, { into: out })).toBe('a.flac')
+    expect(await pcmMd5(join(out, 'a.flac'))).toBe(md5)
+    expect(await readdir(join(dir.path, 'cd'))).toEqual(['a.wav'])
+    expect(await readdir(out)).toEqual(['a.flac'])
+  })
+
+  it('never replaces a file in the other folder, and leaves nothing there on failure', async () => {
+    await dir.put('cd/a.wav', makeWav(samples))
+    await dir.put('cd/b.wav', 'not audio')
+    await dir.put('out/a.flac', 'mine')
+    const out = join(dir.path, 'out')
+    await expect(convertFile(join(dir.path, 'cd'), 'a.wav', flac, { into: out })).rejects.toThrow(
+      '“a.flac” is already in the folder.'
+    )
+    await expect(convertFile(join(dir.path, 'cd'), 'b.wav', flac, { into: out })).rejects.toThrow()
+    expect(await readdir(out)).toEqual(['a.flac'])
+    expect(await readFile(join(out, 'a.flac'), 'utf8')).toBe('mine')
+  })
 })

@@ -225,15 +225,15 @@ export async function exists(path: string): Promise<boolean> {
 }
 
 /**
- * Converts one file in a folder. The result is written under a temporary
- * name and only then given its own, so a failed or cancelled conversion
- * leaves nothing behind, and an existing file is never replaced. A FLAC
- * result must decode to exactly the original's audio.
+ * Converts one file in a folder, into the same folder or another one. The
+ * result is written under a temporary name and only then given its own, so a
+ * failed or cancelled conversion leaves nothing behind, and an existing file
+ * is never replaced. A FLAC result must decode to exactly the original's audio.
  *
  * @param folder - The folder.
  * @param name - The file to convert.
  * @param output - FLAC or MP3, and how.
- * @param options - The original's audio MD5 if already known (to save decoding it twice), its bits per sample, and a signal to cancel.
+ * @param options - The original's audio MD5 if already known (to save decoding it twice), its bits per sample, a signal to cancel, and the folder to write to (by default the file's own).
  * @returns The new file's name.
  * @throws If it can't be converted, the result doesn't match, the new name is taken, or it's cancelled.
  */
@@ -241,12 +241,13 @@ export async function convertFile(
   folder: string,
   name: string,
   output: ConvertOutput,
-  options: { sourceMd5?: string; bits?: number; signal?: AbortSignal } = {}
+  options: { sourceMd5?: string; bits?: number; signal?: AbortSignal; into?: string } = {}
 ): Promise<string> {
   const { bits, signal } = options
+  const into = options.into ?? folder
   const target = convertedName(name, output)
-  if (await exists(join(folder, target))) throw new Error(`“${target}” is already in the folder.`)
-  const temp = join(folder, `.setscribe-convert-${randomBytes(4).toString('hex')}.${output.format}`)
+  if (await exists(join(into, target))) throw new Error(`“${target}” is already in the folder.`)
+  const temp = join(into, `.setscribe-convert-${randomBytes(4).toString('hex')}.${output.format}`)
   try {
     await runFfmpeg(encodeArgs(join(folder, name), temp, output), signal)
     if (output.format === 'flac') {
@@ -255,8 +256,8 @@ export async function convertFile(
         throw new Error('The FLAC file doesn’t hold exactly the same audio, so it wasn’t kept.')
       }
     }
-    if (await exists(join(folder, target))) throw new Error(`“${target}” is already in the folder.`)
-    await rename(temp, join(folder, target))
+    if (await exists(join(into, target))) throw new Error(`“${target}” is already in the folder.`)
+    await rename(temp, join(into, target))
     return target
   } finally {
     await rm(temp, { force: true })

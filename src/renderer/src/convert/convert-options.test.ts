@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { ConvertibleFile } from '../../../shared/types'
 import {
+  defaultSaveAs,
   defaultSubfolder,
   describeFiles,
   describeProbe,
@@ -75,7 +76,8 @@ describe('toRequest', () => {
     level: 8,
     mp3: 'v2',
     originals: 'subfolder',
-    subfolder: ' shn '
+    subfolder: ' shn ',
+    saveAs: ' gd77-05-08 '
   } as const
 
   it('asks for FLAC or MP3, moving the originals or keeping them', () => {
@@ -91,5 +93,27 @@ describe('toRequest', () => {
     expect(toRequest('/f', [shn('a.shn')], { ...choices, originals: 'trash' }).originals).toEqual({
       mode: 'trash'
     })
+  })
+
+  it('asks to save the new files in a named folder (from a CD)', () => {
+    expect(toRequest('/f', [shn('a.shn')], { ...choices, originals: 'copy' }).originals).toEqual({
+      mode: 'copy',
+      name: 'gd77-05-08'
+    })
+  })
+})
+
+describe('defaultSaveAs', () => {
+  it('uses the CD folder’s name', () => {
+    expect(defaultSaveAs('/media/me/gd77-05-08', [])).toBe('gd77-05-08')
+    expect(defaultSaveAs('E:\\gd77-05-08\\', [])).toBe('gd77-05-08')
+  })
+
+  it('uses the first text file’s name for a drive, else “CD”', () => {
+    for (const drive of ['D:\\', '/mnt/d', '/run/user/1000/gvfs/cdda:host=sr0']) {
+      expect(defaultSaveAs(drive, ['gd77-05-08.txt', 'info.txt'])).toBe('gd77-05-08')
+      expect(defaultSaveAs(drive, [])).toBe('CD')
+    }
+    expect(defaultSaveAs('/mnt/d', ['.txt'])).toBe('CD')
   })
 })

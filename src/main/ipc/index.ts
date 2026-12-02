@@ -60,6 +60,8 @@ export function registerIpcHandlers({ setlist, etree, folders, keys, verifyKey }
     folders.convert(request, (progress) => e.sender.send(CONVERT_PROGRESS, progress))
   )
   handle('audio:cancel-convert', () => folders.cancelConvert())
+  handle('audio:output-folder', () => folders.outputFolder())
+  handle('audio:pick-output-folder', (e) => folders.pickOutputFolder(windowOf(e)))
   handle('key:status', () => keys.status())
   handle('key:save', async (_e, key) => {
     await verifyKey(key)

@@ -31,6 +31,12 @@
   margin: 0 0 0 1.5rem;
 }
 
+/* A group with no radio buttons: its notes line up with the rest. */
+.flush :global(.hint),
+.flush :global(.error) {
+  margin-left: 0;
+}
+
 .choice {
   display: flex;
   flex-wrap: wrap;
@@ -41,6 +47,7 @@
 
 .option {
   flex-direction: row;
+  white-space: nowrap;
   align-items: center;
   gap: 0.5rem;
   font-size: 0.9rem;

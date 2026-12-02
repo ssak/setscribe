@@ -218,6 +218,18 @@ const api = {
      */
     cancelConvert: (): Promise<void> => call('audio:cancel-convert'),
     /**
+     * Gives the folder files converted from a CD are saved in.
+     *
+     * @returns Its path, or null if none is chosen (or it's gone).
+     */
+    outputFolder: (): Promise<string | null> => call('audio:output-folder'),
+    /**
+     * Shows a folder picker to choose where files converted from a CD are saved, and remembers it.
+     *
+     * @returns The chosen folder, or null if the user cancelled.
+     */
+    pickOutputFolder: (): Promise<string | null> => call('audio:pick-output-folder'),
+    /**
      * Subscribes to conversion progress.
      *
      * @param cb - Called before each file and when all are done.

@@ -24,6 +24,7 @@ src/
       convert.ts             etree data → dates, set-list tracks, show details, summaries
     audio-folder.ts          AudioFolderSession: scan the picked folder, write tags into it, convert files
     recent-folders.ts        remembers recently opened folders (user-data JSON)
+    output-folder.ts         remembers where files converted from a CD are saved (user-data JSON)
     setlist-files.ts         reads a folder's text files and keeps those with a setlist
     checksums.ts             .md5 and .st5 checksum files, checked before converting
     api-key.ts               the API key: environment, else saved (encrypted) in user data

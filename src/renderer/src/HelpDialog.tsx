@@ -235,6 +235,15 @@ const CONTENT: Record<HelpTopic, React.JSX.Element> = {
           earlier conversion), the original is deleted instead.
         </li>
         <li>
+          <strong>From a CD:</strong> choose the CD (or a folder on it) with <em>Choose folder…</em>
+          . A folder that can’t be written to is left alone: the new files are saved in a folder of
+          their own (named after the CD, or its text file for a whole drive) inside the place you
+          choose with <em>Choose where to save…</em>, which is remembered. The text and checksum
+          files are copied there too, and that folder opens next, ready to tag. Audio CDs show their
+          tracks as WAV on Linux and AIFF on macOS; on Windows they show as <code>.cda</code> files,
+          which SetScribe can’t read yet.
+        </li>
+        <li>
           <strong>Afterwards</strong> the folder is read again and the new files show, ready to tag.
           SHN files carry no tags, so the new ones start empty: if a text file in the folder lists
           the tracks, the artist, date and titles are filled in from it straight away, as{' '}
