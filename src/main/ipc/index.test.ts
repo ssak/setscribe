@@ -38,7 +38,8 @@ const m = vi.hoisted(() => ({
     open: vi.fn()
   },
   keys: { status: vi.fn(), save: vi.fn(), remove: vi.fn() },
-  verifyKey: vi.fn()
+  verifyKey: vi.fn(),
+  trashItem: vi.fn()
 }))
 
 vi.mock('electron', () => ({
@@ -48,6 +49,7 @@ vi.mock('electron', () => ({
   },
   BrowserWindow: { fromWebContents: () => m.window },
   dialog: { showSaveDialog: m.showSaveDialog, showOpenDialog: m.showOpenDialog },
+  shell: { trashItem: m.trashItem },
   ipcMain: { handle: (channel: string, fn: Handler) => m.handlers.set(channel, fn) }
 }))
 
@@ -95,11 +97,13 @@ beforeEach(async () => {
   for (const f of Object.values(m.setlist)) f.mockReset()
   for (const f of Object.values(m.keys)) f.mockReset()
   m.verifyKey.mockReset().mockResolvedValue(undefined)
+  m.trashItem.mockReset().mockResolvedValue(undefined)
   event.sender.send.mockReset()
-  // A fresh folder session per test, so the chosen folder doesn't leak between tests.
+  // A fresh folder session per test, so the chosen folder doesn't leak between tests,
+  // with a real trash (not WSL's permanent delete) whatever system the tests run on.
   registerIpcHandlers({
     setlist: m.setlist as unknown as SetlistService,
-    folders: new AudioFolderSession(),
+    folders: new AudioFolderSession(undefined, false),
     keys: m.keys as unknown as ApiKeyStore,
     verifyKey: m.verifyKey
   })
@@ -859,6 +863,47 @@ describe('audio:convert', () => {
     ])
     expect(await readFile(join(dir, 'old', 'notes.txt'), 'utf8')).toBe('old notes')
     expect(await listing()).toEqual(['a.flac', 'a.shn', 'b.flac', 'notes.txt', 'old'])
+  })
+
+  it('moves the converted originals to the trash, leaving any it can’t in place', async () => {
+    await writeFile(join(dir, 'c.shn'), 'not audio')
+    await openShn('a.shn', 'b.shn')
+    m.trashItem.mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error('No trash here'))
+    const results = await invoke('audio:convert', {
+      folder: dir,
+      files: ['a.shn', 'b.shn', 'c.shn'],
+      output: flac,
+      originals: { mode: 'trash' }
+    })
+    expect(results).toEqual([
+      { file: 'a.shn', ok: true, output: 'a.flac', checksum: 'none', trashed: true },
+      { file: 'b.shn', ok: true, output: 'b.flac', checksum: 'none', notTrashed: 'No trash here' },
+      { file: 'c.shn', ok: false, error: expect.any(String) }
+    ])
+    // Only the originals that converted go to the trash.
+    expect(m.trashItem.mock.calls).toEqual([[join(dir, 'a.shn')], [join(dir, 'b.shn')]])
+  })
+
+  it('deletes the converted originals for good where there’s no real trash (WSL), and says so', async () => {
+    registerIpcHandlers({
+      setlist: m.setlist as unknown as SetlistService,
+      folders: new AudioFolderSession(undefined, true),
+      keys: m.keys as unknown as ApiKeyStore,
+      verifyKey: m.verifyKey
+    })
+    const folder = await openShn('a.shn')
+    expect(folder.convertible).toMatchObject({ deletePermanently: true })
+    const results = await invoke('audio:convert', {
+      folder: dir,
+      files: ['a.shn'],
+      output: flac,
+      originals: { mode: 'trash' }
+    })
+    expect(results).toEqual([
+      { file: 'a.shn', ok: true, output: 'a.flac', checksum: 'none', trashed: true }
+    ])
+    expect(m.trashItem).not.toHaveBeenCalled()
+    expect(await listing()).toEqual(['a.flac'])
   })
 
   it('moves nothing when nothing converted', async () => {

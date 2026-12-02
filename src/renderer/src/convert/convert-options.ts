@@ -33,7 +33,7 @@ export interface ConvertChoices {
   /** FLAC compression level, 0–8. */
   level: number
   mp3: Mp3Quality
-  originals: 'subfolder' | 'keep'
+  originals: 'subfolder' | 'keep' | 'trash'
   subfolder: string
 }
 
@@ -141,6 +141,6 @@ export function toRequest(
     originals:
       choices.originals === 'subfolder'
         ? { mode: 'subfolder', name: choices.subfolder.trim() }
-        : { mode: 'keep' }
+        : { mode: choices.originals }
   }
 }

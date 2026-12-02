@@ -26,7 +26,8 @@
 }
 
 .group :global(.hint),
-.group :global(.error) {
+.group :global(.error),
+.group :global(.warning) {
   margin: 0 0 0 1.5rem;
 }
 

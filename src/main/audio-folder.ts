@@ -3,7 +3,7 @@
 import { randomBytes } from 'node:crypto'
 import { copyFile, constants, lstat, mkdir, readdir, rename, rm } from 'node:fs/promises'
 import { basename, dirname, extname, join } from 'node:path'
-import { app, dialog, type BrowserWindow } from 'electron'
+import { app, dialog, shell, type BrowserWindow } from 'electron'
 import { parseNumbersFromName, parseTrackTags } from '../shared/audio-match'
 import { isSafeFileName } from '../shared/file-names'
 import type { ConvertProgress, WriteProgress } from '../shared/ipc'
@@ -27,6 +27,7 @@ import {
   probeAudio
 } from './audio/convert'
 import { CHECKSUM_EXTENSIONS, fileMd5, readChecksums, type Checksums } from './checksums'
+import { isWsl } from './platform'
 import { RecentFolders } from './recent-folders'
 import { readSetlistFile, readSetlistFiles } from './setlist-files'
 
@@ -139,8 +140,16 @@ export class AudioFolderSession {
 
   /**
    * @param recent - Where recently opened folders are remembered (in memory only by default).
+   * @param permanent - True to delete the originals for good instead of using the trash: under
+   *   WSL, where the trash for a Windows drive is a hidden folder on it, not the Recycle Bin.
+   * @param trash - Moves a file to the trash (Recycle Bin), or deletes it when `permanent`.
    */
-  constructor(private readonly recent: RecentFolders = new RecentFolders(null)) {}
+  constructor(
+    private readonly recent: RecentFolders = new RecentFolders(null),
+    private readonly permanent: boolean = isWsl(),
+    private readonly trash: (path: string) => Promise<void> = (path) =>
+      permanent ? rm(path) : shell.trashItem(path)
+  ) {}
 
   /**
    * Shows a folder picker, starting beside the last folder opened, and scans
@@ -199,7 +208,7 @@ export class AudioFolderSession {
    */
   private async use(folder: string): Promise<AudioFolder> {
     this.folder = folder
-    const scanned = await scanFolder(folder)
+    const scanned = await this.scan(folder)
     await this.recent.add(folder)
     // Also lists it in the system's recent items where supported (Windows, macOS).
     app.addRecentDocument?.(folder)
@@ -212,7 +221,19 @@ export class AudioFolderSession {
    * @returns The scanned folder, or null if no folder has been chosen.
    */
   async rescan(): Promise<AudioFolder | null> {
-    return this.folder ? scanFolder(this.folder) : null
+    return this.folder ? this.scan(this.folder) : null
+  }
+
+  /**
+   * Reads a folder, saying whether originals would be deleted for good.
+   *
+   * @param folder - The folder.
+   * @returns What it holds.
+   */
+  private async scan(folder: string): Promise<AudioFolder> {
+    const scanned = await scanFolder(folder)
+    if (this.permanent && scanned.convertible) scanned.convertible.deletePermanently = true
+    return scanned
   }
 
   /**
@@ -305,7 +326,7 @@ export class AudioFolderSession {
    * Converts files in the chosen folder to FLAC or MP3, one at a time,
    * checking each against the folder's checksum files first. Then the
    * originals that converted are moved into a subfolder (with copies of the
-   * text and checksum files), or left in place.
+   * text and checksum files), moved to the trash, or left in place.
    *
    * @param request - The folder, the files, the output and where the originals go.
    * @param onProgress - Told before each file and when all are done.
@@ -361,6 +382,7 @@ export class AudioFolderSession {
       if (originals.mode === 'subfolder' && results.some((r) => r.ok)) {
         await this.moveOriginals(folder, originals.name, results)
       }
+      if (originals.mode === 'trash') await this.trashOriginals(folder, results)
     } finally {
       this.converting = null
     }
@@ -408,6 +430,25 @@ export class AudioFolderSession {
       await copyFile(join(folder, file), join(sub, file), constants.COPYFILE_EXCL).catch(
         () => undefined
       )
+    }
+  }
+
+  /**
+   * Moves the converted originals to the trash (Recycle Bin), or deletes them
+   * for good under WSL. One that can't be (e.g. on a network share without a
+   * trash) is left in place, with the reason.
+   *
+   * @param folder - The chosen folder.
+   * @param results - The conversion results; `trashed` or `notTrashed` is set on those converted.
+   */
+  private async trashOriginals(folder: string, results: ConvertResult[]): Promise<void> {
+    for (const r of results.filter((r) => r.ok)) {
+      try {
+        await this.trash(join(folder, r.file))
+        r.trashed = true
+      } catch (err) {
+        r.notTrashed = (err as Error).message
+      }
     }
   }
 

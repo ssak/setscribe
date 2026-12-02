@@ -106,7 +106,8 @@ const convertRequest = z.object({
   ]),
   originals: z.discriminatedUnion('mode', [
     z.object({ mode: z.literal('keep') }),
-    z.object({ mode: z.literal('subfolder'), name: z.string().min(1).max(255) })
+    z.object({ mode: z.literal('subfolder'), name: z.string().min(1).max(255) }),
+    z.object({ mode: z.literal('trash') })
   ])
 })
 
