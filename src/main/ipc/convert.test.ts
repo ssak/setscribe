@@ -16,6 +16,16 @@ import type { EtreeService } from '../etree'
 import type { SetlistService } from '../setlistfm'
 import { registerIpcHandlers } from '.'
 
+/**
+ * Converts files through the IPC channel.
+ *
+ * @param request - The request.
+ * @returns Each file's result.
+ */
+async function convertFiles(request: Record<string, unknown>): Promise<unknown> {
+  return ((await invoke('audio:convert', request)) as { results: unknown }).results
+}
+
 describe('audio:convert', () => {
   const samples = tone(600)
   const pcm = createHash('md5').update(pcmBytes(samples)).digest('hex')
@@ -57,7 +67,7 @@ describe('audio:convert', () => {
     await writeFile(join(dir, 'gd.st5'), `${pcm}  [shntool]  d1t01.shn\n`)
     await writeFile(join(dir, 'gd.ffp'), 'ffp')
     await openShn('d1t01.shn', 'd1t02.shn')
-    const results = await invoke('audio:convert', {
+    const results = await convertFiles({
       folder: dir,
       files: ['d1t01.shn', 'd1t02.shn'],
       output: flac,
@@ -99,7 +109,7 @@ describe('audio:convert', () => {
   it('skips a file whose checksum doesn’t match, and leaves it in place', async () => {
     await writeFile(join(dir, 'gd.md5'), `${'0'.repeat(32)} *d1t01.shn\n`)
     await openShn('d1t01.shn', 'd1t02.shn')
-    const results = await invoke('audio:convert', {
+    const results = await convertFiles({
       folder: dir,
       files: ['d1t01.shn', 'd1t02.shn'],
       output: { format: 'mp3', quality: 'v2' },
@@ -125,7 +135,7 @@ describe('audio:convert', () => {
       `${createHash('md5').update(file).digest('hex')} *a.wav\n${'1'.repeat(32)}  [shntool]  b.wav\n`
     )
     await pickFolder()
-    const results = (await invoke('audio:convert', {
+    const results = (await convertFiles({
       folder: dir,
       files: ['a.wav', 'b.wav'],
       output: flac,
@@ -149,7 +159,7 @@ describe('audio:convert', () => {
     await writeFile(join(dir, 'shn', 'a.shn'), makeShn(samples))
     await writeFile(join(dir, 'shn', 'b.shn'), 'a different file')
     await mkdir(join(dir, 'shn', 'c.shn'))
-    const results = (await invoke('audio:convert', {
+    const results = (await convertFiles({
       folder: dir,
       files: ['a.shn', 'b.shn', 'c.shn'],
       output: flac,
@@ -170,7 +180,7 @@ describe('audio:convert', () => {
     await writeFile(join(dir, 'old', 'a.shn'), 'older copy')
     await writeFile(join(dir, 'notes.txt'), 'new notes')
     await writeFile(join(dir, 'old', 'notes.txt'), 'old notes')
-    const results = (await invoke('audio:convert', {
+    const results = (await convertFiles({
       folder: dir,
       files: ['a.shn', 'b.shn'],
       output: flac,
@@ -188,7 +198,7 @@ describe('audio:convert', () => {
     await writeFile(join(dir, 'c.shn'), 'not audio')
     await openShn('a.shn', 'b.shn')
     m.trashItem.mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error('No trash here'))
-    const results = await invoke('audio:convert', {
+    const results = await convertFiles({
       folder: dir,
       files: ['a.shn', 'b.shn', 'c.shn'],
       output: flac,
@@ -213,7 +223,7 @@ describe('audio:convert', () => {
     })
     const folder = await openShn('a.shn')
     expect(folder.convertible).toMatchObject({ deletePermanently: true })
-    const results = await invoke('audio:convert', {
+    const results = await convertFiles({
       folder: dir,
       files: ['a.shn'],
       output: flac,
@@ -229,7 +239,7 @@ describe('audio:convert', () => {
   it('moves nothing when nothing converted', async () => {
     await writeFile(join(dir, 'a.shn'), 'not audio')
     await pickFolder()
-    const [result] = (await invoke('audio:convert', {
+    const [result] = (await convertFiles({
       folder: dir,
       files: ['a.shn'],
       output: flac,
@@ -244,7 +254,7 @@ describe('audio:convert', () => {
     event.sender.send.mockImplementation((_channel: string, p: { done: number }) => {
       if (p.done === 1) void invoke('audio:cancel-convert')
     })
-    const results = (await invoke('audio:convert', {
+    const results = (await convertFiles({
       folder: dir,
       files: ['a.shn', 'b.shn', 'c.shn'],
       output: flac,
@@ -392,22 +402,27 @@ describe('converting from a CD (a folder that can’t be written to)', () => {
   })
 
   it.skipIf(asRoot)(
-    'saves the new files and the text file in a folder in the output folder, then opens it',
+    'saves the new files and the text file in a folder in the output folder, and lists it in the recent folders, staying on the CD',
     async () => {
       await withCd(async (cd) => {
         await open(cd)
         const out = await chooseOutput()
-        const results = await invoke('audio:convert', {
+        const outcome = (await invoke('audio:convert', {
           folder: cd,
           files: ['d1t01.wav', 'd1t02.wav'],
           output: flac,
           originals: { mode: 'copy', name: 'gd77-05-08' }
-        })
-        expect(results).toEqual([
-          { file: 'd1t01.wav', ok: true, output: 'd1t01.flac', checksum: 'none' },
-          { file: 'd1t02.wav', ok: true, output: 'd1t02.flac', checksum: 'none' }
-        ])
+        })) as { results: unknown[]; savedIn?: string }
         const saved = join(out, 'gd77-05-08')
+        expect(outcome).toEqual({
+          results: [
+            { file: 'd1t01.wav', ok: true, output: 'd1t01.flac', checksum: 'none' },
+            { file: 'd1t02.wav', ok: true, output: 'd1t02.flac', checksum: 'none' }
+          ],
+          savedIn: saved
+        })
+        // The user is told (by a system notification when SetScribe isn't in front).
+        expect(m.notify).toHaveBeenCalledWith(m.window, saved)
         expect((await readdir(saved)).sort()).toEqual([
           'd1t01.flac',
           'd1t02.flac',
@@ -423,10 +438,11 @@ describe('converting from a CD (a folder that can’t be written to)', () => {
           'gd77-05-08.cue',
           'gd77-05-08.txt'
         ])
-        const now = (await invoke('audio:rescan')) as { folder: string; files: unknown[] }
-        expect(now.folder).toBe(saved)
-        expect(now.files).toHaveLength(2)
+        // Other folders may have been opened meanwhile: the chosen one doesn't change.
+        expect(((await invoke('audio:rescan')) as { folder: string }).folder).toBe(cd)
         expect(await invoke('audio:recent-folders')).toContain(saved)
+        const opened = (await invoke('audio:open-recent', saved)) as { files: unknown[] }
+        expect(opened.files).toHaveLength(2)
       })
     }
   )
@@ -437,7 +453,7 @@ describe('converting from a CD (a folder that can’t be written to)', () => {
     const out = await chooseOutput()
     await mkdir(join(out, 'show'))
     await writeFile(join(out, 'show', 'a.flac'), 'mine')
-    const [result] = (await invoke('audio:convert', {
+    const [result] = (await convertFiles({
       folder: dir,
       files: ['a.wav'],
       output: flac,
@@ -446,6 +462,7 @@ describe('converting from a CD (a folder that can’t be written to)', () => {
     expect(result).toMatchObject({ ok: false, error: '“a.flac” is already in the folder.' })
     expect(await readFile(join(out, 'show', 'a.flac'), 'utf8')).toBe('mine')
     expect(((await invoke('audio:rescan')) as { folder: string }).folder).toBe(dir)
+    expect(m.notify).not.toHaveBeenCalled()
   })
 
   it('needs an output folder and a name that can be a folder', async () => {
@@ -536,7 +553,7 @@ describe('an audio CD as Windows shows it', () => {
     await writeFile(join(dir, 'Track01.cda'), cda(1, 0, sectors))
     await writeFile(join(dir, 'Track02.cda'), cda(2, sectors, sectors))
     await pickFolder()
-    const results = await invoke('audio:convert', {
+    const results = await convertFiles({
       folder: dir,
       files: ['Track01.cda', 'Track02.cda'],
       output: { format: 'flac', level: 5 },

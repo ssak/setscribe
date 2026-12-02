@@ -25,6 +25,7 @@ src/
     audio-folder.ts          AudioFolderSession: scan the picked folder, write tags into it, convert files
     recent-folders.ts        remembers recently opened folders (user-data JSON)
     output-folder.ts         remembers where files converted from a CD are saved (user-data JSON)
+    notify.ts                system notification and taskbar flash when a rip finishes
     setlist-files.ts         reads a folder's text files and keeps those with a setlist
     checksums.ts             .md5 and .st5 checksum files, checked before converting
     api-key.ts               the API key: environment, else saved (encrypted) in user data
@@ -67,6 +68,9 @@ src/
     folder/                  FolderBar (choose, recent, reload) and useAudioFolder
     player/                  PlayerBar and useTrackPlayer
     convert/                 ConvertPanel (output, quality, where the originals go), useConverter
+      useBackgroundConversion.ts  rips run in the background: the running one and a notice per finished one
+      RipInbox.tsx           the header's inbox: the running rip, a badge counting finished ones, their list with Open
+      RipProgress.tsx        the running rip's progress in a dialog, with Cancel and Hide
     finder/                  the show search (etree, setlist.fm or both)
       catalog.ts             routes each band and show to etree or setlist.fm
       FinderDialog.tsx       the search in a dialog that keeps its state while closed

@@ -5,6 +5,7 @@ import { CONVERT_PROGRESS, WRITE_PROGRESS } from '../../shared/ipc'
 import type { ApiKeyStore } from '../api-key'
 import type { AudioFolderSession } from '../audio-folder'
 import type { EtreeService } from '../etree'
+import { notifyConverted } from '../notify'
 import type { SetlistService } from '../setlistfm'
 import { saveTextFile } from '../text-export'
 import { handle } from './handle'
@@ -56,9 +57,13 @@ export function registerIpcHandlers({ setlist, etree, folders, keys, verifyKey }
     folders.write(request, (progress) => e.sender.send(WRITE_PROGRESS, progress))
   )
   handle('audio:rename', (_e, request) => folders.rename(request))
-  handle('audio:convert', (e, request) =>
-    folders.convert(request, (progress) => e.sender.send(CONVERT_PROGRESS, progress))
-  )
+  handle('audio:convert', async (e, request) => {
+    const outcome = await folders.convert(request, (progress) =>
+      e.sender.send(CONVERT_PROGRESS, progress)
+    )
+    if (outcome.savedIn) notifyConverted(windowOf(e), outcome.savedIn)
+    return outcome
+  })
   handle('audio:cancel-convert', () => folders.cancelConvert())
   handle('audio:output-folder', () => folders.outputFolder())
   handle('audio:pick-output-folder', (e) => folders.pickOutputFolder(windowOf(e)))

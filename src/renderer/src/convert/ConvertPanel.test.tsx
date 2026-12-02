@@ -64,7 +64,7 @@ describe('ConvertPanel: choices', () => {
 
   it('asks for MP3 at a quality, keeping the originals, and remembers the choices', async () => {
     const { user } = open()
-    mock.api.audio.convert.mockResolvedValue([])
+    mock.api.audio.convert.mockResolvedValue({ results: [] })
     await user.click(screen.getByRole('radio', { name: 'MP3' }))
     expect(screen.queryByRole('combobox', { name: 'Compression' })).toBeNull()
     await user.selectOptions(screen.getByRole('combobox', { name: 'Quality' }), '320')
@@ -83,7 +83,7 @@ describe('ConvertPanel: choices', () => {
 
   it('asks for FLAC at the chosen level, into the named subfolder', async () => {
     const { user } = open()
-    mock.api.audio.convert.mockResolvedValue([])
+    mock.api.audio.convert.mockResolvedValue({ results: [] })
     await user.click(screen.getByRole('radio', { name: 'MP3' }))
     await user.click(screen.getByRole('radio', { name: 'FLAC (lossless)' }))
     await user.selectOptions(screen.getByRole('combobox', { name: 'Compression' }), '8')
@@ -102,7 +102,7 @@ describe('ConvertPanel: choices', () => {
 
   it('can move the originals to the trash, warning that MP3 is lossy', async () => {
     const { user } = open()
-    mock.api.audio.convert.mockResolvedValue([])
+    mock.api.audio.convert.mockResolvedValue({ results: [] })
     await user.click(screen.getByRole('radio', { name: 'Move them to the trash (Recycle Bin)' }))
     expect(screen.getByText(/one that can’t go to the trash stays put/)).toBeInTheDocument()
     await user.click(screen.getByRole('radio', { name: 'MP3' }))
@@ -124,10 +124,12 @@ describe('ConvertPanel: choices', () => {
     expect(screen.getByText(/no Recycle Bin for these files/)).toHaveTextContent(
       'MP3 is lossy, so no lossless copy will be left.'
     )
-    mock.api.audio.convert.mockResolvedValue([
-      { file: 'd1t01.shn', ok: true, output: 'd1t01.mp3', trashed: true },
-      { file: 'd1t02.shn', ok: true, output: 'd1t02.mp3', notTrashed: 'EBUSY' }
-    ])
+    mock.api.audio.convert.mockResolvedValue({
+      results: [
+        { file: 'd1t01.shn', ok: true, output: 'd1t01.mp3', trashed: true },
+        { file: 'd1t02.shn', ok: true, output: 'd1t02.mp3', notTrashed: 'EBUSY' }
+      ]
+    })
     await user.click(convertButton())
     expect(screen.getByRole('status')).toHaveTextContent(
       '1 original deleted. 1 original couldn’t be deleted, so it was left in place.'
@@ -152,7 +154,7 @@ describe('ConvertPanel: choices', () => {
 
 describe('ConvertPanel: converting', () => {
   it('shows progress, can be cancelled, and blocks the choices meanwhile', async () => {
-    const reply = deferred<never[]>()
+    const reply = deferred<unknown>()
     mock.api.audio.convert.mockReturnValue(reply.promise)
     const { user, onBusyChange } = open()
     await user.click(convertButton())
@@ -169,7 +171,7 @@ describe('ConvertPanel: converting', () => {
     expect(mock.api.audio.cancelConvert).toHaveBeenCalled()
     expect(screen.getByRole('status')).toHaveTextContent('Cancelling…')
     expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled()
-    await act(async () => reply.resolve([]))
+    await act(async () => reply.resolve({ results: [] }))
     expect(onBusyChange).toHaveBeenLastCalledWith(false)
   })
 
@@ -184,7 +186,7 @@ describe('ConvertPanel: converting', () => {
       { file: 'd1t01.shn', ok: true, output: 'd1t01.flac', checksum: 'ok', moved: true },
       { file: 'd1t02.shn', ok: true, output: 'd1t02.flac', checksum: 'none', moved: true }
     ]
-    mock.api.audio.convert.mockResolvedValue(results)
+    mock.api.audio.convert.mockResolvedValue({ results: results })
     const { user, onFinished } = open()
     await user.click(convertButton())
     expect(screen.getByRole('status')).toHaveTextContent(
@@ -195,16 +197,18 @@ describe('ConvertPanel: converting', () => {
   })
 
   it('says which originals went to the trash, and which couldn’t', async () => {
-    mock.api.audio.convert.mockResolvedValue([
-      { file: 'd1t01.shn', ok: true, output: 'd1t01.flac', checksum: 'none', trashed: true },
-      {
-        file: 'd1t02.shn',
-        ok: true,
-        output: 'd1t02.flac',
-        checksum: 'none',
-        notTrashed: 'No trash'
-      }
-    ])
+    mock.api.audio.convert.mockResolvedValue({
+      results: [
+        { file: 'd1t01.shn', ok: true, output: 'd1t01.flac', checksum: 'none', trashed: true },
+        {
+          file: 'd1t02.shn',
+          ok: true,
+          output: 'd1t02.flac',
+          checksum: 'none',
+          notTrashed: 'No trash'
+        }
+      ]
+    })
     const { user } = open()
     await user.click(screen.getByRole('radio', { name: 'Move them to the trash (Recycle Bin)' }))
     await user.click(convertButton())
@@ -214,10 +218,12 @@ describe('ConvertPanel: converting', () => {
   })
 
   it('says when several originals couldn’t go to the trash', async () => {
-    mock.api.audio.convert.mockResolvedValue([
-      { file: 'd1t01.shn', ok: true, output: 'd1t01.flac', notTrashed: 'No trash' },
-      { file: 'd1t02.shn', ok: true, output: 'd1t02.flac', notTrashed: 'No trash' }
-    ])
+    mock.api.audio.convert.mockResolvedValue({
+      results: [
+        { file: 'd1t01.shn', ok: true, output: 'd1t01.flac', notTrashed: 'No trash' },
+        { file: 'd1t02.shn', ok: true, output: 'd1t02.flac', notTrashed: 'No trash' }
+      ]
+    })
     const { user } = open()
     await user.click(convertButton())
     expect(screen.getByRole('status')).toHaveTextContent(
@@ -226,10 +232,12 @@ describe('ConvertPanel: converting', () => {
   })
 
   it('lists the files that didn’t convert', async () => {
-    mock.api.audio.convert.mockResolvedValue([
-      { file: 'd1t01.shn', ok: true, output: 'd1t01.flac', checksum: 'none' },
-      { file: 'd1t02.shn', ok: false, error: 'It doesn’t match its checksum in “gd.md5”.' }
-    ])
+    mock.api.audio.convert.mockResolvedValue({
+      results: [
+        { file: 'd1t01.shn', ok: true, output: 'd1t01.flac', checksum: 'none' },
+        { file: 'd1t02.shn', ok: false, error: 'It doesn’t match its checksum in “gd.md5”.' }
+      ]
+    })
     const { user } = open()
     await user.click(screen.getByRole('radio', { name: 'Leave them where they are' }))
     await user.click(convertButton())
@@ -240,7 +248,9 @@ describe('ConvertPanel: converting', () => {
   })
 
   it('offers Close when nothing converted', async () => {
-    mock.api.audio.convert.mockResolvedValue([{ file: 'd1t01.shn', ok: false, error: 'Bad.' }])
+    mock.api.audio.convert.mockResolvedValue({
+      results: [{ file: 'd1t01.shn', ok: false, error: 'Bad.' }]
+    })
     const { user, onFinished } = open({ files: [files[0]] })
     await user.click(screen.getByRole('button', { name: 'Convert 1 file' }))
     await user.click(screen.getByRole('button', { name: 'Close' }))
@@ -287,10 +297,12 @@ describe('ConvertPanel: from a CD (a folder that can’t be written to)', () => 
 
   it('uses the remembered folder, and saves the new files in the named folder', async () => {
     mock.api.audio.outputFolder.mockResolvedValue('/music')
-    mock.api.audio.convert.mockResolvedValue([
-      { file: 'd1t01.shn', ok: true, output: 'd1t01.flac', checksum: 'none' },
-      { file: 'd1t02.shn', ok: true, output: 'd1t02.flac', checksum: 'none' }
-    ])
+    mock.api.audio.convert.mockResolvedValue({
+      results: [
+        { file: 'd1t01.shn', ok: true, output: 'd1t01.flac', checksum: 'none' },
+        { file: 'd1t02.shn', ok: true, output: 'd1t02.flac', checksum: 'none' }
+      ]
+    })
     const { user } = open(cd)
     expect(await screen.findByText('/music')).toBeInTheDocument()
     const name = screen.getByRole('textbox', { name: 'Folder name' })
@@ -353,6 +365,28 @@ describe('ConvertPanel: from a CD (a folder that can’t be written to)', () => 
   })
 })
 
+describe('ConvertPanel: in the background', () => {
+  it('hands the request over instead of converting', async () => {
+    mock.api.audio.outputFolder.mockResolvedValue('/music')
+    const onStart = vi.fn()
+    const { user, onBusyChange } = open({ folder: '/cd/gd84', readOnly: true, onStart })
+    await screen.findByText('/music')
+    expect(screen.getByText(/You can open other folders meanwhile/)).toBeInTheDocument()
+    await user.click(convertButton())
+    expect(onStart).toHaveBeenCalledWith(
+      expect.objectContaining({ folder: '/cd/gd84', originals: { mode: 'copy', name: 'gd84' } })
+    )
+    expect(mock.api.audio.convert).not.toHaveBeenCalled()
+    expect(onBusyChange).not.toHaveBeenCalled()
+  })
+
+  it('can’t start while another conversion runs in the background', () => {
+    open({ blocked: true })
+    expect(convertButton()).toBeDisabled()
+    expect(screen.getByText('A CD is being ripped. This can start once it’s done.')).toBeVisible()
+  })
+})
+
 describe('ConvertPanel: an audio CD', () => {
   const tracks: ConvertibleFile[] = [
     { name: 'Track01.cda', format: 'cda' },
@@ -361,7 +395,7 @@ describe('ConvertPanel: an audio CD', () => {
 
   it('speaks of ripping tracks, and says how each track is read', async () => {
     mock.api.audio.outputFolder.mockResolvedValue('/music')
-    const reply = deferred<unknown[]>()
+    const reply = deferred<unknown>()
     mock.api.audio.convert.mockReturnValue(reply.promise as never)
     const { user } = open({ folder: 'F:\\', files: tracks, readOnly: true, audioCd: true })
     expect(screen.getByText('2 CD tracks')).toBeInTheDocument()
@@ -373,10 +407,12 @@ describe('ConvertPanel: an audio CD', () => {
     act(() => mock.emitConvertProgress({ done: 0, total: 2, file: 'Track01.cda' }))
     expect(screen.getByRole('status')).toHaveTextContent('Ripping Track01.cda (1 of 2)…')
     await act(async () =>
-      reply.resolve([
-        { file: 'Track01.cda', ok: true, output: 'Track01.flac', checksum: 'none' },
-        { file: 'Track02.cda', ok: false, error: 'The disc couldn’t be read.' }
-      ])
+      reply.resolve({
+        results: [
+          { file: 'Track01.cda', ok: true, output: 'Track01.flac', checksum: 'none' },
+          { file: 'Track02.cda', ok: false, error: 'The disc couldn’t be read.' }
+        ]
+      })
     )
     expect(screen.getAllByRole('status')[0]).toHaveTextContent(
       'Ripped 1 of 2 tracks. Saved in CD/.'

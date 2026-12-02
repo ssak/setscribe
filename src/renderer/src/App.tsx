@@ -1,12 +1,21 @@
-import { useState } from 'react'
+import { useEffect, useEffectEvent, useState } from 'react'
 import { commonTag, describeHints, shnidHint, showHints } from '../../shared/folder-hints'
 import { plural } from '../../shared/text'
-import type { AudioFileInfo, AudioFolder, ConvertResult, LookupResult } from '../../shared/types'
+import type {
+  AudioFileInfo,
+  AudioFolder,
+  ConvertRequest,
+  ConvertResult,
+  LookupResult
+} from '../../shared/types'
 import { lookupFromFiles, lookupFromText, rankSetlistFiles } from './sources'
 import { ApiKeyPrompt } from './ApiKeyPrompt'
 import { ConvertPanel } from './convert/ConvertPanel'
+import { RipInbox } from './convert/RipInbox'
+import { RipProgress } from './convert/RipProgress'
 import { describeFiles, pendingConversions } from './convert/convert-options'
 import convertStyles from './convert/ConvertPanel.module.css'
+import { useBackgroundConversion } from './convert/useBackgroundConversion'
 import { FolderBar, splitPath } from './folder/FolderBar'
 import { NO_FILES, nextPlayable } from './editor/pairing'
 import { PlayerBar } from './player/PlayerBar'
@@ -57,6 +66,15 @@ export default function App(): React.JSX.Element {
   const [finding, setFinding] = useState(false)
   const apiKey = useApiKeyPrompt()
   const help = useHelpDialog()
+  // Rips (and conversions from other folders that can't be written to) run in the background.
+  const background = useBackgroundConversion()
+  const ripping = background.running !== null
+  const [showingRip, setShowingRip] = useState(false)
+  // While the open folder is being ripped, its progress is in the inbox and the start panel shows.
+  const rippingThis =
+    folders.folder !== null && background.running?.folder === folders.folder.folder
+  // The progress dialog goes with the rip, so the next one doesn't open it.
+  if (showingRip && !ripping) setShowingRip(false)
 
   const folderName = folders.folder ? splitPath(folders.folder.folder).name : ''
   // Files that can't be tagged until they're converted (SHN, APE…).
@@ -131,36 +149,62 @@ export default function App(): React.JSX.Element {
   }
 
   /**
-   * After converting: reads the folder again and shows the new files. Files
-   * converted from SHN and the like have no tags, so the tags come from a
-   * text file in the folder that lists the tracks (the best fit, as Open text
-   * file would select) or, without one, the setlist.fm search opens, filled
-   * in from the folder's name but not run. Files converted from a CD were
-   * saved in another folder, which is open now.
+   * After converting in place: reads the folder again and shows the new files.
    *
    * @param results - What was converted.
    */
   async function finishConversion(results: ConvertResult[]): Promise<void> {
     setConverting(false)
-    const before = folders.folder?.folder
     const updated = await folders.rescan().catch(() => null)
-    if (!updated) return
-    const name = splitPath(updated.folder).name
-    if (updated.folder !== before) {
-      player.stop()
-      fillSearch(name, updated)
-    }
-    const [best] = rankSetlistFiles(updated.setlists ?? [], updated.files.length)
-    if (best && updated.files.length > 0) {
-      openShow(lookupFromText(name, updated.files, best), updated.files)
+    if (updated)
+      showConverted(
+        updated,
+        results.some((r) => r.ok)
+      )
+  }
+
+  /**
+   * Shows a folder's newly converted files. Files converted from SHN and the
+   * like have no tags, so the tags come from a text file in the folder that
+   * lists the tracks (the best fit, as Open text file would select) or,
+   * without one, the setlist.fm search opens, filled in from the folder's
+   * name but not run.
+   *
+   * @param folder - The folder, as read after converting.
+   * @param anyConverted - True if any file converted.
+   */
+  function showConverted(folder: AudioFolder, anyConverted: boolean): void {
+    const name = splitPath(folder.folder).name
+    const [best] = rankSetlistFiles(folder.setlists ?? [], folder.files.length)
+    if (best && folder.files.length > 0) {
+      openShow(lookupFromText(name, folder.files, best), folder.files)
       return
     }
-    openOwnTags(name, updated.files)
-    if (results.some((r) => r.ok) && updated.files.length > 0) {
-      fillSearch(name, updated)
+    openOwnTags(name, folder.files)
+    if (anyConverted && folder.files.length > 0) {
+      fillSearch(name, folder)
       setFinding(true)
     }
   }
+
+  /**
+   * Opens the folder a background conversion (a rip) saved its files in,
+   * ready to tag, and removes its notice.
+   *
+   * @param path - The folder's path.
+   */
+  async function openConverted(path: string): Promise<void> {
+    const opened = await folders.open(() => window.api.audio.openRecent(path))
+    if (!opened) return
+    background.dismissFolder(path)
+    player.stop()
+    fillSearch(splitPath(path).name, opened)
+    showConverted(opened, true)
+  }
+
+  // A finished rip's system notification was clicked.
+  const onOpenConverted = useEffectEvent((path: string) => void openConverted(path))
+  useEffect(() => window.api.audio.onOpenConverted(onOpenConverted), [])
 
   /**
    * Fills in the tags from a setlist text file: the most likely one in the
@@ -199,6 +243,19 @@ export default function App(): React.JSX.Element {
   const textHint = textFiles[0]
     ? `Opens ${textFiles[0].name}, which lists ${plural(textFiles[0].setlist.tracks.length, 'track')}.`
     : undefined
+  // A folder that can't be written to (a CD) is converted in the background;
+  // while that runs, no other conversion can start.
+  const backgroundProps = {
+    blocked: ripping,
+    ...(folders.folder?.convertible?.readOnly
+      ? {
+          onStart: (request: ConvertRequest) => {
+            setConverting(false)
+            background.start(request, Boolean(folders.folder?.audioCd))
+          }
+        }
+      : {})
+  }
   const chooseFromPicker = (): void => void chooseFolder(() => window.api.audio.pickFolder())
 
   return (
@@ -230,6 +287,13 @@ export default function App(): React.JSX.Element {
             />
           </section>
           <div className={styles.controls}>
+            <RipInbox
+              running={background.running}
+              onShowRunning={() => setShowingRip(true)}
+              notices={background.notices}
+              onOpen={(notice) => void openConverted(notice.outcome.savedIn!)}
+              onDismiss={background.dismiss}
+            />
             <button
               type="button"
               className="header-control"
@@ -256,7 +320,7 @@ export default function App(): React.JSX.Element {
           {folders.error && <p className="error">{folders.error}</p>}
           {folders.folder &&
             files.length === 0 &&
-            (pending.length > 0 ? (
+            (rippingThis ? null : pending.length > 0 ? (
               <section aria-label="Convert files" className={`panel ${styles.welcome}`}>
                 <h2>
                   {folders.folder.audioCd ? 'Rip the CD to FLAC or MP3' : 'Convert to FLAC or MP3'}
@@ -273,6 +337,7 @@ export default function App(): React.JSX.Element {
                   textFiles={textFiles.map((t) => t.name)}
                   onBusyChange={setWriting}
                   onFinished={(results) => void finishConversion(results)}
+                  {...backgroundProps}
                 />
               </section>
             ) : (
@@ -308,7 +373,7 @@ export default function App(): React.JSX.Element {
               textHint={textHint}
             />
           ) : (
-            !folders.folder && (
+            (!folders.folder || rippingThis) && (
               <section aria-label="Start" className={`panel ${styles.welcome}`}>
                 <h2>
                   Open a show’s folder to see its tags
@@ -376,8 +441,17 @@ export default function App(): React.JSX.Element {
               onBusyChange={setWriting}
               onFinished={(results) => void finishConversion(results)}
               onClose={() => setConverting(false)}
+              {...backgroundProps}
             />
           </Modal>
+        )}
+
+        {showingRip && background.running && (
+          <RipProgress
+            running={background.running}
+            onCancel={background.cancel}
+            onClose={() => setShowingRip(false)}
+          />
         )}
 
         {help.open && <HelpDialog topic={help.open.topic} onClose={help.close} />}

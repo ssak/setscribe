@@ -4,6 +4,7 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
 import {
   CONVERT_PROGRESS,
+  CONVERTED_OPEN,
   KEY_NEEDED,
   WRITE_PROGRESS,
   type Channel,
@@ -23,7 +24,7 @@ import type {
   AudioWriteRequest,
   AudioWriteResult,
   ConvertRequest,
-  ConvertResult,
+  ConvertOutcome,
   LookupResult,
   SetlistFile,
   ShowQuery,
@@ -208,9 +209,9 @@ const api = {
      * Converts files in the chosen folder to FLAC or MP3 (see onConvertProgress).
      *
      * @param request - The folder, the files, the output and where the originals go.
-     * @returns Each file's result.
+     * @returns Each file's result, and the folder they were saved in when not beside the originals.
      */
-    convert: (request: ConvertRequest): Promise<ConvertResult[]> => call('audio:convert', request),
+    convert: (request: ConvertRequest): Promise<ConvertOutcome> => call('audio:convert', request),
     /**
      * Stops the conversion that's running.
      *
@@ -239,6 +240,24 @@ const api = {
       const handler = (_e: IpcRendererEvent, p: ConvertProgress): void => cb(p)
       ipcRenderer.on(CONVERT_PROGRESS, handler)
       return () => ipcRenderer.removeListener(CONVERT_PROGRESS, handler)
+    },
+    /**
+     * Subscribes to requests to open a folder files were saved in (a finished
+     * rip's system notification was clicked).
+     *
+     * @param cb - Called with the folder's path.
+     * @returns Unsubscribes.
+     */
+    onOpenConverted: (cb: (folder: string) => void): (() => void) => {
+      /**
+       * Passes the folder on to the subscriber.
+       *
+       * @param _e - The IPC event (unused).
+       * @param folder - The folder's path.
+       */
+      const handler = (_e: IpcRendererEvent, folder: string): void => cb(folder)
+      ipcRenderer.on(CONVERTED_OPEN, handler)
+      return () => ipcRenderer.removeListener(CONVERTED_OPEN, handler)
     },
     /**
      * Subscribes to progress while tags are written.

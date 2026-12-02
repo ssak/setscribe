@@ -278,3 +278,18 @@ export function InfoIcon(props: LineIconProps): React.JSX.Element {
     </LineIcon>
   )
 }
+
+/**
+ * An inbox tray: finished rips waiting to be opened.
+ *
+ * @param props - See {@link LineIconProps}.
+ * @returns The icon.
+ */
+export function InboxIcon(props: LineIconProps): React.JSX.Element {
+  return (
+    <LineIcon {...props}>
+      <path d="M22 12h-6l-2 3h-4l-2-3H2" />
+      <path d="M5.5 5.1 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.5-6.9A2 2 0 0 0 16.8 4H7.2a2 2 0 0 0-1.7 1.1z" />
+    </LineIcon>
+  )
+}

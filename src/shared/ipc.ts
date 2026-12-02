@@ -12,7 +12,7 @@ import type {
   AudioWriteRequest,
   AudioWriteResult,
   ConvertRequest,
-  ConvertResult,
+  ConvertOutcome,
   LookupResult,
   SetlistFile,
   ShowQuery,
@@ -41,7 +41,7 @@ export interface IpcChannels {
   'audio:pick-setlist': (suggested: string | null) => SetlistFile | null
   'audio:write': (request: AudioWriteRequest) => AudioWriteResult[]
   'audio:rename': (request: AudioRenameRequest) => AudioRenameResult[]
-  'audio:convert': (request: ConvertRequest) => ConvertResult[]
+  'audio:convert': (request: ConvertRequest) => ConvertOutcome
   'audio:cancel-convert': () => void
   'audio:output-folder': () => string | null
   'audio:pick-output-folder': () => string | null
@@ -78,6 +78,13 @@ export interface ConvertProgress {
   /** The file being converted now (absent once all are done). */
   file?: string
 }
+
+/**
+ * Event channel the main process uses to ask the page to open a folder that
+ * files were saved in (the system notification for a finished rip was clicked).
+ * The payload is the folder's path.
+ */
+export const CONVERTED_OPEN = 'audio:open-converted'
 
 /** Event channel the main process uses to ask the page for an API key (see KeyNeededReason). */
 export const KEY_NEEDED = 'key:needed'

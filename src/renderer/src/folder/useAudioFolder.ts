@@ -68,18 +68,13 @@ export function useAudioFolder(): AudioFolderState {
   }, [])
 
   /**
-   * Reads the open folder again. After converting files from a CD, the open
-   * folder is the one they were saved in: that counts as opening a folder.
+   * Reads the open folder again.
+   *
+   * @returns The folder as read, or null if none is open.
    */
   async function rescan(): Promise<AudioFolder | null> {
     const updated = await window.api.audio.rescan()
-    if (!updated) return updated
-    const moved = updated.folder !== folder?.folder
-    setFolder(updated)
-    if (moved) {
-      setOpenId((n) => n + 1)
-      setRecent(await fetchRecent())
-    }
+    if (updated) setFolder(updated)
     return updated
   }
 

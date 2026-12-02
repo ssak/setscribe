@@ -65,6 +65,7 @@ describe('preload bridge', () => {
       'cancelConvert',
       'convert',
       'onConvertProgress',
+      'onOpenConverted',
       'onProgress',
       'openRecent',
       'outputFolder',
@@ -205,6 +206,19 @@ describe('preload bridge', () => {
 
     unsubscribe()
     expect(m.removeListener).toHaveBeenCalledWith('audio:convert-progress', handler)
+  })
+
+  it('audio.onOpenConverted forwards the folder to open and can unsubscribe', () => {
+    const cb = vi.fn()
+    const unsubscribe = api.audio.onOpenConverted(cb)
+    const [channel, handler] = m.on.mock.calls[0]
+    expect(channel).toBe('audio:open-converted')
+
+    handler({ sender: 'ignored' }, '/music/gd77-05-08')
+    expect(cb).toHaveBeenCalledWith('/music/gd77-05-08')
+
+    unsubscribe()
+    expect(m.removeListener).toHaveBeenCalledWith('audio:open-converted', handler)
   })
 
   it('key.onNeeded forwards key requests and can unsubscribe', () => {

@@ -1,5 +1,5 @@
 import { dirname, join } from 'node:path'
-import { app, BrowserWindow, protocol, safeStorage, screen, session, shell } from 'electron'
+import { app, BrowserWindow, dialog, protocol, safeStorage, screen, session, shell } from 'electron'
 import icon from '../../packaging/icon.png?asset'
 import { KEY_NEEDED } from '../shared/ipc'
 import type { KeyNeededReason } from '../shared/types'
@@ -60,9 +60,11 @@ export function initialWindowSize(workArea: { width: number; height: number }): 
  * smaller (minimum 640×480), context-isolated, with
  * the preload bridge. It's shown once ready; links open in the system browser
  * (web links only); in development it loads the Vite dev server, otherwise the
- * built page.
+ * built page. Closing it while a CD is being ripped asks first.
+ *
+ * @param folders - The folder session, to know whether a rip is running.
  */
-function createWindow(): void {
+function createWindow(folders: AudioFolderSession): void {
   const win = new BrowserWindow({
     // The screen the pointer is on, where the window will open.
     ...initialWindowSize(screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workAreaSize),
@@ -83,6 +85,7 @@ function createWindow(): void {
   })
 
   win.on('ready-to-show', () => win.show())
+  guardClose(win, folders)
 
   // Open web links in the default browser, never inside the app. Other
   // schemes (file:, custom protocol handlers…) are ignored.
@@ -97,6 +100,44 @@ function createWindow(): void {
   } else {
     win.loadFile(join(__dirname, '../renderer/index.html'))
   }
+}
+
+/**
+ * Asks whether to close the window while files are being converted (a rip
+ * runs in the background, so it may be forgotten).
+ *
+ * @param win - The window being closed.
+ * @returns True if the user chose to quit anyway.
+ */
+export function askToQuit(win: BrowserWindow): boolean {
+  const choice = dialog.showMessageBoxSync(win, {
+    type: 'warning',
+    message: 'Files are still being ripped or converted. Quit anyway?',
+    detail: 'The file being converted is discarded; those already done are kept.',
+    buttons: ['Keep going', 'Quit'],
+    defaultId: 0,
+    cancelId: 0
+  })
+  return choice === 1
+}
+
+/**
+ * Keeps the window open while files are being converted, unless the user
+ * chooses to quit: then the conversion is cancelled, and the window closes
+ * once it has stopped.
+ *
+ * @param win - The window.
+ * @param folders - The folder session.
+ */
+export function guardClose(win: BrowserWindow, folders: AudioFolderSession): void {
+  win.on('close', (event) => {
+    if (!folders.isConverting()) return
+    event.preventDefault()
+    if (!askToQuit(win)) return
+    void folders.stopConverting().then(() => {
+      if (!win.isDestroyed()) win.destroy()
+    })
+  })
 }
 
 /**
@@ -155,6 +196,8 @@ export function verifyKey(key: string): Promise<void> {
 protocol.registerSchemesAsPrivileged([TRACK_SCHEME_PRIVILEGES])
 
 app.whenReady().then(async () => {
+  // Windows shows notifications (a finished rip) only for an app with an id.
+  if (process.platform === 'win32') app.setAppUserModelId('com.setscribe.app')
   const userData = app.getPath('userData')
   const recentFile = join(userData, 'recent-folders.json')
   // Keep the recent-folder list from the app's earlier names, newest first
@@ -179,10 +222,10 @@ app.whenReady().then(async () => {
 
   await installDevTools()
 
-  createWindow()
+  createWindow(folders)
 
   app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) createWindow()
+    if (BrowserWindow.getAllWindows().length === 0) createWindow(folders)
   })
 })
 
