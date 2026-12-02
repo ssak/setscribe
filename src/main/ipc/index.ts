@@ -4,12 +4,15 @@ import { BrowserWindow, type IpcMainInvokeEvent } from 'electron'
 import { CONVERT_PROGRESS, WRITE_PROGRESS } from '../../shared/ipc'
 import type { ApiKeyStore } from '../api-key'
 import type { AudioFolderSession } from '../audio-folder'
+import type { EtreeService } from '../etree'
 import type { SetlistService } from '../setlistfm'
 import { saveTextFile } from '../text-export'
 import { handle } from './handle'
 
 export interface Services {
   setlist: SetlistService
+  /** etreedb.org, which needs no API key. */
+  etree: EtreeService
   folders: AudioFolderSession
   keys: ApiKeyStore
   /** Checks a key with setlist.fm before it's saved; throws if it isn't accepted. */
@@ -29,15 +32,20 @@ function windowOf(event: IpcMainInvokeEvent): BrowserWindow | null {
 /**
  * Registers every channel in the IPC contract.
  *
- * @param services - The setlist.fm service, the audio folder session, the API key store and how to check a key.
+ * @param services - The setlist.fm and etreedb.org services, the audio folder session, the API key store and how to check a key.
  */
-export function registerIpcHandlers({ setlist, folders, keys, verifyKey }: Services): void {
+export function registerIpcHandlers({ setlist, etree, folders, keys, verifyKey }: Services): void {
   handle('setlist:find-artists', (_e, name, page) => setlist.findArtists(name, page))
   handle('setlist:year-range', (_e, mbid) => setlist.yearRange(mbid))
   handle('setlist:count-year', (_e, mbid, year) => setlist.countYear(mbid, year))
   handle('setlist:shows', (_e, mbid, query) => setlist.shows(mbid, query))
   handle('setlist:open', (_e, id, artist) => setlist.open(id, artist))
   handle('setlist:save-text', (e, album) => saveTextFile(windowOf(e), album))
+  handle('etree:find-artists', (_e, name) => etree.findArtists(name))
+  handle('etree:year-range', (_e, id) => etree.yearRange(id))
+  handle('etree:count-year', (_e, id, year) => etree.countYear(id, year))
+  handle('etree:shows', (_e, id, query) => etree.shows(id, query))
+  handle('etree:open', (_e, id, artist) => etree.open(id, artist))
   handle('audio:pick-folder', (e) => folders.pick(windowOf(e)))
   handle('audio:recent-folders', () => folders.recentFolders())
   handle('audio:open-recent', (_e, folder) => folders.openRecent(folder))

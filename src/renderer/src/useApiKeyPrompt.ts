@@ -17,9 +17,10 @@ export interface ApiKeyPromptState {
 }
 
 /**
- * Asks for a setlist.fm API key at the start if there's none, and whenever
- * the main process needs one (none, or the saved one was rejected). An open
- * dialog isn't replaced.
+ * Keeps the setlist.fm API key's status, and asks for a key whenever the main
+ * process needs one (a setlist.fm search with none, or the saved one was
+ * rejected) — not at the start, since etree needs no key. An open dialog
+ * isn't replaced.
  *
  * @returns The key's status, the open dialog's reason, and ways to open and close it.
  */
@@ -31,8 +32,9 @@ export function useApiKeyPrompt(): ApiKeyPromptState {
     let live = true
     void window.api.key.status().then((s) => {
       if (!live) return
+      // No prompt at the start: etree needs no key, so it's asked for only when
+      // a setlist.fm search needs one (the main process says so).
       setStatus(s)
-      if (!s.source) setPrompt((open) => open ?? 'missing')
     })
     const unsubscribe = window.api.key.onNeeded((reason) => setPrompt((open) => open ?? reason))
     return () => {

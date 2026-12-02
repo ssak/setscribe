@@ -1,5 +1,6 @@
 import { describePlace } from '../../../shared/album-title'
 import type { ShowSummary } from '../../../shared/types'
+import { SOURCE_NAMES, sourceOf } from './catalog'
 import { plural } from '../../../shared/text'
 import styles from './ShowList.module.css'
 
@@ -10,6 +11,8 @@ interface Props {
   /** The show being loaded right now. */
   openingId?: string
   onOpen: (show: ShowSummary) => void
+  /** Labels each show with where it was found (when the list mixes sources). */
+  showSource?: boolean
 }
 
 /**
@@ -21,21 +24,29 @@ interface Props {
  * @param props.openedId - The show currently open, marked in the list.
  * @param props.openingId - The show being loaded right now.
  * @param props.onOpen - Called with the show the user chose.
+ * @param props.showSource - Labels each show with where it was found.
  * @returns The list.
  */
-export function ShowList({ shows, openedId, openingId, onOpen }: Props): React.JSX.Element {
+export function ShowList({
+  shows,
+  openedId,
+  openingId,
+  onOpen,
+  showSource = false
+}: Props): React.JSX.Element {
   return (
     <ul className={styles.showList}>
       {shows.map((s) => {
         const empty = s.songCount === 0
         const where = describePlace(s)
         return (
-          <li key={s.id} className={s.id === openedId ? styles.opened : ''}>
+          <li key={`${sourceOf(s)}:${s.id}`} className={s.id === openedId ? styles.opened : ''}>
             <span className={styles.showDate}>{s.date}</span>
             <span className={styles.showWhere}>
               {s.venue || 'Unknown venue'}
               {where && <span className="muted"> · {where}</span>}
               {s.tour && <span className="muted small"> · {s.tour}</span>}
+              {showSource && <span className={styles.source}>{SOURCE_NAMES[sourceOf(s)]}</span>}
             </span>
             <span className={`muted small ${styles.showSongs}`}>
               {empty ? 'no songs listed' : plural(s.songCount, 'song')}

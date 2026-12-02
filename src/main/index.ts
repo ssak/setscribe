@@ -7,6 +7,7 @@ import { ApiKeyStore, storeKeyOptions, systemCrypto, verifyApiKey } from './api-
 import { AudioFolderSession } from './audio-folder'
 import { copyLegacyFile, RecentFolders } from './recent-folders'
 import { registerIpcHandlers } from './ipc'
+import { EtreeService } from './etree'
 import { SetlistClient, SetlistService } from './setlistfm'
 import { registerTrackProtocol, TRACK_SCHEME_PRIVILEGES } from './track-protocol'
 
@@ -167,7 +168,7 @@ app.whenReady().then(async () => {
   )
   await keys.load()
   const setlist = new SetlistService(new SetlistClient(storeKeyOptions(keys, askForKey)))
-  registerIpcHandlers({ setlist, folders, keys, verifyKey })
+  registerIpcHandlers({ setlist, etree: new EtreeService(), folders, keys, verifyKey })
   registerTrackProtocol(folders)
 
   await installDevTools()

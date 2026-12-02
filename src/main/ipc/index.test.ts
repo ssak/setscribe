@@ -13,6 +13,7 @@ import { makeFlac } from '../test-utils/flac-fixture'
 import { makeShn, makeWav, pcmBytes, tone } from '../test-utils/shn-fixture'
 import { AudioFolderSession } from '../audio-folder'
 import type { ApiKeyStore } from '../api-key'
+import type { EtreeService } from '../etree'
 import type { SetlistService } from '../setlistfm'
 import { DEFAULT_BAND } from '../../shared/defaults'
 import type { IpcResult } from '../../shared/ipc'
@@ -31,6 +32,13 @@ const m = vi.hoisted(() => ({
   showSaveDialog: vi.fn(),
   showOpenDialog: vi.fn(),
   setlist: {
+    findArtists: vi.fn(),
+    yearRange: vi.fn(),
+    countYear: vi.fn(),
+    shows: vi.fn(),
+    open: vi.fn()
+  },
+  etree: {
     findArtists: vi.fn(),
     yearRange: vi.fn(),
     countYear: vi.fn(),
@@ -95,6 +103,7 @@ beforeEach(async () => {
   m.showSaveDialog.mockReset()
   m.showOpenDialog.mockReset()
   for (const f of Object.values(m.setlist)) f.mockReset()
+  for (const f of Object.values(m.etree)) f.mockReset()
   for (const f of Object.values(m.keys)) f.mockReset()
   m.verifyKey.mockReset().mockResolvedValue(undefined)
   m.trashItem.mockReset().mockResolvedValue(undefined)
@@ -103,6 +112,7 @@ beforeEach(async () => {
   // with a real trash (not WSL's permanent delete) whatever system the tests run on.
   registerIpcHandlers({
     setlist: m.setlist as unknown as SetlistService,
+    etree: m.etree as unknown as EtreeService,
     folders: new AudioFolderSession(undefined, false),
     keys: m.keys as unknown as ApiKeyStore,
     verifyKey: m.verifyKey
@@ -132,6 +142,11 @@ describe('registerIpcHandlers', () => {
       'audio:rename',
       'audio:rescan',
       'audio:write',
+      'etree:count-year',
+      'etree:find-artists',
+      'etree:open',
+      'etree:shows',
+      'etree:year-range',
       'key:remove',
       'key:save',
       'key:status',
@@ -233,6 +248,34 @@ describe('setlist lookups', () => {
   ])('%s rejects %j before calling the service', async (channel, args, message) => {
     await expect(invoke(channel, ...args)).rejects.toThrow(message)
     for (const f of Object.values(m.setlist)) expect(f).not.toHaveBeenCalled()
+  })
+})
+
+describe('etree lookups', () => {
+  it.each([
+    ['etree:find-artists', [' Phish '], 'findArtists', ['Phish']],
+    ['etree:year-range', ['4'], 'yearRange', ['4']],
+    ['etree:count-year', ['4', 1990], 'countYear', ['4', 1990]],
+    ['etree:shows', ['2', { date: '1977-05-08' }], 'shows', ['2', { date: '1977-05-08' }]],
+    ['etree:shows', ['4', { year: 1990, month: 6 }], 'shows', ['4', { year: 1990, month: 6 }]],
+    ['etree:open', ['etree-2613', 'Phish'], 'open', ['etree-2613', 'Phish']]
+  ] as const)('%s passes its arguments to the service', async (channel, args, fn, expected) => {
+    m.etree[fn].mockResolvedValueOnce('result')
+    expect(await invoke(channel, ...args)).toBe('result')
+    expect(m.etree[fn]).toHaveBeenCalledWith(...expected)
+  })
+
+  it.each([
+    ['etree:find-artists', ['   '], /Too small/],
+    ['etree:find-artists', ['x'.repeat(201)], /Too big/],
+    ['etree:year-range', ['../4'], 'That isn’t a valid etreedb.org artist id.'],
+    ['etree:count-year', ['4', 99], 'That isn’t a valid year.'],
+    ['etree:shows', ['4', { date: '1990-6-5' }], 'Use a real date in yyyy-mm-dd form.'],
+    ['etree:open', ['2613', 'Phish'], 'That isn’t a valid etreedb.org show id.'],
+    ['etree:open', ['etree-x', 'Phish'], 'That isn’t a valid etreedb.org show id.']
+  ])('%s rejects %j before calling the service', async (channel, args, message) => {
+    await expect(invoke(channel, ...args)).rejects.toThrow(message)
+    for (const f of Object.values(m.etree)) expect(f).not.toHaveBeenCalled()
   })
 })
 
@@ -887,6 +930,7 @@ describe('audio:convert', () => {
   it('deletes the converted originals for good where there’s no real trash (WSL), and says so', async () => {
     registerIpcHandlers({
       setlist: m.setlist as unknown as SetlistService,
+      etree: m.etree as unknown as EtreeService,
       folders: new AudioFolderSession(undefined, true),
       keys: m.keys as unknown as ApiKeyStore,
       verifyKey: m.verifyKey

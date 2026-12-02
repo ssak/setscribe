@@ -14,6 +14,7 @@ type Progress = { done: number; total: number }
 export function mockApi(): {
   api: Api & {
     setlist: { [K in keyof Api['setlist']]: ReturnType<typeof vi.fn> }
+    etree: { [K in keyof Api['etree']]: ReturnType<typeof vi.fn> }
     audio: { [K in keyof Api['audio']]: ReturnType<typeof vi.fn> }
     key: { [K in keyof Api['key']]: ReturnType<typeof vi.fn> }
   }
@@ -35,6 +36,13 @@ export function mockApi(): {
       shows: vi.fn(),
       open: vi.fn(),
       saveText: vi.fn()
+    },
+    etree: {
+      findArtists: vi.fn(),
+      yearRange: vi.fn(),
+      countYear: vi.fn(),
+      shows: vi.fn(),
+      open: vi.fn()
     },
     audio: {
       pickFolder: vi.fn(),

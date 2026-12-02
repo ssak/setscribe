@@ -52,7 +52,8 @@ function Intro({ reason, status }: Pick<Props, 'reason' | 'status'>): React.JSX.
   }
   return (
     <p>
-      SetScribe needs a setlist.fm API key to look up shows. It’s free for non-commercial use:{' '}
+      Searching setlist.fm needs your own API key (etree needs none). It’s free for non-commercial
+      use:{' '}
       <a href={API_PAGE} target="_blank" rel="noreferrer">
         apply for one on setlist.fm
       </a>

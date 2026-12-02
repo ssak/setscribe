@@ -22,8 +22,8 @@ const CONTENT: Record<HelpTopic, React.JSX.Element> = {
           keeping your edits.
         </li>
         <li>
-          <strong>Pick a tag source</strong> (see <em>Tag source</em>): search setlist.fm, open a
-          setlist text file, or just type over the files’ own tags.
+          <strong>Pick a tag source</strong> (see <em>Tag source</em>): find the show on etree or
+          setlist.fm, open a setlist text file, or just type over the files’ own tags.
         </li>
         <li>
           <strong>Edit the tags</strong> (see <em>Editing tags</em>): set the values every file
@@ -53,8 +53,11 @@ const CONTENT: Record<HelpTopic, React.JSX.Element> = {
       </p>
       <ul>
         <li>
-          <strong>Search setlist.fm</strong> opens the search, with the band and date filled in when
-          the files’ tags or the folder’s name give them (e.g. <code>gd85-09-03</code>). Nothing is
+          <strong>Find the show</strong> opens the search, with the band and date filled in when the
+          files’ tags or the folder’s name give them (e.g. <code>gd85-09-03</code>).{' '}
+          <em>Search on</em> chooses <strong>etree</strong> (etreedb.org, no API key needed),{' '}
+          <strong>setlist.fm</strong> (needs your API key) or <strong>both</strong>, whose shows are
+          listed together, each marked with where it came from. The choice is remembered. Nothing is
           searched until you click <em>Find shows</em>. An empty date browses the band’s years;{' '}
           <code>1977</code> or <code>1977-05</code> lists that year or month;{' '}
           <code>1977-05-08</code> finds that day’s show. One match opens by itself; otherwise click{' '}
@@ -226,7 +229,8 @@ const CONTENT: Record<HelpTopic, React.JSX.Element> = {
   key: (
     <>
       <p>
-        SetScribe looks shows up with your own setlist.fm API key. It’s free for non-commercial use:{' '}
+        Searching setlist.fm needs your own API key; etree (etreedb.org) needs none, so the key is
+        optional. It’s free for non-commercial use:{' '}
         <a href={API_PAGE} target="_blank" rel="noreferrer">
           apply for one on setlist.fm
         </a>
@@ -234,8 +238,9 @@ const CONTENT: Record<HelpTopic, React.JSX.Element> = {
       </p>
       <ul>
         <li>
-          <strong>Entering or changing it:</strong> the app asks when it has no key. The key button
-          at the top opens the same dialog to change the key or remove it.
+          <strong>Entering or changing it:</strong> the app asks when a setlist.fm search needs a
+          key and there’s none (not when it starts). The key button at the top opens the same dialog
+          to add, change or remove the key.
         </li>
         <li>
           <strong>Checked, then saved:</strong> a new key is tried with setlist.fm first and saved

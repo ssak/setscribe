@@ -166,7 +166,7 @@ describe('TagEditor: where the new tags come from', () => {
     expect(bar).toHaveTextContent('Opens gd77.txt, which lists 3 tracks.')
     expect(bar).toHaveTextContent('Or just type over the files’ own tags below.')
     expect(within(bar).queryByRole('button', { name: /Tag manually/ })).toBeNull()
-    await user.click(within(bar).getByRole('button', { name: /^Search setlist.fm/ }))
+    await user.click(within(bar).getByRole('button', { name: /^Find the show/ }))
     expect(sources.onSearch).toHaveBeenCalledOnce()
     // The card opens the likely text file itself, without a file chooser.
     await user.click(within(bar).getByRole('button', { name: /^Open text file/ }))
@@ -201,6 +201,13 @@ describe('TagEditor: where the new tags come from', () => {
     await user.click(within(bar).getByRole('button', { name: 'Choose text file…' }))
     await act(async () => {})
     expect(screen.queryByText('notes.txt doesn’t list a setlist.')).toBeNull()
+  })
+
+  it('says when the show came from etree', () => {
+    open({ result: { ...setlistShow, fromEtree: 2613 } })
+    const bar = screen.getByRole('region', { name: 'Where the new tags come from' })
+    expect(bar).toHaveTextContent('etree')
+    expect(bar).not.toHaveTextContent('setlist.fm')
   })
 
   it('names an unknown show for lack of an artist or date', () => {

@@ -25,7 +25,7 @@ describe('ApiKeyPrompt', () => {
   it('explains that a key is needed, with a link to apply for one', () => {
     show('missing')
     expect(screen.getByRole('dialog', { name: 'setlist.fm API key' })).toBeInTheDocument()
-    expect(screen.getByText(/needs a setlist.fm API key/)).toBeInTheDocument()
+    expect(screen.getByText(/Searching setlist.fm needs your own API key/)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'apply for one on setlist.fm' })).toHaveAttribute(
       'href',
       'https://www.setlist.fm/settings/api'
@@ -55,7 +55,7 @@ describe('ApiKeyPrompt', () => {
 
   it('asks for a key when changing with none in use, or before the status is known', () => {
     show('change', null)
-    expect(screen.getByText(/needs a setlist.fm API key/)).toBeInTheDocument()
+    expect(screen.getByText(/Searching setlist.fm needs your own API key/)).toBeInTheDocument()
   })
 
   it('checks and saves the key, trimmed, then reports the new status', async () => {

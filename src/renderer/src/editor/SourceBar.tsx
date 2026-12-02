@@ -6,23 +6,24 @@ import { HelpTip } from '../HelpTip'
 import styles from './SourceBar.module.css'
 
 /** Where the new tags came from. */
-export type TagSource = 'files' | 'setlist' | 'text'
+export type TagSource = 'files' | 'setlist' | 'etree' | 'text'
 
 /**
  * Tells where a show's tags came from.
  *
  * @param result - The show, as it was opened.
- * @returns setlist.fm, a text file, or the files' own tags.
+ * @returns etree, setlist.fm, a text file, or the files' own tags.
  */
 export function sourceOf(result: LookupResult): TagSource {
   if (result.fromText !== undefined) return 'text'
+  if (result.fromEtree !== undefined) return 'etree'
   return result.fromFolder !== undefined ? 'files' : 'setlist'
 }
 
 interface Props {
   result: LookupResult
   album: EditableAlbum
-  /** What a setlist.fm search would start with, e.g. "Grateful Dead · 1977-05-08". */
+  /** What a search would start with, e.g. "Grateful Dead · 1977-05-08". */
   searchHint?: string
   /** The text file the card opens, e.g. "Opens gd77-05-08.txt, which lists 20 tracks." */
   textHint?: string
@@ -38,7 +39,7 @@ interface Props {
 
 /**
  * Where the new tags come from. While they're the files' own (which can be
- * typed over), two choices: search setlist.fm, or open a text file. Once a
+ * typed over), two choices: find the show (on etree or setlist.fm), or open a text file. Once a
  * show or text file is used, one line says which, with Line up by titles and
  * a menu to change the source.
  *
@@ -47,7 +48,7 @@ interface Props {
  * @param props.album - The album being edited.
  * @param props.searchHint - What a search would start with.
  * @param props.textHint - The text file the card opens.
- * @param props.onSearch - Opens the setlist.fm search.
+ * @param props.onSearch - Opens the search (etree and/or setlist.fm).
  * @param props.onText - Reads a setlist text file (the likely one, or one chosen).
  * @param props.lineUp - Line up by titles, and its undo.
  * @param props.warning - Why the last choice couldn't be used.
@@ -84,9 +85,10 @@ export function SourceBar({
           <button type="button" className={styles.card} disabled={disabled} onClick={onSearch}>
             <SearchIcon />
             <span>
-              <strong>Search setlist.fm</strong>
+              <strong>Find the show</strong>
               <span className="muted small">
-                {searchHint ?? 'Find the show by band and date.'} Nothing is searched until you ask.
+                {searchHint ?? 'By band and date, on etree or setlist.fm.'} Nothing is searched
+                until you ask.
               </span>
             </span>
           </button>
@@ -115,7 +117,9 @@ export function SourceBar({
   return (
     <section aria-label="Where the new tags come from" className={styles.source}>
       <div className={styles.line}>
-        <span className={styles.chip}>{source === 'text' ? 'Text file' : 'setlist.fm'}</span>
+        <span className={styles.chip}>
+          {source === 'text' ? 'Text file' : source === 'etree' ? 'etree' : 'setlist.fm'}
+        </span>
         <span className={styles.about}>
           <strong>
             {[album.artist, album.date].filter((s) => s.trim()).join(' · ') || 'Unknown show'}
@@ -134,7 +138,7 @@ export function SourceBar({
           <summary>Change source</summary>
           <div className={styles.menu}>
             <button type="button" disabled={disabled} onClick={onSearch}>
-              Search setlist.fm
+              Find the show
             </button>
             <button type="button" disabled={disabled} onClick={() => onText(true)}>
               Choose text file…

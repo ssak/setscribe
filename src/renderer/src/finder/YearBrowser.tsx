@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { ArtistMatch, ShowSummary } from '../../../shared/types'
 import { cleanError } from '../errors'
+import { catalog, SOURCE_NAMES, sourceOf } from './catalog'
 import { ShowList } from './ShowList'
 import { plural } from '../../../shared/text'
 import styles from './YearBrowser.module.css'
@@ -39,7 +40,7 @@ export function YearBrowser({ artist, openedId, openingId, onOpen }: Props): Rea
     let cancelled = false
     ;(async () => {
       try {
-        const range = await window.api.setlist.yearRange(artist.mbid)
+        const range = await catalog(sourceOf(artist)).yearRange(artist.mbid)
         if (cancelled) return
         const list = range
           ? Array.from({ length: range.last - range.first + 1 }, (_, i) => range.first + i)
@@ -47,7 +48,9 @@ export function YearBrowser({ artist, openedId, openingId, onOpen }: Props): Rea
         setYears(list)
         for (const year of list) {
           // A failed count isn't fatal: the year just stays listed without one.
-          const n = await window.api.setlist.countYear(artist.mbid, year).catch(() => null)
+          const n = await catalog(sourceOf(artist))
+            .countYear(artist.mbid, year)
+            .catch(() => null)
           if (cancelled) return
           setCounts((c) => ({ ...c, [year]: n }))
         }
@@ -58,7 +61,7 @@ export function YearBrowser({ artist, openedId, openingId, onOpen }: Props): Rea
     return () => {
       cancelled = true
     }
-  }, [artist.mbid])
+  }, [artist])
 
   /**
    * Expands a year (loading its shows) or collapses it. A result that arrives
@@ -78,7 +81,7 @@ export function YearBrowser({ artist, openedId, openingId, onOpen }: Props): Rea
     }
     setOpen((o) => ({ ...o, [year]: { kind: 'loading' } }))
     try {
-      const shows = await window.api.setlist.shows(artist.mbid, { year })
+      const shows = await catalog(sourceOf(artist)).shows(artist.mbid, { year })
       setOpen((o) => (o[year] ? { ...o, [year]: { kind: 'done', shows } } : o))
       setCounts((c) => ({ ...c, [year]: shows.length }))
     } catch (err) {
@@ -88,7 +91,14 @@ export function YearBrowser({ artist, openedId, openingId, onOpen }: Props): Rea
 
   if (error) return <p className="error">{error}</p>
   if (!years) return <p className="hint">Finding the years {artist.name} played…</p>
-  if (years.length === 0) return <p className="hint">setlist.fm has no shows for {artist.name}.</p>
+  const from = SOURCE_NAMES[sourceOf(artist)]
+  if (years.length === 0) {
+    return (
+      <p className="hint">
+        {from} has no shows for {artist.name}.
+      </p>
+    )
+  }
 
   const counted = years.filter((y) => counts[y] !== undefined).length
   // Hide years with no shows, unless the user has one open.
@@ -97,7 +107,7 @@ export function YearBrowser({ artist, openedId, openingId, onOpen }: Props): Rea
   return (
     <div className="year-browser">
       <p className="hint">
-        {artist.name} on setlist.fm, {years[0]}–{years[years.length - 1]}.{' '}
+        {artist.name} on {from}, {years[0]}–{years[years.length - 1]}.{' '}
         {counted < years.length
           ? `Counting shows… (${counted} of ${years.length} years)`
           : `${plural(visible.length, 'year')} with shows.`}

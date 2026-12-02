@@ -44,6 +44,9 @@ let mock: ReturnType<typeof mockApi>
 beforeEach(() => {
   mock = mockApi()
   mock.api.setlist.yearRange.mockResolvedValue(null)
+  // These tests search setlist.fm; etree and "both" have their own below.
+  localStorage.clear()
+  localStorage.setItem('setscribe.search', JSON.stringify('setlistfm'))
 })
 
 function setup(): {
@@ -456,5 +459,147 @@ describe('ShowFinder: starting values', () => {
     await user.click(screen.getByRole('button', { name: 'Find shows' }))
     expect(await screen.findAllByRole('button', { name: /^Open / })).toHaveLength(2)
     expect(mock.api.setlist.shows).toHaveBeenCalledWith(GD.mbid, { date: '1985-09-03' })
+  })
+})
+
+describe('ShowFinder: where to search', () => {
+  const ETREE_GD = { mbid: '2', name: 'Grateful Dead', source: 'etree' as const }
+  const etreeShow = (date: string): ShowSummary => ({
+    ...show(`etree-${date}`, date),
+    source: 'etree'
+  })
+
+  /**
+   * Renders the finder with no remembered choice.
+   *
+   * @param hasKey - Whether there's a setlist.fm key.
+   * @returns The callbacks and a user.
+   */
+  function fresh(hasKey: boolean): {
+    onOpen: ReturnType<typeof vi.fn>
+    user: ReturnType<typeof userEvent.setup>
+  } {
+    localStorage.clear()
+    const onOpen = vi.fn()
+    render(<ShowFinder onOpen={onOpen} hasKey={hasKey} />)
+    return { onOpen, user: userEvent.setup() }
+  }
+
+  it('searches etree without a setlist.fm key, opening the only show found', async () => {
+    const { onOpen, user } = fresh(false)
+    expect(screen.getByRole('radio', { name: 'etree' })).toBeChecked()
+    mock.api.etree.findArtists.mockResolvedValueOnce({ exact: ETREE_GD, candidates: [] })
+    mock.api.etree.shows.mockResolvedValueOnce([etreeShow('1977-05-08')])
+    mock.api.etree.open.mockResolvedValueOnce(result)
+    await find(user, { date: '1977-05-08' })
+    expect(mock.api.etree.shows).toHaveBeenCalledWith('2', { date: '1977-05-08' })
+    expect(mock.api.etree.open).toHaveBeenCalledWith('etree-1977-05-08', 'Grateful Dead')
+    expect(onOpen).toHaveBeenCalledWith(result)
+    expect(mock.api.setlist.findArtists).not.toHaveBeenCalled()
+  })
+
+  it('searches both with a key, listing the shows together, each saying where it’s from', async () => {
+    const { user } = fresh(true)
+    expect(screen.getByRole('radio', { name: 'Both' })).toBeChecked()
+    mock.api.etree.findArtists.mockResolvedValueOnce({ exact: ETREE_GD, candidates: [] })
+    mock.api.setlist.findArtists.mockResolvedValueOnce(exact())
+    mock.api.etree.shows.mockResolvedValueOnce([etreeShow('1977-05-09')])
+    mock.api.setlist.shows.mockResolvedValueOnce([show('a', '1977-05-08')])
+    await find(user, { date: '1977-05' })
+    expect(
+      screen.getByRole('heading', { name: '2 shows by Grateful Dead in May 1977' })
+    ).toBeInTheDocument()
+    const rows = screen.getAllByRole('listitem')
+    expect(rows[0]).toHaveTextContent('1977-05-08')
+    expect(rows[0]).toHaveTextContent('setlist.fm')
+    expect(rows[1]).toHaveTextContent('etree')
+    mock.api.etree.open.mockResolvedValueOnce(result)
+    await user.click(within(rows[1]).getByRole('button', { name: /^Open/ }))
+    expect(mock.api.etree.open).toHaveBeenCalledWith('etree-1977-05-09', 'Grateful Dead')
+  })
+
+  it('searches etree alone for "both" without a key, and says so', async () => {
+    const { user } = fresh(false)
+    await user.click(screen.getByRole('radio', { name: 'Both' }))
+    expect(
+      screen.getByText('Without a setlist.fm API key, only etree is searched.')
+    ).toBeInTheDocument()
+    expect(localStorage.getItem('setscribe.search')).toBe('"both"')
+    mock.api.etree.findArtists.mockResolvedValueOnce({ exact: ETREE_GD, candidates: [] })
+    mock.api.etree.shows.mockResolvedValueOnce([])
+    await find(user, { date: '1977' })
+    expect(mock.api.setlist.findArtists).not.toHaveBeenCalled()
+    expect(screen.getByRole('alert')).toHaveTextContent('No shows found for Grateful Dead in 1977.')
+  })
+
+  it('warns that setlist.fm alone needs a key', async () => {
+    const { user } = fresh(false)
+    await user.click(screen.getByRole('radio', { name: 'setlist.fm' }))
+    expect(screen.getByText(/setlist.fm needs an API key/)).toBeInTheDocument()
+  })
+
+  it('carries on with the source that answered when the other fails', async () => {
+    const { user } = fresh(true)
+    mock.api.etree.findArtists.mockRejectedValueOnce(new Error('etree is down'))
+    mock.api.setlist.findArtists.mockResolvedValueOnce(exact())
+    mock.api.setlist.shows.mockResolvedValueOnce([show('a', '1977-05-08'), show('b', '1977-05-09')])
+    await find(user, { date: '1977-05' })
+    expect(screen.getAllByRole('listitem')).toHaveLength(2)
+    // One source only: no labels.
+    expect(screen.getAllByRole('listitem')[0]).not.toHaveTextContent('setlist.fm')
+
+    mock.api.etree.findArtists.mockResolvedValueOnce({ exact: ETREE_GD, candidates: [] })
+    mock.api.setlist.findArtists.mockResolvedValueOnce(exact())
+    mock.api.etree.shows.mockRejectedValueOnce(new Error('etree is down'))
+    mock.api.setlist.shows.mockResolvedValueOnce([show('c', '1977-05-10'), show('d', '1977-05-11')])
+    await find(user, { date: '1977-05' })
+    expect(screen.getAllByRole('listitem')).toHaveLength(2)
+  })
+
+  it('shows the first error when every source fails', async () => {
+    const { user } = fresh(true)
+    mock.api.etree.findArtists.mockRejectedValueOnce(new Error('etree is down'))
+    mock.api.setlist.findArtists.mockRejectedValueOnce(new Error('setlist.fm is down'))
+    await find(user, {})
+    expect(screen.getByRole('alert')).toHaveTextContent('etree is down')
+
+    mock.api.etree.findArtists.mockResolvedValueOnce({ exact: ETREE_GD, candidates: [] })
+    mock.api.setlist.findArtists.mockResolvedValueOnce(exact())
+    mock.api.etree.shows.mockRejectedValueOnce(new Error('etree shows failed'))
+    mock.api.setlist.shows.mockRejectedValueOnce(new Error('setlist.fm shows failed'))
+    await find(user, { date: '1977' })
+    expect(screen.getByRole('alert')).toHaveTextContent('etree shows failed')
+  })
+
+  it('lists bands from both sources, each saying where it’s from', async () => {
+    const { user } = fresh(true)
+    mock.api.etree.findArtists.mockResolvedValueOnce({
+      candidates: [{ mbid: '7', name: 'Genesis', source: 'etree' }]
+    })
+    mock.api.setlist.findArtists.mockResolvedValueOnce({ candidates: [GENESIS], nextPage: 2 })
+    await find(user, { band: 'Genesis' })
+    const items = within(screen.getByRole('list')).getAllByRole('listitem')
+    expect(items[0]).toHaveTextContent('Genesis · etree')
+    expect(items[1]).toHaveTextContent('Genesis English rock band · setlist.fm')
+    // More bands come from setlist.fm alone, so not when searching both.
+    expect(screen.queryByRole('button', { name: 'More bands…' })).toBeNull()
+  })
+
+  it('browses an etree band’s years, naming etree', async () => {
+    const { user } = fresh(false)
+    mock.api.etree.findArtists.mockResolvedValueOnce({ exact: ETREE_GD, candidates: [] })
+    mock.api.etree.yearRange.mockResolvedValueOnce({ first: 1977, last: 1977 })
+    mock.api.etree.countYear.mockResolvedValueOnce(3)
+    await find(user, {})
+    expect(await screen.findByText(/Grateful Dead on etree, 1977–1977/)).toBeInTheDocument()
+    expect(mock.api.etree.countYear).toHaveBeenCalledWith('2', 1977)
+  })
+
+  it('says when etree has no shows for a band', async () => {
+    const { user } = fresh(false)
+    mock.api.etree.findArtists.mockResolvedValueOnce({ exact: ETREE_GD, candidates: [] })
+    mock.api.etree.yearRange.mockResolvedValueOnce(null)
+    await find(user, {})
+    expect(await screen.findByText('etree has no shows for Grateful Dead.')).toBeInTheDocument()
   })
 })
