@@ -24,6 +24,8 @@ interface Props {
   files: ConvertibleFile[]
   /** What the first file holds, if known. */
   about?: AudioProbe
+  /** True where there's no real trash (WSL): the trash option deletes for good. */
+  deletePermanently?: boolean
   /** Told when converting starts and ends. */
   onBusyChange: (busy: boolean) => void
   /** Called with the results when the user is done with them. */
@@ -35,23 +37,32 @@ interface Props {
 const LEVELS = Array.from({ length: 9 }, (_, n) => n)
 
 /**
- * Sums up a conversion: how many files converted, matched their checksums
- * and were moved.
+ * Sums up a conversion: how many files converted, matched their checksums,
+ * and were moved or put in the trash.
  *
  * @param results - Each file's result.
  * @param subfolder - Where the originals were to go, if anywhere.
+ * @param permanent - True if originals were deleted rather than put in the trash.
  * @returns The sentences.
  */
-function summary(results: ConvertResult[], subfolder: string | null): string {
+function summary(results: ConvertResult[], subfolder: string | null, permanent: boolean): string {
   const ok = results.filter((r) => r.ok)
   const checked = ok.filter((r) => r.checksum === 'ok').length
   const moved = ok.filter((r) => r.moved).length
+  const trashed = ok.filter((r) => r.trashed).length
+  const notTrashed = ok.filter((r) => r.notTrashed).length
   return [
     ok.length === results.length
       ? `Converted ${plural(ok.length, 'file')}.`
       : `Converted ${ok.length} of ${plural(results.length, 'file')}.`,
     checked > 0 ? `${checked} matched the folder’s checksums.` : '',
-    subfolder && moved > 0 ? `${plural(moved, 'original')} moved to ${subfolder}/.` : ''
+    subfolder && moved > 0 ? `${plural(moved, 'original')} moved to ${subfolder}/.` : '',
+    trashed > 0
+      ? `${plural(trashed, 'original')} ${permanent ? 'deleted' : 'moved to the trash'}.`
+      : '',
+    notTrashed > 0
+      ? `${plural(notTrashed, 'original')} couldn’t be ${permanent ? 'deleted' : 'moved to the trash'}, so ${notTrashed === 1 ? 'it was' : 'they were'} left in place.`
+      : ''
   ]
     .filter(Boolean)
     .join(' ')
@@ -66,6 +77,7 @@ function summary(results: ConvertResult[], subfolder: string | null): string {
  * @param props.folder - The chosen folder.
  * @param props.files - The files to convert.
  * @param props.about - What the first file holds.
+ * @param props.deletePermanently - True if the trash option deletes for good.
  * @param props.onBusyChange - Told when converting starts and ends.
  * @param props.onFinished - Called with the results when the user carries on.
  * @param props.onClose - Closes it without converting.
@@ -75,6 +87,7 @@ export function ConvertPanel({
   folder,
   files,
   about,
+  deletePermanently = false,
   onBusyChange,
   onFinished,
   onClose
@@ -94,7 +107,7 @@ export function ConvertPanel({
     format: format === 'mp3' ? 'mp3' : 'flac',
     level: parseLevel(level),
     mp3: parseMp3(mp3),
-    originals: originals === 'keep' ? 'keep' : 'subfolder',
+    originals: originals === 'keep' || originals === 'trash' ? originals : 'subfolder',
     subfolder
   }
   const badName = choices.originals === 'subfolder' && !isSafeFileName(subfolder.trim())
@@ -204,6 +217,29 @@ export function ConvertPanel({
           />
           Leave them where they are
         </label>
+        <label className="checkbox">
+          <input
+            type="radio"
+            name="convert-originals"
+            checked={choices.originals === 'trash'}
+            onChange={() => setOriginals('trash')}
+          />
+          {deletePermanently ? 'Delete them permanently' : 'Move them to the trash (Recycle Bin)'}
+        </label>
+        {choices.originals === 'trash' &&
+          (deletePermanently ? (
+            <p className="warning small">
+              Under WSL there’s no Recycle Bin for these files, so the originals that converted are
+              deleted and can’t be recovered.
+              {choices.format === 'mp3' && ' MP3 is lossy, so no lossless copy will be left.'}
+            </p>
+          ) : (
+            <p className={choices.format === 'mp3' ? 'warning small' : 'hint small'}>
+              {choices.format === 'mp3'
+                ? 'MP3 is lossy: once the trash is emptied, only the MP3 files are left.'
+                : 'Only originals that converted are moved; one that can’t go to the trash stays put.'}
+            </p>
+          ))}
       </fieldset>
 
       {state.kind === 'converting' && (
@@ -220,7 +256,11 @@ export function ConvertPanel({
       {state.kind === 'done' && (
         <div className={styles.results}>
           <p role="status" className={state.results.every((r) => r.ok) ? 'notice' : 'error'}>
-            {summary(state.results, choices.originals === 'subfolder' ? subfolder.trim() : null)}
+            {summary(
+              state.results,
+              choices.originals === 'subfolder' ? subfolder.trim() : null,
+              deletePermanently
+            )}
           </p>
           {state.results.some((r) => !r.ok) && (
             <ul aria-label="Files not converted" className={styles.failed}>

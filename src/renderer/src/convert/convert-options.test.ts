@@ -88,5 +88,8 @@ describe('toRequest', () => {
     expect(
       toRequest('/f', [shn('a.shn')], { ...choices, format: 'mp3', originals: 'keep' })
     ).toMatchObject({ output: { format: 'mp3', quality: 'v2' }, originals: { mode: 'keep' } })
+    expect(toRequest('/f', [shn('a.shn')], { ...choices, originals: 'trash' }).originals).toEqual({
+      mode: 'trash'
+    })
   })
 })

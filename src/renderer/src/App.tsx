@@ -246,6 +246,7 @@ export default function App(): React.JSX.Element {
                   folder={folders.folder.folder}
                   files={pending}
                   about={folders.folder.convertible?.about}
+                  deletePermanently={folders.folder.convertible?.deletePermanently}
                   onBusyChange={setWriting}
                   onFinished={(results) => void finishConversion(results)}
                 />
@@ -342,6 +343,7 @@ export default function App(): React.JSX.Element {
               folder={folders.folder.folder}
               files={pending}
               about={folders.folder.convertible?.about}
+              deletePermanently={folders.folder.convertible?.deletePermanently}
               onBusyChange={setWriting}
               onFinished={(results) => void finishConversion(results)}
               onClose={() => setConverting(false)}

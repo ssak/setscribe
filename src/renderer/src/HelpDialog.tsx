@@ -204,10 +204,13 @@ const CONTENT: Record<HelpTopic, React.JSX.Element> = {
         </li>
         <li>
           <strong>The originals</strong> can be moved into a subfolder (<code>shn</code> by
-          default), with copies of the folder’s text and checksum files, or left where they are.
-          Only files that converted are moved, and nothing is ever replaced. If the subfolder
-          already holds an identical copy (from an earlier conversion), the original is deleted
-          instead.
+          default), with copies of the folder’s text and checksum files, left where they are, or
+          moved to the trash (Recycle Bin). One that can’t go to the trash, as on some network
+          shares, stays put. After an MP3 conversion, emptying the trash leaves only the lossy
+          copies. Under WSL there’s no Recycle Bin for files on Windows drives, so this option reads{' '}
+          <em>Delete them permanently</em> and does just that. Only files that converted are moved,
+          and nothing is ever replaced. If the subfolder already holds an identical copy (from an
+          earlier conversion), the original is deleted instead.
         </li>
         <li>
           <strong>Afterwards</strong> the folder is read again and the new files show, ready to tag.

@@ -100,6 +100,40 @@ describe('ConvertPanel: choices', () => {
     )
   })
 
+  it('can move the originals to the trash, warning that MP3 is lossy', async () => {
+    const { user } = open()
+    mock.api.audio.convert.mockResolvedValue([])
+    await user.click(screen.getByRole('radio', { name: 'Move them to the trash (Recycle Bin)' }))
+    expect(screen.getByText(/one that can’t go to the trash stays put/)).toBeInTheDocument()
+    await user.click(screen.getByRole('radio', { name: 'MP3' }))
+    expect(screen.getByText(/MP3 is lossy/)).toHaveClass('warning')
+    await user.click(convertButton())
+    expect(mock.api.audio.convert).toHaveBeenCalledWith(
+      expect.objectContaining({ originals: { mode: 'trash' } })
+    )
+    expect(localStorage.getItem('setscribe.convert.originals')).toBe('"trash"')
+  })
+
+  it('says plainly when the originals would be deleted for good (WSL)', async () => {
+    const { user } = open({ deletePermanently: true })
+    await user.click(screen.getByRole('radio', { name: 'Delete them permanently' }))
+    const warning = screen.getByText(/no Recycle Bin for these files/)
+    expect(warning).toHaveClass('warning')
+    expect(warning).not.toHaveTextContent('MP3 is lossy')
+    await user.click(screen.getByRole('radio', { name: 'MP3' }))
+    expect(screen.getByText(/no Recycle Bin for these files/)).toHaveTextContent(
+      'MP3 is lossy, so no lossless copy will be left.'
+    )
+    mock.api.audio.convert.mockResolvedValue([
+      { file: 'd1t01.shn', ok: true, output: 'd1t01.mp3', trashed: true },
+      { file: 'd1t02.shn', ok: true, output: 'd1t02.mp3', notTrashed: 'EBUSY' }
+    ])
+    await user.click(convertButton())
+    expect(screen.getByRole('status')).toHaveTextContent(
+      '1 original deleted. 1 original couldn’t be deleted, so it was left in place.'
+    )
+  })
+
   it('won’t convert into a subfolder name that can’t be used', async () => {
     const { user } = open()
     await user.clear(screen.getByRole('textbox', { name: 'Subfolder name' }))
@@ -158,6 +192,37 @@ describe('ConvertPanel: converting', () => {
     )
     await user.click(screen.getByRole('button', { name: 'Show the converted files' }))
     expect(onFinished).toHaveBeenCalledWith(results)
+  })
+
+  it('says which originals went to the trash, and which couldn’t', async () => {
+    mock.api.audio.convert.mockResolvedValue([
+      { file: 'd1t01.shn', ok: true, output: 'd1t01.flac', checksum: 'none', trashed: true },
+      {
+        file: 'd1t02.shn',
+        ok: true,
+        output: 'd1t02.flac',
+        checksum: 'none',
+        notTrashed: 'No trash'
+      }
+    ])
+    const { user } = open()
+    await user.click(screen.getByRole('radio', { name: 'Move them to the trash (Recycle Bin)' }))
+    await user.click(convertButton())
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Converted 2 files. 1 original moved to the trash. 1 original couldn’t be moved to the trash, so it was left in place.'
+    )
+  })
+
+  it('says when several originals couldn’t go to the trash', async () => {
+    mock.api.audio.convert.mockResolvedValue([
+      { file: 'd1t01.shn', ok: true, output: 'd1t01.flac', notTrashed: 'No trash' },
+      { file: 'd1t02.shn', ok: true, output: 'd1t02.flac', notTrashed: 'No trash' }
+    ])
+    const { user } = open()
+    await user.click(convertButton())
+    expect(screen.getByRole('status')).toHaveTextContent(
+      '2 originals couldn’t be moved to the trash, so they were left in place.'
+    )
   })
 
   it('lists the files that didn’t convert', async () => {

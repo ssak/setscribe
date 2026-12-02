@@ -115,7 +115,12 @@ export interface AudioFolder {
   /** Text files in the folder that list a setlist (e.g. a taper's info file). */
   setlists?: SetlistFile[]
   /** Files SetScribe can't tag but can convert (SHN, APE…), with what the first one holds. */
-  convertible?: { files: ConvertibleFile[]; about?: AudioProbe }
+  convertible?: {
+    files: ConvertibleFile[]
+    about?: AudioProbe
+    /** Set where there's no real trash (WSL): the "trash" option deletes originals for good. */
+    deletePermanently?: boolean
+  }
 }
 
 /** Lossless formats that can be converted to FLAC or MP3. */
@@ -140,8 +145,9 @@ export type Mp3Quality = 'v0' | 'v2' | '320' | '256' | '192'
 export type ConvertOutput =
   { format: 'flac'; level: number } | { format: 'mp3'; quality: Mp3Quality }
 
-/** Where the original files go once converted. */
-export type ConvertOriginals = { mode: 'keep' } | { mode: 'subfolder'; name: string }
+/** Where the original files go once converted: left in place, a subfolder, or the trash. */
+export type ConvertOriginals =
+  { mode: 'keep' } | { mode: 'subfolder'; name: string } | { mode: 'trash' }
 
 export interface ConvertRequest {
   folder: string
@@ -161,6 +167,10 @@ export interface ConvertResult {
   checksum?: 'ok' | 'none'
   /** Set when the original was moved into the subfolder. */
   moved?: boolean
+  /** Set when the original was moved to the trash (Recycle Bin), or deleted where there's none. */
+  trashed?: boolean
+  /** Why the original couldn't be moved to the trash (or deleted), so was left in place. */
+  notTrashed?: string
 }
 
 /** One track listed in the text, in the order it's listed. */
