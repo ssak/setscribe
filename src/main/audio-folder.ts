@@ -1,7 +1,18 @@
 // The audio folder the user picked: scanning it, and writing tags into it.
 
 import { randomBytes } from 'node:crypto'
-import { copyFile, constants, lstat, mkdir, readdir, rename, rm, writeFile } from 'node:fs/promises'
+import {
+  copyFile,
+  constants,
+  lstat,
+  mkdir,
+  mkdtemp,
+  readdir,
+  rename,
+  rm,
+  writeFile
+} from 'node:fs/promises'
+import { tmpdir } from 'node:os'
 import { basename, dirname, extname, join } from 'node:path'
 import { app, dialog, shell, type BrowserWindow } from 'electron'
 import { parseNumbersFromName, parseTrackTags } from '../shared/audio-match'
@@ -10,10 +21,13 @@ import type { ConvertProgress, WriteProgress } from '../shared/ipc'
 import type {
   AudioFileInfo,
   AudioFolder,
+  AudioProbe,
   AudioRenameRequest,
   AudioRenameResult,
   AudioWriteRequest,
   AudioWriteResult,
+  ConvertibleFile,
+  ConvertOutput,
   ConvertRequest,
   ConvertResult,
   SetlistFile
@@ -26,6 +40,7 @@ import {
   pcmMd5,
   probeAudio
 } from './audio/convert'
+import { canReadAudioCds, CdReader } from './audio/cd-reader'
 import { CHECKSUM_EXTENSIONS, fileMd5, readChecksums, type Checksums } from './checksums'
 import { OutputFolderStore } from './output-folder'
 import { isWsl } from './platform'
@@ -63,6 +78,32 @@ async function hasCdaFiles(folder: string): Promise<boolean> {
   return entries.some((name) => extname(name).toLowerCase() === '.cda')
 }
 
+/** What every audio CD track holds. */
+const CD_AUDIO: AudioProbe = { sampleRate: 44100, channels: 2, bits: 16 }
+
+/**
+ * Checks whether a folder that can't be written to holds an audio CD's
+ * tracks, as Linux (WAV) and macOS (AIFF) show them.
+ *
+ * @param files - Its convertible files.
+ * @returns True if they're all WAV, AIFF or .cda tracks.
+ */
+function looksLikeAudioCd(files: ConvertibleFile[]): boolean {
+  return files.every((f) => f.format === 'wav' || f.format === 'aiff' || f.format === 'cda')
+}
+
+/**
+ * Says what a folder's first convertible file holds: CD audio for a .cda
+ * track, otherwise what ffmpeg reports.
+ *
+ * @param folder - The folder.
+ * @param file - The file.
+ * @returns What it holds, or null if that isn't known.
+ */
+async function describeFirst(folder: string, file: ConvertibleFile): Promise<AudioProbe | null> {
+  return file.format === 'cda' ? CD_AUDIO : probeAudio(join(folder, file.name))
+}
+
 /**
  * Reads every audio file in a folder: its format (from content, else
  * extension), codec, existing tags, and track/disc number (from tags, decoding
@@ -70,10 +111,11 @@ async function hasCdaFiles(folder: string): Promise<boolean> {
  * listed with an error instead.
  *
  * @param folder - Absolute path of the folder.
+ * @param audioCds - True if audio CD tracks (.cda) can be read here.
  * @returns The folder and its files in natural order.
  * @throws If the folder can't be listed.
  */
-export async function scanFolder(folder: string): Promise<AudioFolder> {
+export async function scanFolder(folder: string, audioCds = false): Promise<AudioFolder> {
   const names = await listAudioFiles(folder)
   const files = await Promise.all(
     names.map(async (name): Promise<AudioFileInfo> => {
@@ -110,7 +152,11 @@ export async function scanFolder(folder: string): Promise<AudioFolder> {
       }
     })
   )
-  const convertible = await listConvertibleFiles(folder)
+  const convertible = await listConvertibleFiles(folder, audioCds)
+  const readOnly = convertible.length > 0 && !(await isWritable(folder))
+  const audioCd =
+    (readOnly && looksLikeAudioCd(convertible)) ||
+    (files.length === 0 && (await hasCdaFiles(folder)))
   return {
     folder,
     files,
@@ -119,19 +165,30 @@ export async function scanFolder(folder: string): Promise<AudioFolder> {
       ? {
           convertible: {
             files: convertible,
-            ...(await probeAudio(join(folder, convertible[0].name)).then((about) =>
+            ...(await describeFirst(folder, convertible[0]).then((about) =>
               about ? { about } : {}
             )),
-            ...((await isWritable(folder)) ? {} : { readOnly: true })
+            ...(readOnly ? { readOnly: true } : {})
           }
         }
       : {}),
-    ...(files.length === 0 && (await hasCdaFiles(folder)) ? { audioCd: true } : {})
+    ...(audioCd ? { audioCd: true } : {})
   }
 }
 
-/** Files copied into the subfolder with the originals: the text and checksum files. */
-const COMPANION_EXTENSIONS = new Set(['.txt', '.ffp', ...CHECKSUM_EXTENSIONS])
+/**
+ * Files copied with the originals, or from a CD with the new files: the text
+ * files (info files, often named after the shnid), checksums, rip logs and cue sheets.
+ */
+const COMPANION_EXTENSIONS = new Set([
+  '.txt',
+  '.nfo',
+  '.log',
+  '.cue',
+  '.ffp',
+  '.sfv',
+  ...CHECKSUM_EXTENSIONS
+])
 
 /**
  * Copies a folder's text and checksum files into another folder, never
@@ -194,13 +251,15 @@ export class AudioFolderSession {
    *   WSL, where the trash for a Windows drive is a hidden folder on it, not the Recycle Bin.
    * @param trash - Moves a file to the trash (Recycle Bin), or deletes it when `permanent`.
    * @param output - Where files converted from a folder that can't be written to are saved.
+   * @param cd - Reads audio CD tracks (.cda), or null where they can't be read (not Windows or WSL).
    */
   constructor(
     private readonly recent: RecentFolders = new RecentFolders(null),
     private readonly permanent: boolean = isWsl(),
     private readonly trash: (path: string) => Promise<void> = (path) =>
       permanent ? rm(path) : shell.trashItem(path),
-    private readonly output: OutputFolderStore = new OutputFolderStore(null)
+    private readonly output: OutputFolderStore = new OutputFolderStore(null),
+    private readonly cd: CdReader | null = canReadAudioCds() ? new CdReader() : null
   ) {}
 
   /**
@@ -314,7 +373,7 @@ export class AudioFolderSession {
    * @returns What it holds.
    */
   private async scan(folder: string): Promise<AudioFolder> {
-    const scanned = await scanFolder(folder)
+    const scanned = await scanFolder(folder, this.cd !== null)
     if (this.permanent && scanned.convertible) scanned.convertible.deletePermanently = true
     return scanned
   }
@@ -406,8 +465,38 @@ export class AudioFolderSession {
   }
 
   /**
+   * Rips an audio CD track (.cda) to a WAV file in a temporary folder, then
+   * converts that, checking the result against the audio read from the disc.
+   *
+   * @param folder - The CD folder.
+   * @param file - The track's .cda file.
+   * @param output - FLAC or MP3, and how.
+   * @param into - The folder the new file goes in.
+   * @param signal - Cancels it.
+   * @returns The new file's name.
+   * @throws If the track can't be read or converted.
+   */
+  private async ripTrack(
+    folder: string,
+    file: string,
+    output: ConvertOutput,
+    into: string,
+    signal: AbortSignal
+  ): Promise<string> {
+    const temp = await mkdtemp(join(tmpdir(), 'setscribe-rip-'))
+    try {
+      const wav = `${file.slice(0, -extname(file).length)}.wav`
+      const md5 = await this.cd!.rip(join(folder, file), join(temp, wav), signal)
+      return await convertFile(temp, wav, output, { sourceMd5: md5, bits: 16, signal, into })
+    } finally {
+      await rm(temp, { recursive: true, force: true })
+    }
+  }
+
+  /**
    * Converts files in the chosen folder to FLAC or MP3, one at a time,
-   * checking each against the folder's checksum files first. Then the
+   * checking each against the folder's checksum files first. Audio CD tracks
+   * (.cda) are ripped first. Then the
    * originals that converted are moved into a subfolder (with copies of the
    * text and checksum files), moved to the trash, or left in place.
    *
@@ -436,7 +525,9 @@ export class AudioFolderSession {
     const results: ConvertResult[] = []
     const total = request.files.length
     try {
-      const available = new Set((await listConvertibleFiles(folder)).map((f) => f.name))
+      const available = new Map(
+        (await listConvertibleFiles(folder, this.cd !== null)).map((f) => [f.name, f.format])
+      )
       const unknown = request.files.find((f) => !available.has(f))
       if (unknown) {
         throw new Error(`"${unknown}" isn’t a file that can be converted in this folder.`)
@@ -461,6 +552,17 @@ export class AudioFolderSession {
       for (const [i, file] of request.files.entries()) {
         onProgress({ done: i, total, file })
         try {
+          if (available.get(file) === 'cda') {
+            const output = await this.ripTrack(
+              folder,
+              file,
+              request.output,
+              into ?? folder,
+              controller.signal
+            )
+            results.push({ file, ok: true, output, checksum: 'none' })
+            continue
+          }
           const bits = (await probeAudio(join(folder, file)))?.bits
           const { listed, pcm } = await checkSource(folder, file, sums, bits, controller.signal)
           const output = await convertFile(folder, file, request.output, {

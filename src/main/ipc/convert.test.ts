@@ -9,6 +9,8 @@ import { describe, expect, it } from 'vitest'
 import { makeFlac } from '../test-utils/flac-fixture'
 import { makeShn, makeWav, pcmBytes, tone } from '../test-utils/shn-fixture'
 import { AudioFolderSession } from '../audio-folder'
+import { CdReader, SECTOR_BYTES, type ReadSectors } from '../audio/cd-reader'
+import { pcmMd5 } from '../audio/convert'
 import type { ApiKeyStore } from '../api-key'
 import type { EtreeService } from '../etree'
 import type { SetlistService } from '../setlistfm'
@@ -318,6 +320,9 @@ describe('converting from a CD (a folder that can’t be written to)', () => {
     await writeFile(join(cd, 'd1t01.wav'), makeWav(samples))
     await writeFile(join(cd, 'd1t02.wav'), makeWav(samples))
     await writeFile(join(cd, 'gd77-05-08.txt'), 'setlist')
+    await writeFile(join(cd, 'gd77-05-08.12345.nfo'), 'info')
+    await writeFile(join(cd, 'gd77-05-08.cue'), 'cue')
+    await writeFile(join(cd, 'cover.jpg'), 'jpg')
     await chmod(cd, 0o555)
     try {
       await test(cd)
@@ -354,6 +359,7 @@ describe('converting from a CD (a folder that can’t be written to)', () => {
     await withCd(async (cd) => {
       const folder = await open(cd)
       expect(folder.convertible).toMatchObject({ readOnly: true })
+      expect(folder).toMatchObject({ audioCd: true })
       expect(await readdir(cd)).not.toContain(expect.stringMatching(/^\.setscribe/))
     })
   })
@@ -405,9 +411,18 @@ describe('converting from a CD (a folder that can’t be written to)', () => {
         expect((await readdir(saved)).sort()).toEqual([
           'd1t01.flac',
           'd1t02.flac',
+          'gd77-05-08.12345.nfo',
+          'gd77-05-08.cue',
           'gd77-05-08.txt'
         ])
-        expect((await readdir(cd)).sort()).toEqual(['d1t01.wav', 'd1t02.wav', 'gd77-05-08.txt'])
+        expect((await readdir(cd)).sort()).toEqual([
+          'cover.jpg',
+          'd1t01.wav',
+          'd1t02.wav',
+          'gd77-05-08.12345.nfo',
+          'gd77-05-08.cue',
+          'gd77-05-08.txt'
+        ])
         const now = (await invoke('audio:rescan')) as { folder: string; files: unknown[] }
         expect(now.folder).toBe(saved)
         expect(now.files).toHaveLength(2)
@@ -450,9 +465,98 @@ describe('converting from a CD (a folder that can’t be written to)', () => {
 })
 
 describe('an audio CD as Windows shows it', () => {
-  it('is recognised by its .cda files', async () => {
+  // Two sectors: 588 stereo frames each.
+  const samples = tone(588 * 2)
+  const audio = pcmBytes(samples)
+
+  /**
+   * Builds a .cda placeholder for a track of the given sectors.
+   *
+   * @param track - The track number.
+   * @param start - Its first sector.
+   * @param length - Its length in sectors.
+   * @returns The file's bytes.
+   */
+  function cda(track: number, start: number, length: number): Buffer {
+    const b = Buffer.alloc(44)
+    b.write('RIFFxxxxCDDAfmt ', 0, 'latin1')
+    b.writeUInt16LE(track, 22)
+    b.writeUInt32LE(start, 28)
+    b.writeUInt32LE(length, 32)
+    return b
+  }
+
+  /**
+   * Uses a folder session whose CD reader reads a fake disc: each track's
+   * sectors are the same tone, except those listed as unreadable.
+   *
+   * @param unreadable - Tracks (by first sector) whose reads fail.
+   */
+  function useFakeDisc(unreadable: number[] = []): void {
+    const read: ReadSectors = async (_drive, start, count, sink) => {
+      if (unreadable.includes(start)) throw new Error('The disc couldn’t be read at sector 9.')
+      expect(count * SECTOR_BYTES).toBe(audio.length)
+      sink(audio)
+    }
+    registerIpcHandlers({
+      setlist: m.setlist as unknown as SetlistService,
+      etree: m.etree as unknown as EtreeService,
+      folders: new AudioFolderSession(
+        undefined,
+        false,
+        undefined,
+        undefined,
+        new CdReader(read, () => 'F:')
+      ),
+      keys: m.keys as unknown as ApiKeyStore,
+      verifyKey: m.verifyKey
+    })
+  }
+
+  const sectors = audio.length / SECTOR_BYTES
+
+  it('lists the tracks as CD audio where they can be read', async () => {
+    useFakeDisc()
+    await writeFile(join(dir, 'Track02.cda'), cda(2, sectors, sectors))
+    await writeFile(join(dir, 'Track01.cda'), cda(1, 0, sectors))
+    expect(await pickFolder()).toMatchObject({
+      audioCd: true,
+      convertible: {
+        files: [
+          { name: 'Track01.cda', format: 'cda' },
+          { name: 'Track02.cda', format: 'cda' }
+        ],
+        about: { sampleRate: 44100, channels: 2, bits: 16 }
+      }
+    })
+  })
+
+  it('rips each track and converts it, checked against the audio read', async () => {
+    useFakeDisc([sectors])
+    await writeFile(join(dir, 'Track01.cda'), cda(1, 0, sectors))
+    await writeFile(join(dir, 'Track02.cda'), cda(2, sectors, sectors))
+    await pickFolder()
+    const results = await invoke('audio:convert', {
+      folder: dir,
+      files: ['Track01.cda', 'Track02.cda'],
+      output: { format: 'flac', level: 5 },
+      originals: { mode: 'keep' }
+    })
+    expect(results).toEqual([
+      { file: 'Track01.cda', ok: true, output: 'Track01.flac', checksum: 'none' },
+      { file: 'Track02.cda', ok: false, error: 'The disc couldn’t be read at sector 9.' }
+    ])
+    expect((await readdir(dir)).sort()).toEqual(['Track01.cda', 'Track01.flac', 'Track02.cda'])
+    expect(await pcmMd5(join(dir, 'Track01.flac'))).toBe(
+      createHash('md5').update(audio).digest('hex')
+    )
+  })
+
+  it('is recognised by its .cda files where they can’t be read', async () => {
     await writeFile(join(dir, 'Track01.cda'), 'x')
-    expect(await pickFolder()).toMatchObject({ audioCd: true })
+    const folder = await pickFolder()
+    expect(folder).toMatchObject({ audioCd: true })
+    expect(folder).not.toHaveProperty('convertible')
   })
 
   it('isn’t flagged for an ordinary folder', async () => {

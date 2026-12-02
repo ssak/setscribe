@@ -352,3 +352,40 @@ describe('ConvertPanel: from a CD (a folder that can’t be written to)', () => 
     expect(screen.queryByText('/music')).toBeNull()
   })
 })
+
+describe('ConvertPanel: an audio CD', () => {
+  const tracks: ConvertibleFile[] = [
+    { name: 'Track01.cda', format: 'cda' },
+    { name: 'Track02.cda', format: 'cda' }
+  ]
+
+  it('speaks of ripping tracks, and says how each track is read', async () => {
+    mock.api.audio.outputFolder.mockResolvedValue('/music')
+    const reply = deferred<unknown[]>()
+    mock.api.audio.convert.mockReturnValue(reply.promise as never)
+    const { user } = open({ folder: 'F:\\', files: tracks, readOnly: true, audioCd: true })
+    expect(screen.getByText('2 CD tracks')).toBeInTheDocument()
+    expect(screen.getByText(/once they’re ripped/)).toBeInTheDocument()
+    expect(screen.getByText(/Each track is read twice/)).toBeInTheDocument()
+    expect(await screen.findByText('/music')).toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: 'Folder name' })).toHaveValue('CD')
+    await user.click(screen.getByRole('button', { name: 'Rip 2 tracks' }))
+    act(() => mock.emitConvertProgress({ done: 0, total: 2, file: 'Track01.cda' }))
+    expect(screen.getByRole('status')).toHaveTextContent('Ripping Track01.cda (1 of 2)…')
+    await act(async () =>
+      reply.resolve([
+        { file: 'Track01.cda', ok: true, output: 'Track01.flac', checksum: 'none' },
+        { file: 'Track02.cda', ok: false, error: 'The disc couldn’t be read.' }
+      ])
+    )
+    expect(screen.getAllByRole('status')[0]).toHaveTextContent(
+      'Ripped 1 of 2 tracks. Saved in CD/.'
+    )
+  })
+
+  it('doesn’t mention reading twice for a CD’s WAV or AIFF tracks', () => {
+    open({ readOnly: true, audioCd: true })
+    expect(screen.getByRole('button', { name: 'Rip 2 tracks' })).toBeInTheDocument()
+    expect(screen.queryByText(/Each track is read twice/)).toBeNull()
+  })
+})

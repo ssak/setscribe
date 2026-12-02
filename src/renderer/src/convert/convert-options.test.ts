@@ -45,6 +45,12 @@ describe('defaultSubfolder', () => {
 })
 
 describe('describeFiles', () => {
+  it('counts an audio CD’s tracks', () => {
+    const track = (name: string): ConvertibleFile => ({ name, format: 'cda' })
+    expect(describeFiles([track('Track01.cda')])).toBe('1 CD track')
+    expect(describeFiles([track('Track01.cda'), shn('a.shn')])).toBe('1 CD and 1 SHN files')
+  })
+
   it('counts the files by format', () => {
     expect(describeFiles([shn('a.shn')])).toBe('1 SHN file')
     expect(describeFiles([shn('a.shn'), shn('b.shn')])).toBe('2 SHN files')

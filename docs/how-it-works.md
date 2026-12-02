@@ -136,9 +136,14 @@ SHN, APE, WavPack, WAV and AIFF files are converted to FLAC or MP3 with the bund
 
 - **The output folder** is chosen with the system dialog and kept in `output-folder.json` in the user-data folder. The page only ever sends a folder _name_; the main process joins it to the remembered path, so it can't write anywhere else.
 - **The folder name** starts as the CD folder's name. For a whole drive (`D:\`, `/mnt/d`, GVFS's `cdda:host=sr0`) it's the first text file's name without its extension, else `CD`.
-- The new files and copies of the text and checksum files go to `<output>/<name>/` (created if needed; files already there are never replaced). The originals are left alone.
+- The new files and copies of the text, info and checksum files (`.txt`, often named after the shnid, `.nfo`, `.log`, `.cue`, `.ffp`, `.sfv`, `.md5`, `.st5`) go to `<output>/<name>/` (created if needed; files already there are never replaced). The originals are left alone.
 - If any file converted, that folder becomes the chosen one and joins the recent list, so the usual step after converting (tags from a text file, or the search filled in from the name) runs on it.
-- **Audio CDs:** Linux (GVFS) shows the tracks as WAV files and macOS as AIFF, so they convert like any other. Windows (and WSL, which sees the drive through Windows) shows only `.cda` placeholders with no audio; such a folder is recognised and the app says it can't read it yet.
+- **Audio CDs:** a folder that can't be written to and holds only WAV, AIFF or `.cda` tracks is treated as an audio CD, and the panel speaks of ripping it (_Rip the CD to FLAC or MP3_, _Rip 11 tracks_). Linux (GVFS) shows the tracks as WAV files and macOS as AIFF, so they convert like any other.
+- **Windows `.cda` tracks** ([`cd-reader.ts`](../src/main/audio/cd-reader.ts)) hold no audio, only where the track lies: each is a 44-byte RIFF `CDDA` file with the track number, first sector and length. SetScribe reads those sectors itself through Windows' CD driver: a short PowerShell script (Windows PowerShell 5.1, built in) compiles a few lines of C# that open `\\.\F:` and call `DeviceIoControl` with `IOCTL_CDROM_RAW_READ`, 20 sectors of 2,352 bytes at a time, retrying each up to five times, and write the raw audio to standard output. Nothing is bundled.
+  - Each track is read twice and hashed; it's kept only if both reads match, otherwise a third read must match one of them. The audio is saved as a WAV file in a temporary folder and converted like any other, and a FLAC result must decode to the audio read from the disc.
+  - It's about 5–6× real time on a typical drive, so with two reads a full CD takes around half an hour. There's no drive offset correction or AccurateRip check.
+  - Under WSL the same script runs through `powershell.exe`, with the drive letter taken from the path (`/mnt/f` is `F:`). WSL doesn't mount CD drives by itself: mount it first with `sudo mount -t drvfs F: /mnt/f`.
+  - Elsewhere (copied `.cda` files on Linux or macOS) the folder is recognised and the app says it can rip them only on Windows.
 
 ## Playing a track
 

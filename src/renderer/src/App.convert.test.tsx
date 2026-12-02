@@ -102,10 +102,26 @@ describe('App: converting SHN and other formats', () => {
     expect(screen.queryByRole('region', { name: 'Convert files' })).toBeNull()
   })
 
-  it('says an audio CD on Windows can’t be read yet', async () => {
+  it('says .cda tracks can only be ripped on Windows when they can’t be read here', async () => {
     const user = start()
-    await choose(user, { folder: 'D:\\', files: [], audioCd: true })
-    expect(screen.getByText(/This is an audio CD/)).toBeInTheDocument()
+    await choose(user, { folder: '/music/copied', files: [], audioCd: true })
+    expect(screen.getByText(/SetScribe can rip them only on Windows/)).toBeInTheDocument()
+  })
+
+  it('offers to rip an audio CD', async () => {
+    const user = start()
+    mock.api.audio.outputFolder.mockResolvedValue('/music')
+    await choose(user, {
+      folder: 'F:\\',
+      files: [],
+      audioCd: true,
+      convertible: { files: [{ name: 'Track01.cda', format: 'cda' }], readOnly: true }
+    })
+    const panel = screen.getByRole('region', { name: 'Convert files' })
+    expect(
+      within(panel).getByRole('heading', { name: /Rip the CD to FLAC or MP3/ })
+    ).toBeInTheDocument()
+    expect(within(panel).getByRole('button', { name: 'Rip 1 track' })).toBeInTheDocument()
   })
 
   it('saves files from a CD elsewhere, then opens that folder with the search filled in from it', async () => {

@@ -36,6 +36,7 @@ src/
       detect.ts              folder listing and content-based format detection
       flac.ts                FLAC Vorbis comments
       convert.ts             SHN, APE, WavPack, WAV, AIFF → FLAC or MP3 with the bundled ffmpeg
+      cd-reader.ts           audio CD tracks (.cda) on Windows/WSL: sectors read via PowerShell, read twice, WAV
       id3.ts                 MP3 and AAC (ID3v2)
       mp4.ts                 M4A/MP4 (AAC, ALAC) and the udta/chunk-offset fix
       taglib.ts              shared node-taglib-sharp plumbing (write to copy, verify)

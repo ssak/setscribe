@@ -122,11 +122,12 @@ beforeEach(async () => {
   const { registerIpcHandlers } = await import('../ipc')
   const { AudioFolderSession } = await import('../audio-folder')
   // A fresh folder session per test, so the chosen folder doesn't leak between tests,
-  // with a real trash (not WSL's permanent delete) whatever system the tests run on.
+  // with a real trash (not WSL's permanent delete) and no audio CD reader, whatever
+  // system the tests run on.
   registerIpcHandlers({
     setlist: m.setlist as unknown as SetlistService,
     etree: m.etree as unknown as EtreeService,
-    folders: new AudioFolderSession(undefined, false),
+    folders: new AudioFolderSession(undefined, false, undefined, undefined, null),
     keys: m.keys as unknown as ApiKeyStore,
     verifyKey: m.verifyKey
   })

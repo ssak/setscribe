@@ -135,12 +135,15 @@ export interface AudioFolder {
     /** Set when the folder can't be written to (a CD): the files are saved in another folder. */
     readOnly?: boolean
   }
-  /** Set when the folder is an audio CD as Windows shows it (.cda files), which can't be read. */
+  /**
+   * Set when the folder is an audio CD: Windows' .cda tracks, or a CD's WAV or
+   * AIFF tracks (Linux, macOS). Without `convertible`, it can't be read here.
+   */
   audioCd?: boolean
 }
 
-/** Lossless formats that can be converted to FLAC or MP3. */
-export type ConvertibleFormat = 'shn' | 'ape' | 'wavpack' | 'wav' | 'aiff'
+/** Lossless formats that can be converted to FLAC or MP3; "cda" is an audio CD track on Windows. */
+export type ConvertibleFormat = 'shn' | 'ape' | 'wavpack' | 'wav' | 'aiff' | 'cda'
 
 export interface ConvertibleFile {
   name: string

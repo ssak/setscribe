@@ -30,6 +30,8 @@ interface Props {
   deletePermanently?: boolean
   /** True when the folder can't be written to (a CD): the new files are saved elsewhere. */
   readOnly?: boolean
+  /** True when the folder is an audio CD: the panel speaks of ripping it. */
+  audioCd?: boolean
   /** The folder's text files, the likeliest setlist first (to name the folder saved to). */
   textFiles?: string[]
   /** Told when converting starts and ends. */
@@ -50,13 +52,17 @@ const LEVELS = Array.from({ length: 9 }, (_, n) => n)
  * @param subfolder - Where the originals were to go, if anywhere.
  * @param permanent - True if originals were deleted rather than put in the trash.
  * @param savedIn - The folder the new files were saved in, when not beside the originals.
+ * @param verb - "Converted", or "Ripped" for an audio CD.
+ * @param unit - "file", or "track" for an audio CD.
  * @returns The sentences.
  */
 function summary(
   results: ConvertResult[],
   subfolder: string | null,
   permanent: boolean,
-  savedIn: string | null
+  savedIn: string | null,
+  verb: string,
+  unit: string
 ): string {
   const ok = results.filter((r) => r.ok)
   const checked = ok.filter((r) => r.checksum === 'ok').length
@@ -65,8 +71,8 @@ function summary(
   const notTrashed = ok.filter((r) => r.notTrashed).length
   return [
     ok.length === results.length
-      ? `Converted ${plural(ok.length, 'file')}.`
-      : `Converted ${ok.length} of ${plural(results.length, 'file')}.`,
+      ? `${verb} ${plural(ok.length, unit)}.`
+      : `${verb} ${ok.length} of ${plural(results.length, unit)}.`,
     checked > 0 ? `${checked} matched the folder’s checksums.` : '',
     savedIn && ok.length > 0 ? `Saved in ${savedIn}/.` : '',
     subfolder && moved > 0 ? `${plural(moved, 'original')} moved to ${subfolder}/.` : '',
@@ -93,6 +99,7 @@ function summary(
  * @param props.about - What the first file holds.
  * @param props.deletePermanently - True if the trash option deletes for good.
  * @param props.readOnly - True if the folder can't be written to (a CD).
+ * @param props.audioCd - True if the folder is an audio CD.
  * @param props.textFiles - The folder's text files, the likeliest setlist first.
  * @param props.onBusyChange - Told when converting starts and ends.
  * @param props.onFinished - Called with the results when the user carries on.
@@ -105,6 +112,7 @@ export function ConvertPanel({
   about,
   deletePermanently = false,
   readOnly = false,
+  audioCd = false,
   textFiles = [],
   onBusyChange,
   onFinished,
@@ -167,14 +175,25 @@ export function ConvertPanel({
     (choices.originals === 'copy' && !isSafeFileName(saveAs.trim()))
   const busy = state.kind === 'converting'
   const finished = state.kind === 'done'
+  const unit = audioCd ? 'track' : 'file'
+  const fromDisc = files.some((f) => f.format === 'cda')
 
   return (
     <div className={styles.convert}>
       <p className={styles.found}>
         <strong>{describeFiles(files)}</strong>
         {about && <span className="muted"> · {describeProbe(about)}</span>}
-        <span className="muted"> — SetScribe can play and tag them once they’re converted.</span>
+        <span className="muted">
+          {' '}
+          — SetScribe can play and tag them once they’re {audioCd ? 'ripped' : 'converted'}.
+        </span>
       </p>
+      {fromDisc && (
+        <p className="hint small">
+          Each track is read twice and kept only if both reads match, so a scratched track may fail.
+          A whole CD takes about half an hour.
+        </p>
+      )}
 
       <fieldset className={`plain ${styles.group}`} disabled={busy || finished}>
         <legend>Convert to</legend>
@@ -343,7 +362,7 @@ export function ConvertPanel({
           <span>
             {converter.cancelling
               ? 'Cancelling…'
-              : `Converting ${state.file ? `${state.file} ` : ''}(${Math.min(state.done + 1, state.total)} of ${state.total})…`}
+              : `${audioCd ? 'Ripping' : 'Converting'} ${state.file ? `${state.file} ` : ''}(${Math.min(state.done + 1, state.total)} of ${state.total})…`}
           </span>
         </div>
       )}
@@ -355,7 +374,9 @@ export function ConvertPanel({
               state.results,
               choices.originals === 'subfolder' ? subfolder.trim() : null,
               deletePermanently,
-              choices.originals === 'copy' ? saveAs.trim() : null
+              choices.originals === 'copy' ? saveAs.trim() : null,
+              audioCd ? 'Ripped' : 'Converted',
+              unit
             )}
           </p>
           {state.results.some((r) => !r.ok) && (
@@ -389,7 +410,7 @@ export function ConvertPanel({
               disabled={badName || (readOnly && !output)}
               onClick={() => void converter.convert(toRequest(folder, files, choices))}
             >
-              Convert {plural(files.length, 'file')}
+              {audioCd ? 'Rip' : 'Convert'} {plural(files.length, unit)}
             </button>
             {onClose && (
               <button type="button" onClick={onClose}>
