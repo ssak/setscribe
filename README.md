@@ -200,7 +200,7 @@ More detail lives in [`docs/`](docs/):
 
 ## Testing
 
-There are about 1,070 Vitest unit tests. `npm run coverage` reports coverage and fails below 100% of lines and functions, 99% of statements or 98% of branches.
+There are about 1,070 Vitest unit tests. `npm run coverage` reports coverage and fails below 95% of lines, functions, statements or branches.
 
 - **Shared logic and the main process** run in Node. The audio tests build small but valid FLAC, MP3, ADTS-AAC and M4A files (AAC and ALAC, with the movie header first or last, 64-bit offsets, and existing tags). They write to them, read the tags back, and check that the audio bytes and chunk offsets are intact and that failures leave files unchanged.
 - **Electron** (dialogs, IPC, `net.fetch`) is mocked, and the setlist.fm and etree clients take their fetch function as an option, so tests need no network or API key.
