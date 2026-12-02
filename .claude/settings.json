@@ -1,0 +1,13 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npm run typecheck)",
+      "Bash(npx eslint .)",
+      "Bash(npm run lint)",
+      "Bash(npm test)",
+      "Bash(npx tsc --noEmit -p tsconfig.web.json)",
+      "Bash(npx tsc --noEmit -p tsconfig.node.json)",
+      "Bash(npm run coverage)"
+    ]
+  }
+}
