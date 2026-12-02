@@ -306,6 +306,7 @@ export default function App(): React.JSX.Element {
             key={finder.key}
             initial={finder.initial}
             note={finder.note}
+            hasKey={Boolean(apiKey.status?.source)}
             onOpen={(found) => {
               openShow(found)
               setFinding(false)

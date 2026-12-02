@@ -50,6 +50,8 @@ let mock: ReturnType<typeof mockApi>
 beforeEach(() => {
   mock = mockApi()
   localStorage.clear()
+  // These tests search setlist.fm (etree's search is tested in ShowFinder.test).
+  localStorage.setItem('setscribe.search', JSON.stringify('setlistfm'))
 })
 
 const GD = { mbid: '6faa7ca7-0d99-4a5e-bfa6-1fd5037520c6', name: 'Grateful Dead' }
@@ -77,7 +79,7 @@ function nextShow(result: LookupResult): void {
 
 const sourceBar = (): HTMLElement =>
   screen.getByRole('region', { name: 'Where the new tags come from' })
-const finder = (): HTMLElement => screen.getByRole('dialog', { name: 'Search setlist.fm' })
+const finder = (): HTMLElement => screen.getByRole('dialog', { name: 'Find the show' })
 
 /**
  * Opens the setlist.fm search, from wherever it's offered.
@@ -87,7 +89,7 @@ const finder = (): HTMLElement => screen.getByRole('dialog', { name: 'Search set
 async function openSearch(user: User): Promise<void> {
   const change = screen.queryByText('Change source')
   if (change) await user.click(change)
-  await user.click(screen.getByRole('button', { name: /^Search setlist.fm/ }))
+  await user.click(screen.getByRole('button', { name: /^Find the show/ }))
 }
 
 /**
@@ -143,7 +145,7 @@ describe('App: before a folder is opened', () => {
     // The header's button is the only one that chooses a folder.
     expect(screen.getAllByRole('button', { name: /folder…$/ })).toHaveLength(1)
     // Searching needs a folder to tag.
-    expect(screen.queryByRole('button', { name: /Search setlist.fm/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /Find the show/ })).toBeNull()
     expect(screen.queryByRole('table', { name: 'Tracks' })).toBeNull()
   })
 })
@@ -264,11 +266,11 @@ describe('App: searching setlist.fm', () => {
     await user.clear(within(finder()).getByLabelText('Band'))
     await user.type(within(finder()).getByLabelText('Band'), 'Phish')
     await user.click(within(finder()).getByRole('button', { name: 'Close' }))
-    expect(screen.queryByRole('dialog', { name: 'Search setlist.fm' })).toBeNull()
+    expect(screen.queryByRole('dialog', { name: 'Find the show' })).toBeNull()
     await openSearch(user)
     expect(within(finder()).getByLabelText('Band')).toHaveValue('Phish')
     fireEvent(finder(), new Event('cancel', { cancelable: true }))
-    expect(screen.queryByRole('dialog', { name: 'Search setlist.fm' })).toBeNull()
+    expect(screen.queryByRole('dialog', { name: 'Find the show' })).toBeNull()
   })
 
   it('opens nothing until a show is chosen when several match', async () => {
@@ -538,11 +540,16 @@ describe('setlist.fm API key', () => {
     expect(keyDialog()).toBeNull()
   })
 
-  it('asks at startup when there is no key, and saves one', async () => {
+  it('doesn’t ask at startup without a key, only when a setlist.fm search needs one, and saves it', async () => {
     mock.api.key.status.mockResolvedValueOnce({ source: null, encrypted: false })
     mock.api.key.save.mockResolvedValueOnce({ source: 'saved', encrypted: true })
     const user = userEvent.setup()
     render(<App />)
+    await waitFor(() => expect(mock.api.key.status).toHaveBeenCalled())
+    await act(async () => {})
+    expect(keyDialog()).toBeNull()
+    // A setlist.fm search without a key: the main process asks for one.
+    act(() => mock.emitKeyNeeded('missing'))
     expect(await screen.findByRole('dialog', { name: 'setlist.fm API key' })).toBeInTheDocument()
     await user.type(screen.getByLabelText('API key'), 'abc-123{Enter}')
     await waitFor(() => expect(keyDialog()).toBeNull())
@@ -696,7 +703,7 @@ describe('App: converting SHN and other formats', () => {
     await waitFor(() => expect(sourceBar()).toHaveTextContent('from gd84-12-29.txt'))
     // No file chooser: the text file was opened straight away, and the search stays closed.
     expect(mock.api.audio.pickSetlist).not.toHaveBeenCalled()
-    expect(screen.queryByRole('dialog', { name: 'Search setlist.fm' })).toBeNull()
+    expect(screen.queryByRole('dialog', { name: 'Find the show' })).toBeNull()
     expect(screen.getByLabelText('Title of track 1')).toHaveValue('Shakedown Street')
     expect(screen.getByLabelText('Title of track 2')).toHaveValue('Mama Tried')
     expect(screen.getByLabelText('Shared album')).toHaveValue(
@@ -729,7 +736,7 @@ describe('App: converting SHN and other formats', () => {
     mock.api.audio.rescan.mockResolvedValueOnce(converted)
     await user.click(screen.getByRole('button', { name: 'Close' }))
     expect(await screen.findByLabelText('Title of track 1')).toHaveValue('Bertha')
-    expect(screen.queryByRole('dialog', { name: 'Search setlist.fm' })).toBeNull()
+    expect(screen.queryByRole('dialog', { name: 'Find the show' })).toBeNull()
   })
 
   it('notes SHN files beside other audio, and converts them in a dialog', async () => {

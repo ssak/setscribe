@@ -51,6 +51,16 @@ Electron runs two kinds of process, and this app keeps privileged work in the ma
 - **Networking:** requests go through Electron's `net.fetch` (Chromium networking). That means IPv4/IPv6 fallback, system proxies and a 15-second timeout. It sends `Accept-Language: en`, because setlist.fm rejects locales such as `en-US` with _406_.
 - **Errors:** 404 means "no results". Other errors become plain-language messages (bad key, rate-limited, offline, timed out, setlist.fm down).
 
+### etreedb.org ([`src/main/etree/`](../src/main/etree/))
+
+**Search on** in the search chooses etree, setlist.fm or both (remembered; without a setlist.fm key it starts on etree, and "both" searches etree alone). etree needs no key: queries are GraphQL `POST`s to `https://graphql.etreedb.org/`, with the same timeout and plain-language errors as setlist.fm.
+
+- **Band:** `artists(filter: { name: { contains } })`, case-insensitive; picked automatically when exactly one band has that exact name, otherwise you choose (exact names first).
+- **Dates:** etree keeps them as `mm/dd/yy` beside a `year`; a full date asks for that pair, a month for `year` plus a date starting `mm/`.
+- **Years:** the first and last years with dated shows. Undated entries sit under a placeholder year (dozens of `??/??/39` for the Grateful Dead), so a year whose entries are all undated is stepped past. Each year's count is `totalCount` of one query.
+- **Set lists:** a performance's `set1`–`set3` are text, one song per line (with HTML entities such as `&gt;`) or separated by commas; `>` segues split songs, `E:` labels and note marks are dropped, and each set is a disc.
+- **Both:** the band is found on each source and the shows listed together by date, each marked _etree_ or _setlist.fm_; a source that fails is left out if the other answers.
+
 ## 2. Album title ([`src/shared/album-title.ts`](../src/shared/album-title.ts))
 
 - **Format:** `yyyy-mm-dd Venue - City, State`, e.g. `1977-05-08 Barton Hall, Cornell University - Ithaca, NY`.

@@ -44,3 +44,19 @@ form.lookup button {
   font-size: 1rem;
   margin: 1.5rem 0 0.75rem;
 }
+
+/* Where to search: etree, setlist.fm or both. */
+.sources {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 1rem;
+  margin-bottom: 0.75rem;
+}
+
+.sources legend {
+  float: left;
+  margin-right: 0.25rem;
+  font-size: 0.85rem;
+  color: var(--muted);
+}

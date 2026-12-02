@@ -1,9 +1,15 @@
 // Types shared by the main process and the renderer.
 
 /** A band as setlist.fm knows it. */
+/** Where shows are looked up: setlist.fm, or etreedb.org (which needs no API key). */
+export type ShowSource = 'setlistfm' | 'etree'
+
 export interface ArtistMatch {
+  /** The band's id on its source: setlist.fm's MusicBrainz id, or etree's artist id. */
   mbid: string
   name: string
+  /** Where the band was found (absent: setlist.fm). */
+  source?: ShowSource
   /** setlist.fm's note telling same-named bands apart, e.g. "UK punk band". */
   disambiguation?: string
 }
@@ -65,8 +71,10 @@ export interface ShowInfo {
 
 /** One show in a list, enough to choose it: its details plus id, tour and song count. */
 export interface ShowSummary extends ShowInfo {
-  /** setlist.fm's setlist id. */
+  /** setlist.fm's setlist id, or "etree-<performance id>". */
   id: string
+  /** Where the show was found (absent: setlist.fm). */
+  source?: ShowSource
   tour?: string
   songCount: number
 }
@@ -89,6 +97,8 @@ export interface LookupResult {
   fromFolder?: string
   /** The text file the setlist was read from, when it came from one (see lookupFromText). */
   fromText?: string
+  /** etree's performance id, when the show came from etreedb.org. */
+  fromEtree?: number
 }
 
 /**

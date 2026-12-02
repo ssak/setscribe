@@ -1,6 +1,6 @@
 # SetScribe
 
-A desktop app for tagging live recordings. Open a show's folder and its files' tags appear in an editable table, one row per file. Fill in the new tags from [setlist.fm](https://www.setlist.fm), from a setlist text file kept with the recording, or by typing. Check every change, then:
+A desktop app for tagging live recordings. Open a show's folder and its files' tags appear in an editable table, one row per file. Fill in the new tags from [etreedb.org](https://etreedb.org) (no account or key needed), [setlist.fm](https://www.setlist.fm), a setlist text file kept with the recording, or by typing. Check every change, then:
 
 - **Write the tags straight into the files**: FLAC, MP3, AAC, and AAC or ALAC in M4A. Only the fields you tick are written, and files can be renamed from their new tags at the same time.
 - **Or export an Mp3tag import file**: `date|album|title|track|disc` rows for Mp3tag's _Text file → Tag_ import.
@@ -38,7 +38,7 @@ Copyright © 2026 Steve Sak. SetScribe is free software under the GNU General Pu
 - **macOS:** open `SetScribe-0.3.0.dmg` and drag SetScribe to Applications.
 - **Linux:** make `SetScribe-0.3.0.AppImage` executable (`chmod +x`) and run it.
 
-The builds aren't signed, so Windows SmartScreen and macOS Gatekeeper warn the first time; choose to run it anyway. On first start, SetScribe asks for your [setlist.fm API key](#the-setlistfm-api-key). It's only needed to search setlist.fm, so you can choose **Not now** and add it later.
+The builds aren't signed, so Windows SmartScreen and macOS Gatekeeper warn the first time; choose to run it anyway. Nothing else is needed to start: etree searches work without any key, and a [setlist.fm API key](#the-setlistfm-api-key) is asked for only if you search setlist.fm.
 
 **Running from source** needs Node.js and npm (see [Running for development](#running-for-development)):
 
@@ -55,7 +55,7 @@ The header holds the folder (**Choose folder…**, **Recent folders…**, **Relo
 
 1. **Open the show's folder** with **Choose folder…** (it starts beside the last folder you opened), or pick it from **Recent folders…**. The files and their current tags show at once, one row per file. **Reload** reads them again after you've changed them in another program, keeping your edits.
 2. **Pick a tag source.** Under **Tag Source**, above the table:
-   - **Search setlist.fm** opens the search in a dialog. The band and date are filled in when the files' tags or the folder's name give them (`gd85-09-03…` → Grateful Dead, 1985-09-03); otherwise the band starts empty. Nothing is searched until you click **Find shows**. No date browses every year the band played; `1977` or `1977-05` lists that year's or month's shows; `1977-05-08` finds that day's show. One match opens straight away; otherwise click **Open**. If several bands share the name, you pick one. Closing the dialog keeps your search.
+   - **Find the show** opens the search in a dialog. **Search on** chooses **etree** (etreedb.org, no key), **setlist.fm** (needs your API key) or **Both**, whose shows are listed together, each marked with its source; the choice is remembered, and without a key it starts on etree. The band and date are filled in when the files' tags or the folder's name give them (`gd85-09-03…` → Grateful Dead, 1985-09-03); otherwise the band starts empty. Nothing is searched until you click **Find shows**. No date browses every year the band played; `1977` or `1977-05` lists that year's or month's shows; `1977-05-08` finds that day's show. One match opens straight away; otherwise click **Open**. If several bands share the name, you pick one. Closing the dialog keeps your search.
    - **Open text file** names the most likely setlist text file in the folder (such as an etree.org info file; of several, the one whose track count best fits the files), and clicking it reads that file straight away; with none, it opens a file chooser. **Change source → Choose text file…** picks a different one. The track titles come from its list, and the date, venue and city from its header. See [Setlist text files](docs/setlist-text-files.md).
    - Or **just type over the files' own tags**; no source is needed.
 
@@ -71,9 +71,9 @@ Click a file's ▶ to listen at any point. The player docked at the bottom has *
 
 ## The setlist.fm API key
 
-Searching setlist.fm needs your own API key, free for non-commercial use: apply at <https://www.setlist.fm/settings/api>. Text files and typing over the tags work without one.
+The key is optional. Searching setlist.fm needs your own API key, free for non-commercial use: apply at <https://www.setlist.fm/settings/api>. etree searches, text files and typing over the tags work without one.
 
-**Let the app ask.** When SetScribe starts without a key, it asks for one, checks it with setlist.fm, and saves it only if it's accepted. It's kept in the app's settings folder (`%APPDATA%\setscribe` on Windows, `~/.config/setscribe` on Linux), encrypted with the system's protection (Windows DPAPI, the macOS Keychain or the Linux keyring; without a keyring, as on WSL, it's saved unencrypted and the dialog says so). The key button at the top changes or removes it, and if setlist.fm later rejects it, you're asked again. The key stays in the main process and never reaches the web page.
+**Let the app ask.** When a setlist.fm search needs a key and there's none, SetScribe asks for one (it doesn't ask at start), checks it with setlist.fm, and saves it only if it's accepted. It's kept in the app's settings folder (`%APPDATA%\setscribe` on Windows, `~/.config/setscribe` on Linux), encrypted with the system's protection (Windows DPAPI, the macOS Keychain or the Linux keyring; without a keyring, as on WSL, it's saved unencrypted and the dialog says so). The key button at the top changes or removes it, and if setlist.fm later rejects it, you're asked again. The key stays in the main process and never reaches the web page.
 
 **Or set `SETLISTFM_API_KEY`.** When it's set, it's used instead of a saved key: handy for development and Docker. These scripts ask for the key without showing it and set it for your user account:
 
@@ -138,7 +138,7 @@ What ends up in the package: the built `out/` folder, `package.json`, and the ru
 - **Unsigned builds:** builds are unsigned, so Windows SmartScreen and macOS Gatekeeper will warn. Signing needs a code-signing certificate configured in electron-builder.
 - **Metadata:** `author` and `license` are set in `package.json`; a fuller `description` would help Linux `.deb`/`.rpm` targets.
 
-Remember that the packaged app still needs `SETLISTFM_API_KEY` in its environment (see above).
+To search setlist.fm, the packaged app needs a key: saved in the app or set in `SETLISTFM_API_KEY` (see above). etree searches need none.
 
 ---
 
@@ -159,7 +159,7 @@ A [`Dockerfile`](packaging/docker/Dockerfile) builds and runs the app in contain
 
 **Running:**
 
-- **API key:** export `SETLISTFM_API_KEY` first (or run `scripts/set-api-key.sh` once and open a new terminal). The run script passes it into the container by name, so the key isn't on the command line or in the image.
+- **API key (for setlist.fm searches):** export `SETLISTFM_API_KEY` first (or run `scripts/set-api-key.sh` once and open a new terminal). The run script passes it into the container by name, so the key isn't on the command line or in the image.
 - **Your files stay yours:** the container runs as your user and group id, so tagged files keep their owner.
 - **Settings and recent folders** persist in the `setscribe-config` volume. Remove it with `docker volume rm setscribe-config`. If you used the app under an earlier name (setsage, setwise or setlistapp), copy the old volume once, e.g. `docker run --rm -v setsage-config:/from -v setscribe-config:/to alpine cp -a /from/. /to/`.
 - **WSLg** is detected automatically: the script mounts `/mnt/wslg` and `/tmp/.X11-unix` for the display and sound.
@@ -175,7 +175,7 @@ Files: [`packaging/docker/Dockerfile`](packaging/docker/Dockerfile), [`packaging
 **There is no server to deploy.** This is a desktop application:
 
 - **Nothing listens on a port.** There's no web server or backend service.
-- **setlist.fm is called directly** from the user's machine, from the Electron main process.
+- **etreedb.org and setlist.fm are called directly** from the user's machine, from the Electron main process.
 - **Audio files are read and written locally,** wherever the app runs.
 
 What _can_ run on a server:
@@ -203,7 +203,7 @@ More detail lives in [`docs/`](docs/):
 There are about 1,070 Vitest unit tests. `npm run coverage` reports coverage and fails below 100% of lines and functions, 99% of statements or 98% of branches.
 
 - **Shared logic and the main process** run in Node. The audio tests build small but valid FLAC, MP3, ADTS-AAC and M4A files (AAC and ALAC, with the movie header first or last, 64-bit offsets, and existing tags). They write to them, read the tags back, and check that the audio bytes and chunk offsets are intact and that failures leave files unchanged.
-- **Electron** (dialogs, IPC, `net.fetch`) is mocked, and the setlist.fm client takes its fetch function as an option, so tests need no network or API key.
+- **Electron** (dialogs, IPC, `net.fetch`) is mocked, and the setlist.fm and etree clients take their fetch function as an option, so tests need no network or API key.
 - **React components** run in jsdom with Testing Library, against a mocked `window.api`. CSS Modules are applied with unscoped class names, so tests can check state classes such as `changed` or `unpaired`.
 
 Tests sit next to the code they cover (`*.test.ts` / `*.test.tsx`). Shared helpers live in `src/main/test-utils/` and `src/renderer/src/test-utils/`.

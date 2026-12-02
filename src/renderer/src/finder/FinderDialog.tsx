@@ -11,7 +11,7 @@ interface Props {
 }
 
 /**
- * The setlist.fm search, in a dialog. Unlike other dialogs it stays in the
+ * The show search (etree and/or setlist.fm), in a dialog. Unlike other dialogs it stays in the
  * page while closed, so reopening it comes back to the same search and results.
  *
  * @param props - The component's props.
@@ -33,7 +33,7 @@ export function FinderDialog({ open, onClose, children }: Props): React.JSX.Elem
     <dialog
       ref={ref}
       className={styles.dialog}
-      aria-label="Search setlist.fm"
+      aria-label="Find the show"
       onCancel={(e) => {
         e.preventDefault()
         onClose()
@@ -41,7 +41,7 @@ export function FinderDialog({ open, onClose, children }: Props): React.JSX.Elem
     >
       <div className={styles.head}>
         <h2>
-          <SearchIcon /> Search setlist.fm
+          <SearchIcon /> Find the show
           <HelpTip topic="source" />
         </h2>
         <button type="button" onClick={onClose}>

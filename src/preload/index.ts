@@ -102,6 +102,46 @@ const api = {
      */
     saveText: (album: Album): Promise<string | null> => call('setlist:save-text', album)
   },
+  etree: {
+    /**
+     * Finds bands on etreedb.org whose names contain what was typed.
+     *
+     * @param name - What the user typed.
+     * @returns `exact` when one band has that name, and the bands to choose from.
+     */
+    findArtists: (name: string): Promise<ArtistSearch> => call('etree:find-artists', name),
+    /**
+     * Finds the first and last years a band has dated shows on etreedb.org.
+     *
+     * @param id - etree's artist id.
+     * @returns The years, or null if none.
+     */
+    yearRange: (id: string): Promise<YearRange | null> => call('etree:year-range', id),
+    /**
+     * Counts a band's shows in a year on etreedb.org.
+     *
+     * @param id - etree's artist id.
+     * @param year - The year.
+     * @returns The number of shows.
+     */
+    countYear: (id: string, year: number): Promise<number> => call('etree:count-year', id, year),
+    /**
+     * Lists a band's shows on a date, or in a year (and month), on etreedb.org.
+     *
+     * @param id - etree's artist id.
+     * @param query - `{ date: 'yyyy-mm-dd' }` or `{ year, month? }`.
+     * @returns Matching shows, oldest first.
+     */
+    shows: (id: string, query: ShowQuery): Promise<ShowSummary[]> => call('etree:shows', id, query),
+    /**
+     * Opens a show from etreedb.org, with its set lists as the tracks.
+     *
+     * @param id - "etree-<performance id>", as listed.
+     * @param artist - The band's name, if the show doesn't say.
+     * @returns The show, its tracks and a suggested album title.
+     */
+    open: (id: string, artist: string): Promise<LookupResult> => call('etree:open', id, artist)
+  },
   audio: {
     /**
      * Shows a folder picker and reads every audio file in the chosen folder.

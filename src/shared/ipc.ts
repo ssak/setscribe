@@ -28,6 +28,11 @@ export interface IpcChannels {
   'setlist:shows': (mbid: string, query: ShowQuery) => ShowSummary[]
   'setlist:open': (id: string, artist: string) => LookupResult
   'setlist:save-text': (album: Album) => string | null
+  'etree:find-artists': (name: string) => ArtistSearch
+  'etree:year-range': (id: string) => YearRange | null
+  'etree:count-year': (id: string, year: number) => number
+  'etree:shows': (id: string, query: ShowQuery) => ShowSummary[]
+  'etree:open': (id: string, artist: string) => LookupResult
   'audio:pick-folder': () => AudioFolder | null
   'audio:recent-folders': () => string[]
   'audio:open-recent': (folder: string) => AudioFolder

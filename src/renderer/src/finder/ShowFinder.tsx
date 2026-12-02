@@ -1,11 +1,13 @@
 import { useReducer, useRef, useState, type FormEvent } from 'react'
 import { MONTH_NAMES, parseDateQuery } from '../../../shared/dates'
 import type { ArtistMatch, DateQuery, LookupResult, ShowSummary } from '../../../shared/types'
+import { catalog, SOURCE_NAMES, sourceOf, sourcesFor, type SearchChoice } from './catalog'
 import { finderReducer, initialFinderState } from './finder-state'
 import { cleanError } from '../errors'
 import { ShowList } from './ShowList'
 import { YearBrowser } from './YearBrowser'
 import { plural } from '../../../shared/text'
+import { useStoredState } from '../stored'
 import styles from './ShowFinder.module.css'
 
 /**
@@ -34,11 +36,14 @@ interface Props {
   initial?: { band?: string; date?: string }
   /** Says where the starting values came from, e.g. "Filled in from the folder…". */
   note?: string
+  /** Whether there's a setlist.fm API key (without one, "both" searches etree alone). */
+  hasKey?: boolean
 }
 
 /**
- * Finds a show: a band (chosen from a list when ambiguous) and an optional
- * date in yyyy-mm-dd form. No date browses the band's years; a year, month or
+ * Finds a show on etreedb.org, setlist.fm or both (a remembered choice): a
+ * band (chosen from a list when ambiguous) and an optional date in
+ * yyyy-mm-dd form. With both, the shows found on each are listed together. No date browses the band's years; a year, month or
  * full date lists matching shows. A search that finds exactly one show opens
  * it; otherwise nothing opens until the user clicks Open.
  *
@@ -47,15 +52,30 @@ interface Props {
  * @param props.onSearch - Called when a new search starts.
  * @param props.initial - Band and date to start with.
  * @param props.note - Where the starting values came from.
+ * @param props.hasKey - Whether there's a setlist.fm API key.
  * @returns The finder.
  */
-export function ShowFinder({ onOpen, onSearch, initial, note }: Props): React.JSX.Element {
+export function ShowFinder({
+  onOpen,
+  onSearch,
+  initial,
+  note,
+  hasKey = false
+}: Props): React.JSX.Element {
   const [band, setBand] = useState<string>(initial?.band ?? '')
   const [dateText, setDateText] = useState(initial?.date ?? '')
   const [state, dispatch] = useReducer(finderReducer, initialFinderState)
   const { stage, openedId, openingId, openError, collapsed } = state
   /** The latest search's id; async work for an older search is dropped. */
   const latestSearch = useRef(0)
+  const [stored, setChoice] = useStoredState<string>('setscribe.search', '')
+  // Until one is chosen: both with a setlist.fm key, else etree (which needs none).
+  const choice: SearchChoice =
+    stored === 'etree' || stored === 'setlistfm' || stored === 'both'
+      ? stored
+      : hasKey
+        ? 'both'
+        : 'etree'
 
   const query = parseDateQuery(dateText)
   const busy = stage.kind === 'searching'
@@ -70,13 +90,13 @@ export function ShowFinder({ onOpen, onSearch, initial, note }: Props): React.JS
    * @returns Resolves when the show is open or has failed to load.
    */
   async function open(
-    show: Pick<ShowSummary, 'id' | 'artist'>,
+    show: Pick<ShowSummary, 'id' | 'artist' | 'source'>,
     artist: ArtistMatch
   ): Promise<void> {
     const searchId = latestSearch.current
     dispatch({ type: 'opening', searchId, id: show.id })
     try {
-      const result = await window.api.setlist.open(show.id, show.artist || artist.name)
+      const result = await catalog(sourceOf(show)).open(show.id, show.artist || artist.name)
       if (latestSearch.current !== searchId) return
       dispatch({ type: 'opened', searchId, id: show.id })
       onOpen(result)
@@ -86,27 +106,33 @@ export function ShowFinder({ onOpen, onSearch, initial, note }: Props): React.JS
   }
 
   /**
-   * Shows what the date asks for, once the band is known: the year browser for
-   * no date, otherwise the list of matching shows (or a message if none).
+   * Shows a band's years (no date), or lists its shows for a year, month or
+   * date — on each source the band was found on, listed together by date —
+   * and opens the show if there's only one.
    *
    * @param searchId - The search this belongs to.
-   * @param artist - The band.
-   * @param q - The date search.
-   * @returns Resolves when the list is shown.
-   * @throws If listing the shows fails.
+   * @param artists - The band, as found on each source (the first one names it).
+   * @param q - The date query.
+   * @returns Resolves when listed (or opened).
+   * @throws The first source's error if no source could list shows.
    */
-  async function browse(searchId: number, artist: ArtistMatch, q: DateQuery): Promise<void> {
+  async function browse(searchId: number, artists: ArtistMatch[], q: DateQuery): Promise<void> {
+    const [artist] = artists
     if (q.kind === 'any') {
       dispatch({ type: 'years', searchId, artist })
       return
     }
     dispatch({ type: 'searching', searchId })
-    const shows = await window.api.setlist.shows(
-      artist.mbid,
+    const query =
       q.kind === 'day'
         ? { date: q.date }
         : { year: q.year, ...(q.kind === 'month' ? { month: q.month } : {}) }
+    const settled = await Promise.allSettled(
+      artists.map((a) => catalog(sourceOf(a)).shows(a.mbid, query))
     )
+    const listed = settled.filter((r) => r.status === 'fulfilled')
+    if (listed.length === 0) throw (settled[0] as PromiseRejectedResult).reason
+    const shows = listed.flatMap((r) => r.value).sort((a, b) => a.date.localeCompare(b.date))
     if (shows.length === 0) {
       dispatch({
         type: 'failed',
@@ -126,12 +152,6 @@ export function ShowFinder({ onOpen, onSearch, initial, note }: Props): React.JS
     if (shows.length === 1) await open(shows[0], artist)
   }
 
-  /**
-   * Starts a new search: closes the open show, finds the band, and either
-   * browses its shows or asks which band was meant.
-   *
-   * @returns Resolves when results (or an error) are shown.
-   */
   async function search(): Promise<void> {
     if (!query) return
     // Find shows stays disabled until a band is typed.
@@ -141,15 +161,20 @@ export function ShowFinder({ onOpen, onSearch, initial, note }: Props): React.JS
     onSearch?.()
     dispatch({ type: 'search', searchId })
     try {
-      const found = await window.api.setlist.findArtists(name)
-      if (found.exact) await browse(searchId, found.exact, query)
+      const sources = sourcesFor(choice, hasKey)
+      const settled = await Promise.allSettled(sources.map((src) => catalog(src).findArtists(name)))
+      const found = settled.filter((r) => r.status === 'fulfilled').map((r) => r.value)
+      if (found.length === 0) throw (settled[0] as PromiseRejectedResult).reason
+      const exact = found.flatMap((f) => (f.exact ? [f.exact] : []))
+      if (exact.length > 0) await browse(searchId, exact, query)
       else
         dispatch({
           type: 'pick-artist',
           searchId,
           name,
-          candidates: found.candidates,
-          nextPage: found.nextPage,
+          candidates: found.flatMap((f) => f.candidates),
+          // More bands can be asked for from setlist.fm alone.
+          nextPage: sources.length === 1 ? found[0].nextPage : undefined,
           query
         })
     } catch (err) {
@@ -188,17 +213,41 @@ export function ShowFinder({ onOpen, onSearch, initial, note }: Props): React.JS
   async function pickArtist(artist: ArtistMatch, q: DateQuery): Promise<void> {
     const searchId = latestSearch.current
     try {
-      await browse(searchId, artist, q)
+      await browse(searchId, [artist], q)
     } catch (err) {
       dispatch({ type: 'failed', searchId, message: cleanError(err) })
     }
   }
 
   const listProps = { openedId, openingId }
+  // A band list from both sources says where each band was found.
+  const mixedArtists =
+    stage.kind === 'pick-artist' && new Set(stage.candidates.map(sourceOf)).size > 1
 
   return (
     <div className="show-finder">
       {note && <p className="notice">{note}</p>}
+      <fieldset className={`plain ${styles.sources}`}>
+        <legend>Search on</legend>
+        {(['etree', 'setlistfm', 'both'] as const).map((c) => (
+          <label key={c} className="checkbox">
+            <input
+              type="radio"
+              name="search-source"
+              checked={choice === c}
+              onChange={() => setChoice(c)}
+            />
+            {c === 'both' ? 'Both' : SOURCE_NAMES[c]}
+          </label>
+        ))}
+        {!hasKey && choice !== 'etree' && (
+          <span className="hint small">
+            {choice === 'both'
+              ? 'Without a setlist.fm API key, only etree is searched.'
+              : 'setlist.fm needs an API key; you’ll be asked for one.'}
+          </span>
+        )}
+      </fieldset>
       <form
         onSubmit={(e: FormEvent) => {
           e.preventDefault()
@@ -242,11 +291,14 @@ export function ShowFinder({ onOpen, onSearch, initial, note }: Props): React.JS
           <h2>Which band did you mean?</h2>
           <ul>
             {stage.candidates.map((a) => (
-              <li key={a.mbid}>
+              <li key={`${sourceOf(a)}:${a.mbid}`}>
                 <button type="button" onClick={() => void pickArtist(a, stage.query)}>
                   {a.name}
                 </button>
                 {a.disambiguation && <span className="muted small"> {a.disambiguation}</span>}
+                {mixedArtists && (
+                  <span className="muted small"> · {SOURCE_NAMES[sourceOf(a)]}</span>
+                )}
               </li>
             ))}
           </ul>
@@ -286,6 +338,7 @@ export function ShowFinder({ onOpen, onSearch, initial, note }: Props): React.JS
             <h2 className={styles.listHeading}>{stage.heading}</h2>
             <ShowList
               shows={stage.shows}
+              showSource={new Set(stage.shows.map(sourceOf)).size > 1}
               {...listProps}
               onOpen={(s) => void open(s, stage.artist)}
             />

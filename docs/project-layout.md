@@ -17,6 +17,10 @@ src/
       shows.ts               year range, year counts, show lists, opening a show
       convert.ts             setlist.fm data → tracks, show details, summaries
       api-types.ts           setlist.fm response shapes
+    etree/
+      index.ts               EtreeService: band search, year range and counts, show lists, opening a show
+      client.ts              EtreeClient: GraphQL POST to graphql.etreedb.org, timeout, plain-language errors
+      convert.ts             etree data → dates, set-list tracks, show details, summaries
     audio-folder.ts          AudioFolderSession: scan the picked folder, write tags into it, convert files
     recent-folders.ts        remembers recently opened folders (user-data JSON)
     setlist-files.ts         reads a folder's text files and keeps those with a setlist
@@ -60,7 +64,8 @@ src/
     folder/                  FolderBar (choose, recent, reload) and useAudioFolder
     player/                  PlayerBar and useTrackPlayer
     convert/                 ConvertPanel (output, quality, where the originals go), useConverter
-    finder/                  the setlist.fm search
+    finder/                  the show search (etree, setlist.fm or both)
+      catalog.ts             routes each band and show to etree or setlist.fm
       FinderDialog.tsx       the search in a dialog that keeps its state while closed
       ShowFinder.tsx         search form, band picker, browsing (state in finder-state.ts)
       YearBrowser.tsx        years with show counts, expandable

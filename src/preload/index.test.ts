@@ -44,7 +44,14 @@ describe('preload bridge', () => {
   })
 
   it('exposes only the documented methods', () => {
-    expect(Object.keys(api).sort()).toEqual(['audio', 'key', 'setlist'])
+    expect(Object.keys(api).sort()).toEqual(['audio', 'etree', 'key', 'setlist'])
+    expect(Object.keys(api.etree).sort()).toEqual([
+      'countYear',
+      'findArtists',
+      'open',
+      'shows',
+      'yearRange'
+    ])
     expect(Object.keys(api.setlist).sort()).toEqual([
       'countYear',
       'findArtists',
@@ -134,6 +141,21 @@ describe('preload bridge', () => {
       ]
     ],
     ['audio.cancelConvert', () => api.audio.cancelConvert(), 'audio:cancel-convert', []],
+    ['etree.findArtists', () => api.etree.findArtists('Phish'), 'etree:find-artists', ['Phish']],
+    ['etree.yearRange', () => api.etree.yearRange('4'), 'etree:year-range', ['4']],
+    ['etree.countYear', () => api.etree.countYear('4', 1990), 'etree:count-year', ['4', 1990]],
+    [
+      'etree.shows',
+      () => api.etree.shows('4', { year: 1990 }),
+      'etree:shows',
+      ['4', { year: 1990 }]
+    ],
+    [
+      'etree.open',
+      () => api.etree.open('etree-2613', 'Phish'),
+      'etree:open',
+      ['etree-2613', 'Phish']
+    ],
     ['key.status', () => api.key.status(), 'key:status', []],
     ['key.save', () => api.key.save('abc'), 'key:save', ['abc']],
     ['key.remove', () => api.key.remove(), 'key:remove', []]

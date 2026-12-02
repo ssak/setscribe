@@ -42,6 +42,14 @@ const showQuery = z.unknown().transform((value, ctx) => {
   return z.NEVER
 })
 
+const etreeArtist = z
+  .string()
+  .regex(/^\d{1,9}$/, { error: 'That isn’t a valid etreedb.org artist id.' })
+
+const etreeShow = z
+  .string()
+  .regex(/^etree-\d{1,9}$/, { error: 'That isn’t a valid etreedb.org show id.' })
+
 const setlistId = z
   .string()
   .regex(/^[0-9a-z]+$/i, { error: 'That isn’t a valid setlist.fm setlist id.' })
@@ -127,6 +135,11 @@ export const CHANNEL_ARGS: { [C in Channel]: z.ZodType } = {
   'setlist:shows': z.tuple([mbid, showQuery]),
   'setlist:open': z.tuple([setlistId, z.string().max(200)]),
   'setlist:save-text': z.tuple([album]),
+  'etree:find-artists': z.tuple([z.string().trim().min(1).max(200)]),
+  'etree:year-range': z.tuple([etreeArtist]),
+  'etree:count-year': z.tuple([etreeArtist, year]),
+  'etree:shows': z.tuple([etreeArtist, showQuery]),
+  'etree:open': z.tuple([etreeShow, z.string().max(200)]),
   'audio:pick-folder': z.tuple([]),
   'audio:recent-folders': z.tuple([]),
   'audio:open-recent': z.tuple([z.string().min(1).max(4096)]),
