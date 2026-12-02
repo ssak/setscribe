@@ -19,6 +19,7 @@ src/
       api-types.ts           setlist.fm response shapes
     etree/
       index.ts               EtreeService: band search, year range and counts, show lists, opening a show
+                             or one recording (by shnid)
       client.ts              EtreeClient: GraphQL POST to graphql.etreedb.org, timeout, plain-language errors
       convert.ts             etree data → dates, set-list tracks, show details, summaries
     audio-folder.ts          AudioFolderSession: scan the picked folder, write tags into it, convert files
@@ -67,7 +68,8 @@ src/
     finder/                  the show search (etree, setlist.fm or both)
       catalog.ts             routes each band and show to etree or setlist.fm
       FinderDialog.tsx       the search in a dialog that keeps its state while closed
-      ShowFinder.tsx         search form, band picker, browsing (state in finder-state.ts)
+      ShowFinder.tsx         search form and options, exact recording, band picker, browsing
+                             (state in finder-state.ts)
       YearBrowser.tsx        years with show counts, expandable
       ShowList.tsx           shows in date order with Open buttons
       TitlePrompt.tsx        album-title dialog
@@ -89,7 +91,7 @@ src/
     album-title.ts           "yyyy-mm-dd Venue - City, State" rules
     mp3tag.ts                Mp3tag rows
     audio-match.ts           track numbers from tags and names; title similarity and alignment
-    folder-hints.ts          band and date to search for, from a folder's name and tags
+    folder-hints.ts          band, date and shnid to search for, from a folder's name, tags and text files
     setlist-text.ts          reading a setlist text file: tracks, date, venue, place
     tag-fields.ts            the fields written, comparison helpers
     text.ts                  plural helpers

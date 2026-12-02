@@ -1,6 +1,7 @@
 // Guessing which show a folder holds, to fill in the setlist.fm search: the
 // band from the files' artist tags or the folder name, and the date from the
-// files' date tags or the folder name (e.g. "gd85-09-03.sbd.miller…").
+// files' date tags or the folder name (e.g. "gd85-09-03.sbd.miller…"), and
+// the recording's etree id (shnid) from the folder's or its text files' names.
 
 import { dateFromParts, parseDateQuery } from './dates'
 import type { AudioFileInfo } from './types'
@@ -13,6 +14,8 @@ export interface ShowHints {
   band?: { value: string; from: HintSource }
   /** yyyy-mm-dd, yyyy-mm or yyyy, as typed in the date box. */
   date?: { value: string; from: HintSource }
+  /** The recording's id on etreedb.org. */
+  shnid?: { value: number; from: 'folder name' | 'text file' }
 }
 
 /**
@@ -49,6 +52,39 @@ export function dateFromFolderName(name: string, now?: number): string | undefin
   for (const m of name.matchAll(re)) {
     const date = dateFromParts(m[1], Number(m[2]), Number(m[3]), now)
     if (date) return date
+  }
+  return undefined
+}
+
+/**
+ * Finds an etree shnid in a name: a part of 3 to 7 digits standing alone
+ * between dots after the date ("ph1990-06-05.2453.txt",
+ * "gd1977-11-06.139055.SBD.Miller.flac16").
+ *
+ * @param name - A folder or file name.
+ * @returns The shnid, or undefined if the name has none.
+ */
+export function shnidFromName(name: string): number | undefined {
+  const date = /(?<!\d)(?:\d{4}|\d{2})[-._]\d{1,2}[-._]\d{1,2}(?!\d)/.exec(name)
+  if (!date) return undefined
+  const after = name.slice(date.index + date[0].length)
+  const m = /(?:^|\.)(\d{3,7})(?=\.|$)/.exec(after)
+  return m ? Number(m[1]) : undefined
+}
+
+/**
+ * Finds the shnid a folder names: in its own name, else in its text files' names.
+ *
+ * @param folderName - The folder's name (not its path).
+ * @param textNames - The names of its text files.
+ * @returns The shnid and where it came from, or undefined.
+ */
+export function shnidHint(folderName: string, textNames: string[] = []): ShowHints['shnid'] {
+  const own = shnidFromName(folderName)
+  if (own !== undefined) return { value: own, from: 'folder name' }
+  for (const name of textNames) {
+    const value = shnidFromName(name)
+    if (value !== undefined) return { value, from: 'text file' }
   }
   return undefined
 }
@@ -136,6 +172,7 @@ export function showHints(folderName: string, files: AudioFileInfo[], now?: numb
  *
  * @param hints - What the folder suggested.
  * @returns e.g. "Filled in from your folder: the band from its files’ tags, the date from its name.", or null if it suggested nothing.
+ *   A shnid is mentioned too ("the shnid from its name", "the shnid from a text file’s name").
  */
 export function describeHints(hints: ShowHints): string | null {
   /**
@@ -149,7 +186,11 @@ export function describeHints(hints: ShowHints): string | null {
     `the ${what} from ${from === 'tags' ? 'its files’ tags' : 'its name'}`
   const parts = [
     hints.band && part('band', hints.band.from),
-    hints.date && part('date', hints.date.from)
+    hints.date && part('date', hints.date.from),
+    hints.shnid &&
+      (hints.shnid.from === 'text file'
+        ? 'the shnid from a text file’s name'
+        : part('shnid', 'folder name'))
   ].filter(Boolean)
   return parts.length > 0 ? `Filled in from your folder: ${parts.join(', ')}.` : null
 }

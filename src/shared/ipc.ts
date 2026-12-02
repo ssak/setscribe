@@ -32,7 +32,8 @@ export interface IpcChannels {
   'etree:year-range': (id: string) => YearRange | null
   'etree:count-year': (id: string, year: number) => number
   'etree:shows': (id: string, query: ShowQuery) => ShowSummary[]
-  'etree:open': (id: string, artist: string) => LookupResult
+  'etree:open': (id: string, artist: string, shnid?: number) => LookupResult
+  'etree:open-source': (shnid: number, artist: string) => LookupResult
   'audio:pick-folder': () => AudioFolder | null
   'audio:recent-folders': () => string[]
   'audio:open-recent': (folder: string) => AudioFolder

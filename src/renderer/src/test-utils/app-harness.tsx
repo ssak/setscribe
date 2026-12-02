@@ -53,6 +53,8 @@ beforeEach(() => {
   localStorage.clear()
   // These tests search setlist.fm (etree's search is tested in ShowFinder.test).
   localStorage.setItem('setscribe.search', JSON.stringify('setlistfm'))
+  // Nor do they fall back to etree when setlist.fm finds nothing.
+  localStorage.setItem('setscribe.search.fallback', 'false')
 })
 
 export const GD = { mbid: '6faa7ca7-0d99-4a5e-bfa6-1fd5037520c6', name: 'Grateful Dead' }
@@ -119,7 +121,12 @@ export async function search(user: User, result: LookupResult): Promise<void> {
  */
 export async function choose(
   user: User,
-  folder: { folder: string; files: unknown[]; setlists?: unknown[]; convertible?: unknown }
+  folder: {
+    folder: string
+    files: unknown[]
+    setlists?: unknown[]
+    convertible?: unknown
+  }
 ): Promise<void> {
   mock.api.audio.pickFolder.mockResolvedValueOnce(folder)
   await user.click(screen.getByRole('button', { name: 'Choose folder…' }))

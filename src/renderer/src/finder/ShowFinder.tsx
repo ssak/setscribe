@@ -1,10 +1,27 @@
+// The show search: where to search and how, the band and date form, the
+// exact recording on etree (by the folder's shnid), and what was found.
+
 import { useReducer, useRef, useState, type FormEvent } from 'react'
 import { MONTH_NAMES, parseDateQuery } from '../../../shared/dates'
-import type { ArtistMatch, DateQuery, LookupResult, ShowSummary } from '../../../shared/types'
-import { catalog, SOURCE_NAMES, sourceOf, sourcesFor, type SearchChoice } from './catalog'
+import type {
+  ArtistMatch,
+  DateQuery,
+  LookupResult,
+  ShowSource,
+  ShowSummary
+} from '../../../shared/types'
+import {
+  catalog,
+  openShow,
+  otherSource,
+  SOURCE_NAMES,
+  sourceOf,
+  sourcesFor,
+  type SearchChoice
+} from './catalog'
 import { finderReducer, initialFinderState } from './finder-state'
 import { cleanError } from '../errors'
-import { ShowList } from './ShowList'
+import { ShowList, type ExactShow } from './ShowList'
 import { YearBrowser } from './YearBrowser'
 import { plural } from '../../../shared/text'
 import { useStoredState } from '../stored'
@@ -33,7 +50,7 @@ interface Props {
   /** Called when a new search starts. */
   onSearch?: () => void
   /** Values to start with (e.g. suggested by the chosen folder) instead of the defaults. */
-  initial?: { band?: string; date?: string }
+  initial?: { band?: string; date?: string; shnid?: number }
   /** Says where the starting values came from, e.g. "Filled in from the folder…". */
   note?: string
   /** Whether there's a setlist.fm API key (without one, "both" searches etree alone). */
@@ -43,14 +60,20 @@ interface Props {
 /**
  * Finds a show on etreedb.org, setlist.fm or both (a remembered choice): a
  * band (chosen from a list when ambiguous) and an optional date in
- * yyyy-mm-dd form. With both, the shows found on each are listed together. No date browses the band's years; a year, month or
- * full date lists matching shows. A search that finds exactly one show opens
- * it; otherwise nothing opens until the user clicks Open.
+ * yyyy-mm-dd form. With both, the shows found on each are listed together.
+ * No date browses the band's years; a year, month or full date lists
+ * matching shows. A search that finds exactly one show opens it; otherwise
+ * nothing opens until the user clicks Open.
+ *
+ * The exact recording can be opened from etree by the shnid the folder names
+ * (shown, not typed): by hand, or (a remembered option) before every search. Another
+ * remembered option searches the other source when the chosen one finds
+ * nothing. Nothing is looked up until the user clicks.
  *
  * @param props - The component's props.
  * @param props.onOpen - Called with the show the user opened.
  * @param props.onSearch - Called when a new search starts.
- * @param props.initial - Band and date to start with.
+ * @param props.initial - Band, date and shnid to start with.
  * @param props.note - Where the starting values came from.
  * @param props.hasKey - Whether there's a setlist.fm API key.
  * @returns The finder.
@@ -65,10 +88,14 @@ export function ShowFinder({
   const [band, setBand] = useState<string>(initial?.band ?? '')
   const [dateText, setDateText] = useState(initial?.date ?? '')
   const [state, dispatch] = useReducer(finderReducer, initialFinderState)
-  const { stage, openedId, openingId, openError, collapsed } = state
+  const { stage, openedId, openingId, openError, collapsed, fallbackNote, exactNote } = state
+  /** The show holding the folder's recording, once found by its shnid: listed first. */
+  const [exact, setExact] = useState<ExactShow>()
   /** The latest search's id; async work for an older search is dropped. */
   const latestSearch = useRef(0)
   const [stored, setChoice] = useStoredState<string>('setscribe.search', '')
+  const [exactFirst, setExactFirst] = useStoredState<boolean>('setscribe.search.exact-first', true)
+  const [fallback, setFallback] = useStoredState<boolean>('setscribe.search.fallback', true)
   // Until one is chosen: both with a setlist.fm key, else etree (which needs none).
   const choice: SearchChoice =
     stored === 'etree' || stored === 'setlistfm' || stored === 'both'
@@ -79,6 +106,9 @@ export function ShowFinder({
 
   const query = parseDateQuery(dateText)
   const busy = stage.kind === 'searching'
+  /** The recording's id on etree, from the folder's or its text files' names. */
+  const shnid = initial?.shnid
+  const tryExact = exactFirst && shnid !== undefined
 
   /**
    * Loads the show the user clicked, then hides the list behind "Choose another
@@ -96,7 +126,9 @@ export function ShowFinder({
     const searchId = latestSearch.current
     dispatch({ type: 'opening', searchId, id: show.id })
     try {
-      const result = await catalog(sourceOf(show)).open(show.id, show.artist || artist.name)
+      // The show found by its shnid opens that recording.
+      const recording = show.id === exact?.id ? exact.shnid : shnid
+      const result = await openShow(show, show.artist || artist.name, recording)
       if (latestSearch.current !== searchId) return
       dispatch({ type: 'opened', searchId, id: show.id })
       onOpen(result)
@@ -113,14 +145,20 @@ export function ShowFinder({
    * @param searchId - The search this belongs to.
    * @param artists - The band, as found on each source (the first one names it).
    * @param q - The date query.
-   * @returns Resolves when listed (or opened).
+   * @param autoOpen - Whether to open the only show found.
+   * @returns Null when listed (or opened), else why nothing was found.
    * @throws The first source's error if no source could list shows.
    */
-  async function browse(searchId: number, artists: ArtistMatch[], q: DateQuery): Promise<void> {
+  async function browse(
+    searchId: number,
+    artists: ArtistMatch[],
+    q: DateQuery,
+    autoOpen = true
+  ): Promise<string | null> {
     const [artist] = artists
     if (q.kind === 'any') {
       dispatch({ type: 'years', searchId, artist })
-      return
+      return null
     }
     dispatch({ type: 'searching', searchId })
     const query =
@@ -133,14 +171,7 @@ export function ShowFinder({
     const listed = settled.filter((r) => r.status === 'fulfilled')
     if (listed.length === 0) throw (settled[0] as PromiseRejectedResult).reason
     const shows = listed.flatMap((r) => r.value).sort((a, b) => a.date.localeCompare(b.date))
-    if (shows.length === 0) {
-      dispatch({
-        type: 'failed',
-        searchId,
-        message: `No shows found for ${artist.name} ${describe(q)}.`
-      })
-      return
-    }
+    if (shows.length === 0) return `No shows found for ${artist.name} ${describe(q)}.`
     dispatch({
       type: 'listed',
       searchId,
@@ -149,37 +180,149 @@ export function ShowFinder({
       shows
     })
     // Only one show matches, so there's nothing to choose: open it.
-    if (shows.length === 1) await open(shows[0], artist)
+    if (shows.length === 1 && autoOpen) await open(shows[0], artist)
+    return null
   }
 
+  /**
+   * Searches some sources for the band, then browses or lists its shows (or
+   * asks which band was meant).
+   *
+   * @param searchId - The search this belongs to.
+   * @param sources - Where to search.
+   * @param name - The band typed.
+   * @param q - The date query.
+   * @param autoOpen - Whether to open the only show found.
+   * @returns Null when something is shown, else why nothing was found.
+   * @throws The first source's error if no source could be searched.
+   */
+  async function searchOn(
+    searchId: number,
+    sources: ShowSource[],
+    name: string,
+    q: DateQuery,
+    autoOpen = true
+  ): Promise<string | null> {
+    const settled = await Promise.allSettled(sources.map((src) => catalog(src).findArtists(name)))
+    const found = settled.filter((r) => r.status === 'fulfilled').map((r) => r.value)
+    if (found.length === 0) throw (settled[0] as PromiseRejectedResult).reason
+    const exact = found.flatMap((f) => (f.exact ? [f.exact] : []))
+    if (exact.length > 0) return browse(searchId, exact, q, autoOpen)
+    const candidates = found.flatMap((f) => f.candidates)
+    if (candidates.length === 0) return `No band called “${name}” found.`
+    dispatch({
+      type: 'pick-artist',
+      searchId,
+      name,
+      candidates,
+      // More bands can be asked for from setlist.fm alone.
+      nextPage: sources.length === 1 ? found[0].nextPage : undefined,
+      query: q
+    })
+    return null
+  }
+
+  /**
+   * Opens the folder's exact recording on etree, by its shnid.
+   *
+   * @param searchId - The search this belongs to.
+   * @returns The recording, or why it couldn't be opened.
+   */
+  async function findExact(searchId: number): Promise<LookupResult | string> {
+    dispatch({ type: 'searching', searchId, label: `Opening shnid ${shnid} on etree…` })
+    try {
+      return await window.api.etree.openSource(shnid!, band.trim())
+    } catch (err) {
+      return cleanError(err)
+    }
+  }
+
+  /**
+   * Opens the recording found by its shnid, unless a newer search has
+   * started, and remembers its show, so lists put it first.
+   *
+   * @param searchId - The search it was found for.
+   * @param result - The recording.
+   */
+  function openExact(searchId: number, result: LookupResult): void {
+    if (latestSearch.current !== searchId) return
+    const id = `etree-${result.fromEtree}`
+    setExact({ id, shnid: result.fromShnid! })
+    const about = [result.show.artist, result.show.date].filter(Boolean).join(' · ')
+    dispatch({
+      type: 'exact-opened',
+      searchId,
+      id,
+      message: `Opened shnid ${result.fromShnid} from etree: ${about}.`
+    })
+    onOpen(result)
+  }
+
+  /**
+   * Opens the exact recording by hand, by the folder's shnid.
+   *
+   * @returns Resolves when it's open (or an error is shown).
+   */
+  async function lookUpExact(): Promise<void> {
+    const searchId = ++latestSearch.current
+    onSearch?.()
+    dispatch({ type: 'search', searchId })
+    const found = await findExact(searchId)
+    if (typeof found === 'string') dispatch({ type: 'failed', searchId, message: found })
+    else openExact(searchId, found)
+  }
+
+  /**
+   * Runs the search: the exact recording first (if that option is on and the
+   * folder gave a shnid), then the band and date on the chosen
+   * sources, then on the other source if that option is on and nothing was found.
+   *
+   * @returns Resolves when results, a show or an error are shown.
+   */
   async function search(): Promise<void> {
     if (!query) return
-    // Find shows stays disabled until a band is typed.
     const name = band.trim()
     const searchId = ++latestSearch.current
     // A new search never carries over the open show.
     onSearch?.()
     dispatch({ type: 'search', searchId })
-    try {
-      const sources = sourcesFor(choice, hasKey)
-      const settled = await Promise.allSettled(sources.map((src) => catalog(src).findArtists(name)))
-      const found = settled.filter((r) => r.status === 'fulfilled').map((r) => r.value)
-      if (found.length === 0) throw (settled[0] as PromiseRejectedResult).reason
-      const exact = found.flatMap((f) => (f.exact ? [f.exact] : []))
-      if (exact.length > 0) await browse(searchId, exact, query)
-      else
-        dispatch({
-          type: 'pick-artist',
-          searchId,
-          name,
-          candidates: found.flatMap((f) => f.candidates),
-          // More bands can be asked for from setlist.fm alone.
-          nextPage: sources.length === 1 ? found[0].nextPage : undefined,
-          query
-        })
-    } catch (err) {
-      dispatch({ type: 'failed', searchId, message: cleanError(err) })
+    if (tryExact) {
+      const found = await findExact(searchId)
+      if (typeof found !== 'string') {
+        // The recording found beats any search by band and date, so it opens;
+        // the band's shows are still listed, behind "Choose another show".
+        if (name) {
+          dispatch({ type: 'searching', searchId })
+          await searchOn(searchId, sourcesFor(choice, hasKey), name, query, false).catch(() => null)
+        }
+        return openExact(searchId, found)
+      }
+      if (!name) {
+        dispatch({ type: 'failed', searchId, message: `${found} Type a band to search by date.` })
+        return
+      }
+      dispatch({ type: 'searching', searchId })
     }
+    const other = fallback && choice !== 'both' ? otherSource(choice, hasKey) : undefined
+    let outcome: string | null
+    try {
+      outcome = await searchOn(searchId, sourcesFor(choice, hasKey), name, query)
+    } catch (err) {
+      outcome = cleanError(err)
+    }
+    if (outcome !== null && other) {
+      dispatch({
+        type: 'fell-back',
+        searchId,
+        message: `${SOURCE_NAMES[choice as ShowSource]}: ${outcome} Searched ${SOURCE_NAMES[other]} instead.`
+      })
+      try {
+        outcome = await searchOn(searchId, [other], name, query)
+      } catch (err) {
+        outcome = cleanError(err)
+      }
+    }
+    if (outcome !== null) dispatch({ type: 'failed', searchId, message: outcome })
   }
 
   /**
@@ -213,7 +356,8 @@ export function ShowFinder({
   async function pickArtist(artist: ArtistMatch, q: DateQuery): Promise<void> {
     const searchId = latestSearch.current
     try {
-      await browse(searchId, [artist], q)
+      const outcome = await browse(searchId, [artist], q)
+      if (outcome !== null) dispatch({ type: 'failed', searchId, message: outcome })
     } catch (err) {
       dispatch({ type: 'failed', searchId, message: cleanError(err) })
     }
@@ -223,6 +367,7 @@ export function ShowFinder({
   // A band list from both sources says where each band was found.
   const mixedArtists =
     stage.kind === 'pick-artist' && new Set(stage.candidates.map(sourceOf)).size > 1
+  const other = choice === 'both' ? undefined : choice === 'etree' ? 'setlistfm' : 'etree'
 
   return (
     <div className="show-finder">
@@ -248,6 +393,28 @@ export function ShowFinder({
           </span>
         )}
       </fieldset>
+      <details className={styles.options}>
+        <summary>Search options</summary>
+        <label className="checkbox">
+          <input
+            type="checkbox"
+            checked={exactFirst}
+            onChange={(e) => setExactFirst(e.target.checked)}
+          />
+          Look for the exact recording on etree first, when the folder gives its shnid
+        </label>
+        <label className="checkbox">
+          <input
+            type="checkbox"
+            checked={fallback}
+            onChange={(e) => setFallback(e.target.checked)}
+          />
+          If nothing is found, search the other source
+          {other === 'setlistfm' && !hasKey && (
+            <span className="hint small"> (setlist.fm needs an API key)</span>
+          )}
+        </label>
+      </details>
       <form
         onSubmit={(e: FormEvent) => {
           e.preventDefault()
@@ -270,7 +437,11 @@ export function ShowFinder({
             aria-describedby="date-help"
           />
         </label>
-        <button type="submit" className="primary" disabled={busy || !query || !band.trim()}>
+        <button
+          type="submit"
+          className="primary"
+          disabled={busy || !query || (!band.trim() && !tryExact)}
+        >
           {busy ? 'Searching…' : 'Find shows'}
         </button>
       </form>
@@ -279,6 +450,27 @@ export function ShowFinder({
           ? 'Leave the date empty to browse every year, or give a year (1977), a month (1977-05) or a date (1977-05-08).'
           : 'Use yyyy, yyyy-mm or yyyy-mm-dd, e.g. 1977, 1977-05 or 1977-05-08.'}
       </p>
+
+      {shnid !== undefined && (
+        <div className={styles.exact} role="group" aria-label="Exact recording">
+          <span>
+            Exact recording: <strong>shnid {shnid}</strong>, from the folder
+          </span>
+          <button type="button" disabled={busy} onClick={() => void lookUpExact()}>
+            Look up shnid
+          </button>
+        </div>
+      )}
+
+      {stage.kind === 'searching' && stage.label && (
+        <p className="hint" role="status">
+          {stage.label}
+        </p>
+      )}
+
+      {fallbackNote && <p className="notice">{fallbackNote}</p>}
+
+      {exactNote && <p className="notice">{exactNote}</p>}
 
       {stage.kind === 'error' && (
         <p className="error" role="alert">
@@ -329,6 +521,7 @@ export function ShowFinder({
         {stage.kind === 'years' && (
           <YearBrowser
             artist={stage.artist}
+            exact={exact}
             {...listProps}
             onOpen={(s) => void open(s, stage.artist)}
           />
@@ -339,6 +532,7 @@ export function ShowFinder({
             <ShowList
               shows={stage.shows}
               showSource={new Set(stage.shows.map(sourceOf)).size > 1}
+              exact={exact}
               {...listProps}
               onOpen={(s) => void open(s, stage.artist)}
             />

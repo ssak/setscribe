@@ -87,3 +87,13 @@ ul.show-list button {
   font-size: 0.75rem;
   color: var(--muted);
 }
+
+/* Marks the show holding the folder's own recording (found by shnid or checksum). */
+.exact {
+  margin-left: 0.5rem;
+  padding: 0 0.4rem;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-sm);
+  font-size: 0.75rem;
+  color: var(--accent);
+}

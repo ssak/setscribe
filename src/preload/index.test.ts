@@ -49,6 +49,7 @@ describe('preload bridge', () => {
       'countYear',
       'findArtists',
       'open',
+      'openSource',
       'shows',
       'yearRange'
     ])
@@ -154,7 +155,19 @@ describe('preload bridge', () => {
       'etree.open',
       () => api.etree.open('etree-2613', 'Phish'),
       'etree:open',
-      ['etree-2613', 'Phish']
+      ['etree-2613', 'Phish', undefined]
+    ],
+    [
+      'etree.open with a shnid',
+      () => api.etree.open('etree-2613', 'Phish', 2453),
+      'etree:open',
+      ['etree-2613', 'Phish', 2453]
+    ],
+    [
+      'etree.openSource',
+      () => api.etree.openSource(2453, 'Phish'),
+      'etree:open-source',
+      [2453, 'Phish']
     ],
     ['key.status', () => api.key.status(), 'key:status', []],
     ['key.save', () => api.key.save('abc'), 'key:save', ['abc']],

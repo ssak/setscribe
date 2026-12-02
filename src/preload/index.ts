@@ -134,13 +134,25 @@ const api = {
      */
     shows: (id: string, query: ShowQuery): Promise<ShowSummary[]> => call('etree:shows', id, query),
     /**
-     * Opens a show from etreedb.org, with its set lists as the tracks.
+     * Opens a show from etreedb.org, with its set lists as the tracks — or the
+     * folder's recording's own track list, if it's one of the show's.
      *
      * @param id - "etree-<performance id>", as listed.
      * @param artist - The band's name, if the show doesn't say.
+     * @param shnid - The folder's shnid, if known.
      * @returns The show, its tracks and a suggested album title.
      */
-    open: (id: string, artist: string): Promise<LookupResult> => call('etree:open', id, artist)
+    open: (id: string, artist: string, shnid?: number): Promise<LookupResult> =>
+      call('etree:open', id, artist, shnid),
+    /**
+     * Opens one recording from etreedb.org, with its info file's track list.
+     *
+     * @param shnid - The recording's id.
+     * @param artist - The band's name, if the show doesn't say.
+     * @returns The show, its tracks and a suggested album title.
+     */
+    openSource: (shnid: number, artist: string): Promise<LookupResult> =>
+      call('etree:open-source', shnid, artist)
   },
   audio: {
     /**

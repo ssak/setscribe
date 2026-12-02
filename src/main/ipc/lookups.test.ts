@@ -58,7 +58,9 @@ describe('etree lookups', () => {
     ['etree:count-year', ['4', 1990], 'countYear', ['4', 1990]],
     ['etree:shows', ['2', { date: '1977-05-08' }], 'shows', ['2', { date: '1977-05-08' }]],
     ['etree:shows', ['4', { year: 1990, month: 6 }], 'shows', ['4', { year: 1990, month: 6 }]],
-    ['etree:open', ['etree-2613', 'Phish'], 'open', ['etree-2613', 'Phish']]
+    ['etree:open', ['etree-2613', 'Phish'], 'open', ['etree-2613', 'Phish', undefined]],
+    ['etree:open', ['etree-2613', 'Phish', 2453], 'open', ['etree-2613', 'Phish', 2453]],
+    ['etree:open-source', [2453, 'Phish'], 'openSource', [2453, 'Phish']]
   ] as const)('%s passes its arguments to the service', async (channel, args, fn, expected) => {
     m.etree[fn].mockResolvedValueOnce('result')
     expect(await invoke(channel, ...args)).toBe('result')
@@ -72,7 +74,10 @@ describe('etree lookups', () => {
     ['etree:count-year', ['4', 99], 'That isn’t a valid year.'],
     ['etree:shows', ['4', { date: '1990-6-5' }], 'Use a real date in yyyy-mm-dd form.'],
     ['etree:open', ['2613', 'Phish'], 'That isn’t a valid etreedb.org show id.'],
-    ['etree:open', ['etree-x', 'Phish'], 'That isn’t a valid etreedb.org show id.']
+    ['etree:open', ['etree-x', 'Phish'], 'That isn’t a valid etreedb.org show id.'],
+    ['etree:open', ['etree-2613', 'Phish', 0], /Too small/],
+    ['etree:open-source', ['2453', 'Phish'], /expected number/],
+    ['etree:open-source', [1.5, 'Phish'], /expected int/]
   ])('%s rejects %j before calling the service', async (channel, args, message) => {
     await expect(invoke(channel, ...args)).rejects.toThrow(message)
     for (const f of Object.values(m.etree)) expect(f).not.toHaveBeenCalled()

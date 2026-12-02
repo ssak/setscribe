@@ -118,7 +118,13 @@ export function SourceBar({
     <section aria-label="Where the new tags come from" className={styles.source}>
       <div className={styles.line}>
         <span className={styles.chip}>
-          {source === 'text' ? 'Text file' : source === 'etree' ? 'etree' : 'setlist.fm'}
+          {source === 'text'
+            ? 'Text file'
+            : source === 'etree'
+              ? result.fromShnid === undefined
+                ? 'etree'
+                : `etree · shnid ${result.fromShnid}`
+              : 'setlist.fm'}
         </span>
         <span className={styles.about}>
           <strong>

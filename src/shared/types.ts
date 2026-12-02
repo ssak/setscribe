@@ -99,6 +99,8 @@ export interface LookupResult {
   fromText?: string
   /** etree's performance id, when the show came from etreedb.org. */
   fromEtree?: number
+  /** etree's source id (shnid), when the tracks came from that recording's info file. */
+  fromShnid?: number
 }
 
 /**
