@@ -10,7 +10,7 @@ Electron 45 + React 19 + TypeScript 6 (electron-vite), tests in Vitest. Tags liv
 
 ## Checks
 
-- `npm run typecheck`, `npm run lint`, `npm run coverage` (fails below lines 100, functions 100, statements 99, branches 98).
+- `npm run typecheck`, `npm run lint`, `npm run coverage` (fails below 95% of lines, functions, statements or branches).
 - While working, run only the affected tests: `npx vitest run <path>`; run the full coverage once at the end.
 - Format with `./node_modules/.bin/prettier --write <paths>`.
 
