@@ -67,7 +67,9 @@ describe('preload bridge', () => {
       'onConvertProgress',
       'onProgress',
       'openRecent',
+      'outputFolder',
       'pickFolder',
+      'pickOutputFolder',
       'pickSetlist',
       'recentFolders',
       'rename',
@@ -142,6 +144,8 @@ describe('preload bridge', () => {
       ]
     ],
     ['audio.cancelConvert', () => api.audio.cancelConvert(), 'audio:cancel-convert', []],
+    ['audio.outputFolder', () => api.audio.outputFolder(), 'audio:output-folder', []],
+    ['audio.pickOutputFolder', () => api.audio.pickOutputFolder(), 'audio:pick-output-folder', []],
     ['etree.findArtists', () => api.etree.findArtists('Phish'), 'etree:find-artists', ['Phish']],
     ['etree.yearRange', () => api.etree.yearRange('4'), 'etree:year-range', ['4']],
     ['etree.countYear', () => api.etree.countYear('4', 1990), 'etree:count-year', ['4', 1990]],

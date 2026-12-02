@@ -5,6 +5,7 @@ import { KEY_NEEDED } from '../shared/ipc'
 import type { KeyNeededReason } from '../shared/types'
 import { ApiKeyStore, storeKeyOptions, systemCrypto, verifyApiKey } from './api-key'
 import { AudioFolderSession } from './audio-folder'
+import { OutputFolderStore } from './output-folder'
 import { copyLegacyFile, RecentFolders } from './recent-folders'
 import { registerIpcHandlers } from './ipc'
 import { EtreeService } from './etree'
@@ -161,7 +162,12 @@ app.whenReady().then(async () => {
   for (const name of LEGACY_NAMES) {
     await copyLegacyFile(recentFile, join(dirname(userData), name, 'recent-folders.json'))
   }
-  const folders = new AudioFolderSession(new RecentFolders(recentFile))
+  const folders = new AudioFolderSession(
+    new RecentFolders(recentFile),
+    undefined,
+    undefined,
+    new OutputFolderStore(join(userData, 'output-folder.json'))
+  )
   const keys = new ApiKeyStore(
     join(userData, 'api-key.json'),
     systemCrypto(safeStorage, process.platform)

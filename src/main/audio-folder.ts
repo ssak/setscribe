@@ -1,7 +1,7 @@
 // The audio folder the user picked: scanning it, and writing tags into it.
 
 import { randomBytes } from 'node:crypto'
-import { copyFile, constants, lstat, mkdir, readdir, rename, rm } from 'node:fs/promises'
+import { copyFile, constants, lstat, mkdir, readdir, rename, rm, writeFile } from 'node:fs/promises'
 import { basename, dirname, extname, join } from 'node:path'
 import { app, dialog, shell, type BrowserWindow } from 'electron'
 import { parseNumbersFromName, parseTrackTags } from '../shared/audio-match'
@@ -27,9 +27,41 @@ import {
   probeAudio
 } from './audio/convert'
 import { CHECKSUM_EXTENSIONS, fileMd5, readChecksums, type Checksums } from './checksums'
+import { OutputFolderStore } from './output-folder'
 import { isWsl } from './platform'
 import { RecentFolders } from './recent-folders'
 import { readSetlistFile, readSetlistFiles } from './setlist-files'
+
+/**
+ * Checks whether files can be created in a folder, by creating and removing
+ * an empty hidden one. (Asking the system for write permission isn't reliable
+ * for CDs on Windows or under WSL.)
+ *
+ * @param folder - The folder.
+ * @returns False if the folder can't be written to, e.g. a CD.
+ */
+export async function isWritable(folder: string): Promise<boolean> {
+  const probe = join(folder, `.setscribe-write-test-${randomBytes(4).toString('hex')}`)
+  try {
+    await writeFile(probe, '', { flag: 'wx' })
+  } catch {
+    return false
+  }
+  await rm(probe, { force: true })
+  return true
+}
+
+/**
+ * Checks whether a folder is an audio CD as Windows shows it: "Track01.cda"
+ * placeholders, which hold no audio.
+ *
+ * @param folder - The folder.
+ * @returns True if it holds .cda files.
+ */
+async function hasCdaFiles(folder: string): Promise<boolean> {
+  const entries = await readdir(folder)
+  return entries.some((name) => extname(name).toLowerCase() === '.cda')
+}
 
 /**
  * Reads every audio file in a folder: its format (from content, else
@@ -89,15 +121,33 @@ export async function scanFolder(folder: string): Promise<AudioFolder> {
             files: convertible,
             ...(await probeAudio(join(folder, convertible[0].name)).then((about) =>
               about ? { about } : {}
-            ))
+            )),
+            ...((await isWritable(folder)) ? {} : { readOnly: true })
           }
         }
-      : {})
+      : {}),
+    ...(files.length === 0 && (await hasCdaFiles(folder)) ? { audioCd: true } : {})
   }
 }
 
 /** Files copied into the subfolder with the originals: the text and checksum files. */
 const COMPANION_EXTENSIONS = new Set(['.txt', '.ffp', ...CHECKSUM_EXTENSIONS])
+
+/**
+ * Copies a folder's text and checksum files into another folder, never
+ * replacing a file there.
+ *
+ * @param from - The folder they're in.
+ * @param to - The folder to copy them to.
+ */
+async function copyCompanions(from: string, to: string): Promise<void> {
+  const companions = (await readdir(from, { withFileTypes: true })).filter(
+    (e) => e.isFile() && COMPANION_EXTENSIONS.has(extname(e.name).toLowerCase())
+  )
+  for (const { name } of companions) {
+    await copyFile(join(from, name), join(to, name), constants.COPYFILE_EXCL).catch(() => undefined)
+  }
+}
 
 /**
  * Checks a file against the folder's checksum files, if they list it.
@@ -143,13 +193,46 @@ export class AudioFolderSession {
    * @param permanent - True to delete the originals for good instead of using the trash: under
    *   WSL, where the trash for a Windows drive is a hidden folder on it, not the Recycle Bin.
    * @param trash - Moves a file to the trash (Recycle Bin), or deletes it when `permanent`.
+   * @param output - Where files converted from a folder that can't be written to are saved.
    */
   constructor(
     private readonly recent: RecentFolders = new RecentFolders(null),
     private readonly permanent: boolean = isWsl(),
     private readonly trash: (path: string) => Promise<void> = (path) =>
-      permanent ? rm(path) : shell.trashItem(path)
+      permanent ? rm(path) : shell.trashItem(path),
+    private readonly output: OutputFolderStore = new OutputFolderStore(null)
   ) {}
+
+  /**
+   * Gives the folder files converted from a CD are saved in.
+   *
+   * @returns Its path, or null if none has been chosen (or it's gone).
+   */
+  outputFolder(): Promise<string | null> {
+    return this.output.get()
+  }
+
+  /**
+   * Shows a folder picker, starting at the current output folder, to choose
+   * where files converted from a CD are saved, and remembers the choice.
+   *
+   * @param win - Window to attach the dialog to (null: no parent).
+   * @returns The chosen folder, or null if the user cancelled.
+   */
+  async pickOutputFolder(win: BrowserWindow | null): Promise<string | null> {
+    const current = await this.output.get()
+    const options: Electron.OpenDialogOptions = {
+      title: 'Choose where to save the converted files',
+      properties: ['openDirectory', 'createDirectory'],
+      ...(current ? { defaultPath: current } : {})
+    }
+    const { canceled, filePaths } = win
+      ? await dialog.showOpenDialog(win, options)
+      : await dialog.showOpenDialog(options)
+    if (canceled || !filePaths[0]) return null
+    await this.output.set(filePaths[0])
+    return filePaths[0]
+  }
 
   /**
    * Shows a folder picker, starting beside the last folder opened, and scans
@@ -328,10 +411,15 @@ export class AudioFolderSession {
    * originals that converted are moved into a subfolder (with copies of the
    * text and checksum files), moved to the trash, or left in place.
    *
+   * With "copy" (for a CD), the new files go to a folder of that name in the
+   * output folder instead, with copies of the text and checksum files, and the
+   * originals are left alone. If any file converted, that folder becomes the
+   * chosen one, so its files are tagged next.
+   *
    * @param request - The folder, the files, the output and where the originals go.
    * @param onProgress - Told before each file and when all are done.
    * @returns Each file's result, in the order asked.
-   * @throws If the folder isn't the chosen one, a file isn't a convertible file in it, the subfolder name can't be used, or a conversion is already running.
+   * @throws If the folder isn't the chosen one, a file isn't a convertible file in it, the subfolder name can't be used, there's no output folder for "copy", or a conversion is already running.
    */
   async convert(
     request: ConvertRequest,
@@ -355,8 +443,18 @@ export class AudioFolderSession {
       }
       if (new Set(request.files).size !== total) throw new Error('A file is listed twice.')
       const { originals } = request
-      if (originals.mode === 'subfolder' && !isSafeFileName(originals.name)) {
+      if (
+        (originals.mode === 'subfolder' || originals.mode === 'copy') &&
+        !isSafeFileName(originals.name)
+      ) {
         throw new Error(`"${originals.name}" can’t be used as a folder name.`)
+      }
+      let into: string | undefined
+      if (originals.mode === 'copy') {
+        const out = await this.output.get()
+        if (!out) throw new Error('Choose where to save the files first.')
+        into = join(out, originals.name)
+        await mkdir(into, { recursive: true })
       }
 
       const sums = await readChecksums(folder)
@@ -368,7 +466,8 @@ export class AudioFolderSession {
           const output = await convertFile(folder, file, request.output, {
             sourceMd5: pcm,
             bits,
-            signal: controller.signal
+            signal: controller.signal,
+            into
           })
           results.push({ file, ok: true, output, checksum: listed ? 'ok' : 'none' })
         } catch (err) {
@@ -383,6 +482,10 @@ export class AudioFolderSession {
         await this.moveOriginals(folder, originals.name, results)
       }
       if (originals.mode === 'trash') await this.trashOriginals(folder, results)
+      if (into && results.some((r) => r.ok)) {
+        await copyCompanions(folder, into)
+        await this.use(into)
+      }
     } finally {
       this.converting = null
     }
@@ -423,14 +526,7 @@ export class AudioFolderSession {
         // Left where it is.
       }
     }
-    const companions = (await readdir(folder, { withFileTypes: true })).filter(
-      (e) => e.isFile() && COMPANION_EXTENSIONS.has(extname(e.name).toLowerCase())
-    )
-    for (const { name: file } of companions) {
-      await copyFile(join(folder, file), join(sub, file), constants.COPYFILE_EXCL).catch(
-        () => undefined
-      )
-    }
+    await copyCompanions(folder, sub)
   }
 
   /**

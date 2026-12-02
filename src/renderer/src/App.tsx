@@ -135,15 +135,21 @@ export default function App(): React.JSX.Element {
    * converted from SHN and the like have no tags, so the tags come from a
    * text file in the folder that lists the tracks (the best fit, as Open text
    * file would select) or, without one, the setlist.fm search opens, filled
-   * in from the folder's name but not run.
+   * in from the folder's name but not run. Files converted from a CD were
+   * saved in another folder, which is open now.
    *
    * @param results - What was converted.
    */
   async function finishConversion(results: ConvertResult[]): Promise<void> {
     setConverting(false)
+    const before = folders.folder?.folder
     const updated = await folders.rescan().catch(() => null)
     if (!updated) return
     const name = splitPath(updated.folder).name
+    if (updated.folder !== before) {
+      player.stop()
+      fillSearch(name, updated)
+    }
     const [best] = rankSetlistFiles(updated.setlists ?? [], updated.files.length)
     if (best && updated.files.length > 0) {
       openShow(lookupFromText(name, updated.files, best), updated.files)
@@ -262,13 +268,17 @@ export default function App(): React.JSX.Element {
                   files={pending}
                   about={folders.folder.convertible?.about}
                   deletePermanently={folders.folder.convertible?.deletePermanently}
+                  readOnly={folders.folder.convertible?.readOnly}
+                  textFiles={textFiles.map((t) => t.name)}
                   onBusyChange={setWriting}
                   onFinished={(results) => void finishConversion(results)}
                 />
               </section>
             ) : (
               <p className="error">
-                There are no audio files (FLAC, MP3, AAC, M4A) in that folder.
+                {folders.folder.audioCd
+                  ? 'This is an audio CD. SetScribe can’t read audio CDs on Windows yet.'
+                  : 'There are no audio files (FLAC, MP3, AAC, M4A) in that folder.'}
               </p>
             ))}
           {files.length > 0 && pending.length > 0 && (
@@ -360,6 +370,8 @@ export default function App(): React.JSX.Element {
               files={pending}
               about={folders.folder.convertible?.about}
               deletePermanently={folders.folder.convertible?.deletePermanently}
+              readOnly={folders.folder.convertible?.readOnly}
+              textFiles={textFiles.map((t) => t.name)}
               onBusyChange={setWriting}
               onFinished={(results) => void finishConversion(results)}
               onClose={() => setConverting(false)}

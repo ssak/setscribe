@@ -1,10 +1,12 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { isSafeFileName } from '../../../shared/file-names'
 import { plural } from '../../../shared/text'
 import type { AudioProbe, ConvertibleFile, ConvertResult } from '../../../shared/types'
+import { cleanError } from '../errors'
 import { useStoredState } from '../stored'
 import {
   DEFAULT_LEVEL,
+  defaultSaveAs,
   defaultSubfolder,
   describeFiles,
   describeProbe,
@@ -26,6 +28,10 @@ interface Props {
   about?: AudioProbe
   /** True where there's no real trash (WSL): the trash option deletes for good. */
   deletePermanently?: boolean
+  /** True when the folder can't be written to (a CD): the new files are saved elsewhere. */
+  readOnly?: boolean
+  /** The folder's text files, the likeliest setlist first (to name the folder saved to). */
+  textFiles?: string[]
   /** Told when converting starts and ends. */
   onBusyChange: (busy: boolean) => void
   /** Called with the results when the user is done with them. */
@@ -43,9 +49,15 @@ const LEVELS = Array.from({ length: 9 }, (_, n) => n)
  * @param results - Each file's result.
  * @param subfolder - Where the originals were to go, if anywhere.
  * @param permanent - True if originals were deleted rather than put in the trash.
+ * @param savedIn - The folder the new files were saved in, when not beside the originals.
  * @returns The sentences.
  */
-function summary(results: ConvertResult[], subfolder: string | null, permanent: boolean): string {
+function summary(
+  results: ConvertResult[],
+  subfolder: string | null,
+  permanent: boolean,
+  savedIn: string | null
+): string {
   const ok = results.filter((r) => r.ok)
   const checked = ok.filter((r) => r.checksum === 'ok').length
   const moved = ok.filter((r) => r.moved).length
@@ -56,6 +68,7 @@ function summary(results: ConvertResult[], subfolder: string | null, permanent: 
       ? `Converted ${plural(ok.length, 'file')}.`
       : `Converted ${ok.length} of ${plural(results.length, 'file')}.`,
     checked > 0 ? `${checked} matched the folder’s checksums.` : '',
+    savedIn && ok.length > 0 ? `Saved in ${savedIn}/.` : '',
     subfolder && moved > 0 ? `${plural(moved, 'original')} moved to ${subfolder}/.` : '',
     trashed > 0
       ? `${plural(trashed, 'original')} ${permanent ? 'deleted' : 'moved to the trash'}.`
@@ -71,13 +84,16 @@ function summary(results: ConvertResult[], subfolder: string | null, permanent: 
 /**
  * Converts the folder's SHN, APE, WavPack, WAV and AIFF files to FLAC or MP3,
  * so they can be played and tagged: the output and its quality, where the
- * originals go, then progress and each file's result.
+ * originals go (or, for a CD, where the new files are saved), then progress
+ * and each file's result.
  *
  * @param props - The component's props.
  * @param props.folder - The chosen folder.
  * @param props.files - The files to convert.
  * @param props.about - What the first file holds.
  * @param props.deletePermanently - True if the trash option deletes for good.
+ * @param props.readOnly - True if the folder can't be written to (a CD).
+ * @param props.textFiles - The folder's text files, the likeliest setlist first.
  * @param props.onBusyChange - Told when converting starts and ends.
  * @param props.onFinished - Called with the results when the user carries on.
  * @param props.onClose - Closes it without converting.
@@ -88,6 +104,8 @@ export function ConvertPanel({
   files,
   about,
   deletePermanently = false,
+  readOnly = false,
+  textFiles = [],
   onBusyChange,
   onFinished,
   onClose
@@ -100,17 +118,53 @@ export function ConvertPanel({
     'subfolder'
   )
   const [subfolder, setSubfolder] = useState(() => defaultSubfolder(files))
+  const [saveAs, setSaveAs] = useState(() => defaultSaveAs(folder, textFiles))
+  /** Where the new files from a CD go: undefined until known, null if not chosen yet. */
+  const [output, setOutput] = useState<string | null | undefined>(undefined)
+  const [outputError, setOutputError] = useState<string | null>(null)
   const converter = useConverter(onBusyChange)
   const { state } = converter
+
+  useEffect(() => {
+    if (!readOnly) return
+    let live = true
+    window.api.audio
+      .outputFolder()
+      .catch(() => null)
+      .then((path) => {
+        if (live) setOutput(path)
+      })
+    return () => {
+      live = false
+    }
+  }, [readOnly])
+
+  /** Asks where to save the new files from a CD (remembered for next time). */
+  async function chooseOutput(): Promise<void> {
+    try {
+      const chosen = await window.api.audio.pickOutputFolder()
+      if (chosen) setOutput(chosen)
+      setOutputError(null)
+    } catch (err) {
+      setOutputError(cleanError(err))
+    }
+  }
 
   const choices: ConvertChoices = {
     format: format === 'mp3' ? 'mp3' : 'flac',
     level: parseLevel(level),
     mp3: parseMp3(mp3),
-    originals: originals === 'keep' || originals === 'trash' ? originals : 'subfolder',
-    subfolder
+    originals: readOnly
+      ? 'copy'
+      : originals === 'keep' || originals === 'trash'
+        ? originals
+        : 'subfolder',
+    subfolder,
+    saveAs
   }
-  const badName = choices.originals === 'subfolder' && !isSafeFileName(subfolder.trim())
+  const badName =
+    (choices.originals === 'subfolder' && !isSafeFileName(subfolder.trim())) ||
+    (choices.originals === 'copy' && !isSafeFileName(saveAs.trim()))
   const busy = state.kind === 'converting'
   const finished = state.kind === 'done'
 
@@ -177,70 +231,111 @@ export function ConvertPanel({
         </div>
       </fieldset>
 
-      <fieldset className={`plain ${styles.group}`} disabled={busy || finished}>
-        <legend>The original files</legend>
-        <div className={styles.choice}>
+      {readOnly ? (
+        <fieldset className={`plain ${styles.group} ${styles.flush}`} disabled={busy || finished}>
+          <legend>Save to</legend>
+          {output ? (
+            <div className={styles.choice}>
+              <span>
+                Write files to: <strong>{output}</strong>
+              </span>
+              <button type="button" onClick={() => void chooseOutput()}>
+                Choose…
+              </button>
+            </div>
+          ) : (
+            output === null && (
+              <div className={styles.choice}>
+                <button type="button" onClick={() => void chooseOutput()}>
+                  Choose where to save…
+                </button>
+              </div>
+            )
+          )}
+          {outputError && <p className="error">{outputError}</p>}
+          <div className={styles.choice}>
+            <label className={styles.option}>
+              Folder name
+              <input
+                value={saveAs}
+                spellCheck={false}
+                className={badName ? 'invalid' : undefined}
+                onChange={(e) => setSaveAs(e.target.value)}
+              />
+            </label>
+          </div>
+          <p className={badName ? 'error' : 'hint small'}>
+            {badName
+              ? 'That can’t be used as a folder name.'
+              : 'The text and checksum files are copied there too, and that folder opens next.'}
+          </p>
+        </fieldset>
+      ) : (
+        <fieldset className={`plain ${styles.group}`} disabled={busy || finished}>
+          <legend>The original files</legend>
+          <div className={styles.choice}>
+            <label className="checkbox">
+              <input
+                type="radio"
+                name="convert-originals"
+                checked={choices.originals === 'subfolder'}
+                onChange={() => setOriginals('subfolder')}
+              />
+              Move them into a subfolder
+            </label>
+            {choices.originals === 'subfolder' && (
+              <label className={styles.option}>
+                <span className="visually-hidden">Subfolder name</span>
+                <input
+                  value={subfolder}
+                  spellCheck={false}
+                  className={badName ? 'invalid' : undefined}
+                  onChange={(e) => setSubfolder(e.target.value)}
+                />
+              </label>
+            )}
+          </div>
+          {choices.originals === 'subfolder' && (
+            <p className={badName ? 'error' : 'hint small'}>
+              {badName
+                ? 'That can’t be used as a folder name.'
+                : 'The folder’s text and checksum files are copied there too.'}
+            </p>
+          )}
           <label className="checkbox">
             <input
               type="radio"
               name="convert-originals"
-              checked={choices.originals === 'subfolder'}
-              onChange={() => setOriginals('subfolder')}
+              checked={choices.originals === 'keep'}
+              onChange={() => setOriginals('keep')}
             />
-            Move them into a subfolder
+            Leave them where they are
           </label>
-          {choices.originals === 'subfolder' && (
-            <label className={styles.option}>
-              <span className="visually-hidden">Subfolder name</span>
-              <input
-                value={subfolder}
-                spellCheck={false}
-                className={badName ? 'invalid' : undefined}
-                onChange={(e) => setSubfolder(e.target.value)}
-              />
-            </label>
-          )}
-        </div>
-        {choices.originals === 'subfolder' && (
-          <p className={badName ? 'error' : 'hint small'}>
-            {badName
-              ? 'That can’t be used as a folder name.'
-              : 'The folder’s text and checksum files are copied there too.'}
-          </p>
-        )}
-        <label className="checkbox">
-          <input
-            type="radio"
-            name="convert-originals"
-            checked={choices.originals === 'keep'}
-            onChange={() => setOriginals('keep')}
-          />
-          Leave them where they are
-        </label>
-        <label className="checkbox">
-          <input
-            type="radio"
-            name="convert-originals"
-            checked={choices.originals === 'trash'}
-            onChange={() => setOriginals('trash')}
-          />
-          {deletePermanently ? 'Delete them permanently' : 'Move them to the trash (Recycle Bin)'}
-        </label>
-        {choices.originals === 'trash' &&
-          (deletePermanently ? (
-            <p className="warning small">
-              Under WSL there’s no Recycle Bin for these files, so the originals that converted are
-              deleted and can’t be recovered.
-              {choices.format === 'mp3' && ' MP3 is lossy, so no lossless copy will be left.'}
-            </p>
-          ) : (
-            <p className={choices.format === 'mp3' ? 'warning small' : 'hint small'}>
-              {choices.format === 'mp3'
-                ? 'MP3 is lossy: once the trash is emptied, only the MP3 files are left.'
-                : 'Only originals that converted are moved; one that can’t go to the trash stays put.'}
-            </p>
-          ))}
-      </fieldset>
+          <label className="checkbox">
+            <input
+              type="radio"
+              name="convert-originals"
+              checked={choices.originals === 'trash'}
+              onChange={() => setOriginals('trash')}
+            />
+            {deletePermanently ? 'Delete them permanently' : 'Move them to the trash (Recycle Bin)'}
+          </label>
+          {choices.originals === 'trash' &&
+            (deletePermanently ? (
+              <p className="warning small">
+                Under WSL there’s no Recycle Bin for these files, so the originals that converted
+                are deleted and can’t be recovered.
+                {choices.format === 'mp3' && ' MP3 is lossy, so no lossless copy will be left.'}
+              </p>
+            ) : (
+              <p className={choices.format === 'mp3' ? 'warning small' : 'hint small'}>
+                {choices.format === 'mp3'
+                  ? 'MP3 is lossy: once the trash is emptied, only the MP3 files are left.'
+                  : 'Only originals that converted are moved; one that can’t go to the trash stays put.'}
+              </p>
+            ))}
+        </fieldset>
+      )}
 
       {state.kind === 'converting' && (
         <div className={styles.progress} role="status">
@@ -259,7 +354,8 @@ export function ConvertPanel({
             {summary(
               state.results,
               choices.originals === 'subfolder' ? subfolder.trim() : null,
-              deletePermanently
+              deletePermanently,
+              choices.originals === 'copy' ? saveAs.trim() : null
             )}
           </p>
           {state.results.some((r) => !r.ok) && (
@@ -290,7 +386,7 @@ export function ConvertPanel({
             <button
               type="button"
               className="primary"
-              disabled={badName}
+              disabled={badName || (readOnly && !output)}
               onClick={() => void converter.convert(toRequest(folder, files, choices))}
             >
               Convert {plural(files.length, 'file')}

@@ -55,6 +55,8 @@ export function mockApi(): {
       rename: vi.fn(),
       convert: vi.fn(),
       cancelConvert: vi.fn().mockResolvedValue(undefined),
+      outputFolder: vi.fn().mockResolvedValue(null),
+      pickOutputFolder: vi.fn().mockResolvedValue(null),
       onConvertProgress: vi.fn((cb: (p: ConvertProgress) => void) => {
         convertListeners.add(cb)
         return () => convertListeners.delete(cb)

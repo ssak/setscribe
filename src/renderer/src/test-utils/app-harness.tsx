@@ -126,6 +126,7 @@ export async function choose(
     files: unknown[]
     setlists?: unknown[]
     convertible?: unknown
+    audioCd?: boolean
   }
 ): Promise<void> {
   mock.api.audio.pickFolder.mockResolvedValueOnce(folder)

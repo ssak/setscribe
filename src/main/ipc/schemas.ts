@@ -118,7 +118,8 @@ const convertRequest = z.object({
   originals: z.discriminatedUnion('mode', [
     z.object({ mode: z.literal('keep') }),
     z.object({ mode: z.literal('subfolder'), name: z.string().min(1).max(255) }),
-    z.object({ mode: z.literal('trash') })
+    z.object({ mode: z.literal('trash') }),
+    z.object({ mode: z.literal('copy'), name: z.string().min(1).max(255) })
   ])
 })
 
@@ -153,6 +154,8 @@ export const CHANNEL_ARGS: { [C in Channel]: z.ZodType } = {
   'audio:rename': z.tuple([renameRequest]),
   'audio:convert': z.tuple([convertRequest]),
   'audio:cancel-convert': z.tuple([]),
+  'audio:output-folder': z.tuple([]),
+  'audio:pick-output-folder': z.tuple([]),
   'key:status': z.tuple([]),
   'key:save': z.tuple([apiKey]),
   'key:remove': z.tuple([])

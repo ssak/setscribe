@@ -65,6 +65,17 @@ describe('useAudioFolder', () => {
     expect(result.current.folder).toBe(updated)
   })
 
+  it('counts it as opening a folder when the open folder has moved (files saved from a CD)', async () => {
+    const { result } = renderHook(() => useAudioFolder())
+    await act(() => result.current.open(() => Promise.resolve(folder)))
+    const saved = { folder: '/music/out/gd77-05-08', files: [{ name: '01.flac' }] }
+    mock.api.audio.rescan.mockResolvedValueOnce(saved)
+    mock.api.audio.recentFolders.mockResolvedValue([saved.folder, folder.folder])
+    await act(() => result.current.rescan())
+    expect(result.current).toMatchObject({ folder: saved, openId: 2 })
+    expect(result.current.recent).toEqual([saved.folder, folder.folder])
+  })
+
   it('lets rescan failures reach the caller', async () => {
     const { result } = renderHook(() => useAudioFolder())
     mock.api.audio.rescan.mockRejectedValueOnce(new Error('ENOENT'))

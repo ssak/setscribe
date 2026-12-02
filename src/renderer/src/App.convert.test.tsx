@@ -102,6 +102,39 @@ describe('App: converting SHN and other formats', () => {
     expect(screen.queryByRole('region', { name: 'Convert files' })).toBeNull()
   })
 
+  it('says an audio CD on Windows can’t be read yet', async () => {
+    const user = start()
+    await choose(user, { folder: 'D:\\', files: [], audioCd: true })
+    expect(screen.getByText(/This is an audio CD/)).toBeInTheDocument()
+  })
+
+  it('saves files from a CD elsewhere, then opens that folder with the search filled in from it', async () => {
+    const user = start()
+    mock.api.audio.outputFolder.mockResolvedValue('/music')
+    await choose(user, {
+      folder: 'D:\\',
+      files: [],
+      convertible: { ...shnFolder.convertible, readOnly: true },
+      setlists: [{ name: 'gd84-12-29.txt', setlist: { tracks: [] } }]
+    })
+    const panel = screen.getByRole('region', { name: 'Convert files' })
+    expect(await within(panel).findByText('/music')).toBeInTheDocument()
+    expect(within(panel).getByRole('textbox', { name: 'Folder name' })).toHaveValue('gd84-12-29')
+    mock.api.audio.convert.mockResolvedValue([
+      { file: 'd1t01.shn', ok: true, output: 'd1t01.flac', checksum: 'none' },
+      { file: 'd1t02.shn', ok: true, output: 'd1t02.flac', checksum: 'none' }
+    ])
+    await user.click(within(panel).getByRole('button', { name: 'Convert 2 files' }))
+    expect(mock.api.audio.convert).toHaveBeenCalledWith(
+      expect.objectContaining({ originals: { mode: 'copy', name: 'gd84-12-29' } })
+    )
+    mock.api.audio.rescan.mockResolvedValueOnce({ ...converted, folder: '/music/gd84-12-29' })
+    await user.click(within(panel).getByRole('button', { name: 'Show the converted files' }))
+    expect(await screen.findByLabelText('Title of track 1')).toHaveValue('Bertha')
+    await waitFor(() => expect(finder()).toBeInTheDocument())
+    expect(within(finder()).getByLabelText('Date (optional)')).toHaveValue('1984-12-29')
+  })
+
   it('stays put if the folder can’t be read again', async () => {
     const user = start()
     await choose(user, shnFolder)

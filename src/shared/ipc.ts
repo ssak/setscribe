@@ -43,6 +43,8 @@ export interface IpcChannels {
   'audio:rename': (request: AudioRenameRequest) => AudioRenameResult[]
   'audio:convert': (request: ConvertRequest) => ConvertResult[]
   'audio:cancel-convert': () => void
+  'audio:output-folder': () => string | null
+  'audio:pick-output-folder': () => string | null
   'key:status': () => ApiKeyStatus
   'key:save': (key: string) => ApiKeyStatus
   'key:remove': () => ApiKeyStatus
