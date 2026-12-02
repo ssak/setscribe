@@ -21,7 +21,8 @@ export const CONVERTIBLE_EXTENSIONS: Readonly<Record<string, ConvertibleFormat>>
   '.wv': 'wavpack',
   '.wav': 'wav',
   '.aif': 'aiff',
-  '.aiff': 'aiff'
+  '.aiff': 'aiff',
+  '.cda': 'cda'
 }
 
 const naturalOrder = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' })
@@ -31,15 +32,19 @@ const naturalOrder = new Intl.Collator(undefined, { numeric: true, sensitivity: 
  * files and subfolders.
  *
  * @param folder - The folder.
+ * @param audioCds - True to include audio CD tracks (.cda), where they can be read.
  * @returns The files in natural order, with their formats.
  * @throws If the folder can't be read.
  */
-export async function listConvertibleFiles(folder: string): Promise<ConvertibleFile[]> {
+export async function listConvertibleFiles(
+  folder: string,
+  audioCds = false
+): Promise<ConvertibleFile[]> {
   const entries = await readdir(folder, { withFileTypes: true })
   return entries
     .filter((e) => e.isFile() && !e.name.startsWith('.'))
     .map((e) => ({ name: e.name, format: CONVERTIBLE_EXTENSIONS[extname(e.name).toLowerCase()] }))
-    .filter((f): f is ConvertibleFile => f.format !== undefined)
+    .filter((f): f is ConvertibleFile => f.format !== undefined && (audioCds || f.format !== 'cda'))
     .sort((a, b) => naturalOrder.compare(a.name, b.name))
 }
 

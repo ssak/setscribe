@@ -239,9 +239,16 @@ const CONTENT: Record<HelpTopic, React.JSX.Element> = {
           . A folder that can’t be written to is left alone: the new files are saved in a folder of
           their own (named after the CD, or its text file for a whole drive) inside the place you
           choose with <em>Choose where to save…</em>, which is remembered. The text and checksum
-          files are copied there too, and that folder opens next, ready to tag. Audio CDs show their
-          tracks as WAV on Linux and AIFF on macOS; on Windows they show as <code>.cda</code> files,
-          which SetScribe can’t read yet.
+          files are copied there too, and that folder opens next, ready to tag. Info files (
+          <code>.nfo</code>, <code>.log</code>, <code>.cue</code>) are copied as well.
+        </li>
+        <li>
+          <strong>Audio CDs</strong> are ripped the same way: choose the CD and click{' '}
+          <em>Rip … tracks</em>. Linux shows the tracks as WAV and macOS as AIFF; on Windows they
+          show as <code>.cda</code> files, which SetScribe reads from the disc itself. Each track is
+          read twice and kept only if both reads match, so a scratched track may fail; a whole CD
+          takes about half an hour. Under WSL, mount the drive first (
+          <code>sudo mount -t drvfs F: /mnt/f</code>).
         </li>
         <li>
           <strong>Afterwards</strong> the folder is read again and the new files show, ready to tag.

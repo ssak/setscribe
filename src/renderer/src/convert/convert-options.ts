@@ -17,7 +17,8 @@ export const FORMAT_NAMES: Readonly<Record<ConvertibleFormat, string>> = {
   ape: 'APE',
   wavpack: 'WavPack',
   wav: 'WAV',
-  aiff: 'AIFF'
+  aiff: 'AIFF',
+  cda: 'CD'
 }
 
 export const MP3_QUALITIES: readonly { id: Mp3Quality; label: string }[] = [
@@ -109,12 +110,16 @@ export function defaultSaveAs(folder: string, textFiles: string[]): string {
 }
 
 /**
- * Describes the files found: "14 SHN files", or "12 SHN and 2 WAV files".
+ * Describes the files found: "14 SHN files", "12 SHN and 2 WAV files", or
+ * "11 CD tracks" for an audio CD on Windows.
  *
  * @param files - The files.
  * @returns The description.
  */
 export function describeFiles(files: ConvertibleFile[]): string {
+  if (files.length > 0 && files.every((f) => f.format === 'cda')) {
+    return plural(files.length, 'CD track')
+  }
   const counts = new Map<ConvertibleFormat, number>()
   for (const f of files) counts.set(f.format, (counts.get(f.format) ?? 0) + 1)
   const parts = [...counts].map(([format, n]) => `${n} ${FORMAT_NAMES[format]}`)
