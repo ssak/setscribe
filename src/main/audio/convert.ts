@@ -1,5 +1,5 @@
 // Converting lossless files SetScribe can't tag (SHN, APE, WavPack, WAV,
-// AIFF) to FLAC or MP3, with the ffmpeg that ships with the app.
+// AIFF) to FLAC or MP3 (or, from a CD, WAV), with the ffmpeg that ships with the app.
 
 import { spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
@@ -154,18 +154,22 @@ const MP3_ARGS: Readonly<Record<Mp3Quality, string[]>> = {
 
 /**
  * Builds the ffmpeg arguments for one conversion. The audio stream and any
- * tags the source has are kept; bit depth and sample rate are kept for FLAC.
+ * tags the source has are kept; bit depth and sample rate are kept for FLAC
+ * and WAV.
  *
  * @param src - The source file.
  * @param dest - The file to write (its extension picks the container).
- * @param output - FLAC with a compression level, or MP3 with a quality.
+ * @param output - FLAC with a compression level, MP3 with a quality, or WAV.
+ * @param bits - The source's bits per sample: WAV is 24-bit above 16, else 16-bit.
  * @returns The arguments.
  */
-export function encodeArgs(src: string, dest: string, output: ConvertOutput): string[] {
+export function encodeArgs(src: string, dest: string, output: ConvertOutput, bits = 16): string[] {
   const codec =
     output.format === 'flac'
       ? ['-c:a', 'flac', '-compression_level', String(output.level)]
-      : ['-c:a', 'libmp3lame', ...MP3_ARGS[output.quality]]
+      : output.format === 'mp3'
+        ? ['-c:a', 'libmp3lame', ...MP3_ARGS[output.quality]]
+        : ['-c:a', bits > 16 ? 'pcm_s24le' : 'pcm_s16le']
   return ['-nostdin', '-hide_banner', '-y', '-i', src, '-map', '0:a', ...codec, dest]
 }
 
@@ -233,11 +237,11 @@ export async function exists(path: string): Promise<boolean> {
  * Converts one file in a folder, into the same folder or another one. The
  * result is written under a temporary name and only then given its own, so a
  * failed or cancelled conversion leaves nothing behind, and an existing file
- * is never replaced. A FLAC result must decode to exactly the original's audio.
+ * is never replaced. A FLAC or WAV result must decode to exactly the original's audio.
  *
  * @param folder - The folder.
  * @param name - The file to convert.
- * @param output - FLAC or MP3, and how.
+ * @param output - FLAC, MP3 or WAV, and how.
  * @param options - The original's audio MD5 if already known (to save decoding it twice), its bits per sample, a signal to cancel, and the folder to write to (by default the file's own).
  * @returns The new file's name.
  * @throws If it can't be converted, the result doesn't match, the new name is taken, or it's cancelled.
@@ -254,11 +258,13 @@ export async function convertFile(
   if (await exists(join(into, target))) throw new Error(`“${target}” is already in the folder.`)
   const temp = join(into, `.setscribe-convert-${randomBytes(4).toString('hex')}.${output.format}`)
   try {
-    await runFfmpeg(encodeArgs(join(folder, name), temp, output), signal)
-    if (output.format === 'flac') {
+    await runFfmpeg(encodeArgs(join(folder, name), temp, output, bits), signal)
+    if (output.format !== 'mp3') {
       const before = options.sourceMd5 ?? (await pcmMd5(join(folder, name), bits, signal))
       if ((await pcmMd5(temp, bits, signal)) !== before) {
-        throw new Error('The FLAC file doesn’t hold exactly the same audio, so it wasn’t kept.')
+        throw new Error(
+          `The ${output.format.toUpperCase()} file doesn’t hold exactly the same audio, so it wasn’t kept.`
+        )
       }
     }
     if (await exists(join(into, target))) throw new Error(`“${target}” is already in the folder.`)

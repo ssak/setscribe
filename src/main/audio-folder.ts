@@ -473,7 +473,7 @@ export class AudioFolderSession {
    *
    * @param folder - The CD folder.
    * @param file - The track's .cda file.
-   * @param output - FLAC or MP3, and how.
+   * @param output - FLAC, MP3 or WAV, and how.
    * @param into - The folder the new file goes in.
    * @param signal - Cancels it.
    * @returns The new file's name.
@@ -497,7 +497,7 @@ export class AudioFolderSession {
   }
 
   /**
-   * Converts files in the chosen folder to FLAC or MP3, one at a time,
+   * Converts files in the chosen folder to FLAC or MP3 (or, with "copy", WAV), one at a time,
    * checking each against the folder's checksum files first. Audio CD tracks
    * (.cda) are ripped first. Then the
    * originals that converted are moved into a subfolder (with copies of the
@@ -512,7 +512,7 @@ export class AudioFolderSession {
    * @param request - The folder, the files, the output and where the originals go.
    * @param onProgress - Told before each file and when all are done.
    * @returns Each file's result, in the order asked, and where they were saved when not beside the originals.
-   * @throws If the folder isn't the chosen one, a file isn't a convertible file in it, the subfolder name can't be used, there's no output folder for "copy", or a conversion is already running.
+   * @throws If the folder isn't the chosen one, a file isn't a convertible file in it, the subfolder name can't be used, WAV is asked for without "copy", there's no output folder for "copy", or a conversion is already running.
    */
   async convert(
     request: ConvertRequest,
@@ -546,6 +546,9 @@ export class AudioFolderSession {
         !isSafeFileName(originals.name)
       ) {
         throw new Error(`"${originals.name}" can’t be used as a folder name.`)
+      }
+      if (request.output.format === 'wav' && originals.mode !== 'copy') {
+        throw new Error('WAV is only for ripping a CD into another folder.')
       }
       let into: string | undefined
       if (originals.mode === 'copy') {

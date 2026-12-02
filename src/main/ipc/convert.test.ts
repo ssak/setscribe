@@ -290,6 +290,9 @@ describe('audio:convert', () => {
     await expect(ask({ files: [] })).rejects.toThrow('There are no files to convert.')
     await expect(ask({ output: { format: 'flac', level: 9 } })).rejects.toThrow()
     await expect(ask({ output: { format: 'ogg' } })).rejects.toThrow()
+    await expect(ask({ output: { format: 'wav' } })).rejects.toThrow(
+      'WAV is only for ripping a CD into another folder.'
+    )
   })
 
   it('refuses a second conversion while one is running', async () => {
@@ -447,6 +450,23 @@ describe('converting from a CD (a folder that can’t be written to)', () => {
     }
   )
 
+  it('rips WAV tracks to WAV in the output folder, holding exactly the same audio', async () => {
+    const cd = join(dir, 'cd')
+    await mkdir(cd)
+    await writeFile(join(cd, 'd1t01.wav'), makeWav(samples))
+    await open(cd)
+    const out = await chooseOutput()
+    expect(
+      await convertFiles({
+        folder: cd,
+        files: ['d1t01.wav'],
+        output: { format: 'wav' },
+        originals: { mode: 'copy', name: 'gd' }
+      })
+    ).toEqual([{ file: 'd1t01.wav', ok: true, output: 'd1t01.wav', checksum: 'none' }])
+    expect(await pcmMd5(join(out, 'gd', 'd1t01.wav'))).toBe(await pcmMd5(join(cd, 'd1t01.wav')))
+  })
+
   it('never replaces files already in that folder, and stays on the CD when nothing converted', async () => {
     await writeFile(join(dir, 'a.wav'), makeWav(samples))
     await pickFolder()
@@ -567,6 +587,28 @@ describe('an audio CD as Windows shows it', () => {
     expect(await pcmMd5(join(dir, 'Track01.flac'))).toBe(
       createHash('md5').update(audio).digest('hex')
     )
+  })
+
+  it('rips tracks to WAV files in the output folder', async () => {
+    useFakeDisc()
+    await writeFile(join(dir, 'Track01.cda'), cda(1, 0, sectors))
+    await pickFolder()
+    const out = join(dir, 'music')
+    await mkdir(out)
+    m.showOpenDialog.mockResolvedValueOnce({ canceled: false, filePaths: [out] })
+    await invoke('audio:pick-output-folder')
+    const results = await convertFiles({
+      folder: dir,
+      files: ['Track01.cda'],
+      output: { format: 'wav' },
+      originals: { mode: 'copy', name: 'CD' }
+    })
+    expect(results).toEqual([
+      { file: 'Track01.cda', ok: true, output: 'Track01.wav', checksum: 'none' }
+    ])
+    const wav = join(out, 'CD', 'Track01.wav')
+    expect((await readFile(wav)).subarray(0, 4).toString()).toBe('RIFF')
+    expect(await pcmMd5(wav)).toBe(createHash('md5').update(audio).digest('hex'))
   })
 
   it('is recognised by its .cda files where they can’t be read', async () => {

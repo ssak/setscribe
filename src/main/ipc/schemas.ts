@@ -113,7 +113,8 @@ const convertRequest = z.object({
   files: z.array(z.string().min(1).max(255)).min(1, { error: 'There are no files to convert.' }),
   output: z.discriminatedUnion('format', [
     z.object({ format: z.literal('flac'), level: z.number().int().min(0).max(8) }),
-    z.object({ format: z.literal('mp3'), quality: z.enum(['v0', 'v2', '320', '256', '192']) })
+    z.object({ format: z.literal('mp3'), quality: z.enum(['v0', 'v2', '320', '256', '192']) }),
+    z.object({ format: z.literal('wav') })
   ]),
   originals: z.discriminatedUnion('mode', [
     z.object({ mode: z.literal('keep') }),

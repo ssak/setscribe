@@ -149,6 +149,18 @@ describe('encodeArgs', () => {
       'a.mp3'
     ])
   })
+
+  it('writes WAV at 16 or 24 bits, as the source is', () => {
+    expect(encodeArgs('a.aiff', 'a.wav', { format: 'wav' }).slice(-3)).toEqual([
+      '-c:a',
+      'pcm_s16le',
+      'a.wav'
+    ])
+    expect(encodeArgs('a.aiff', 'a.wav', { format: 'wav' }, 24).slice(-2)).toEqual([
+      'pcm_s24le',
+      'a.wav'
+    ])
+  })
 })
 
 describe('pcmMd5', () => {
@@ -192,6 +204,20 @@ describe('convertFile', () => {
       convertFile(dir.path, 'a.wav', flac, { sourceMd5: '0'.repeat(32) })
     ).rejects.toThrow('doesn’t hold exactly the same audio')
     expect(await readdir(dir.path)).toEqual(['a.wav'])
+  })
+
+  it('converts to WAV holding exactly the same audio, and checks it does', async () => {
+    await dir.put('cd/a.shn', makeShn(samples))
+    const out = join(dir.path, 'out')
+    await mkdir(out)
+    const wav = { format: 'wav' } as const
+    expect(await convertFile(join(dir.path, 'cd'), 'a.shn', wav, { into: out })).toBe('a.wav')
+    expect(await pcmMd5(join(out, 'a.wav'))).toBe(md5)
+    await dir.put('cd/b.shn', makeShn(samples))
+    await expect(
+      convertFile(join(dir.path, 'cd'), 'b.shn', wav, { into: out, sourceMd5: '0'.repeat(32) })
+    ).rejects.toThrow('The WAV file doesn’t hold exactly the same audio')
+    expect(await readdir(out)).toEqual(['a.wav'])
   })
 
   it('converts to MP3', async () => {

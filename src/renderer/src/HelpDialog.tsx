@@ -257,8 +257,9 @@ const CONTENT: Record<HelpTopic, React.JSX.Element> = {
           <em>Rip … tracks</em>. Linux shows the tracks as WAV and macOS as AIFF; on Windows they
           show as <code>.cda</code> files, which SetScribe reads from the disc itself. Each track is
           read twice and kept only if both reads match, so a scratched track may fail; a whole CD
-          takes about half an hour. Under WSL, mount the drive first (
-          <code>sudo mount -t drvfs F: /mnt/f</code>).
+          takes about half an hour. A CD can also be ripped to <strong>WAV</strong>: uncompressed,
+          exactly as read, but SetScribe can’t tag WAV files, so convert them to FLAC to tag them.
+          Under WSL, mount the drive first (<code>sudo mount -t drvfs F: /mnt/f</code>).
         </li>
         <li>
           <strong>Afterwards</strong> the folder is read again and the new files show, ready to tag.
