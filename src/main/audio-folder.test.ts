@@ -245,6 +245,31 @@ describe('AudioFolderSession.rename', () => {
 })
 
 describe('AudioFolderSession.convert', () => {
+  it('says while it’s converting, and waits for a cancelled conversion to stop', async () => {
+    await dir.put('a.shn', makeShn())
+    await dir.put('b.shn', makeShn())
+    const session = new AudioFolderSession()
+    showOpenDialog.mockResolvedValueOnce({ canceled: false, filePaths: [dir.path] })
+    await session.pick(null)
+    expect(session.isConverting()).toBe(false)
+    await session.stopConverting()
+    const running = session.convert(
+      {
+        folder: dir.path,
+        files: ['a.shn', 'b.shn'],
+        output: { format: 'flac', level: 0 },
+        originals: { mode: 'keep' }
+      },
+      () => {}
+    )
+    expect(session.isConverting()).toBe(true)
+    await session.stopConverting()
+    expect(session.isConverting()).toBe(false)
+    const { results, savedIn } = await running
+    expect(results.every((r) => !r.ok)).toBe(true)
+    expect(savedIn).toBeUndefined()
+  })
+
   it('leaves an original in place if it can’t be moved into the subfolder', async () => {
     await dir.put('a.shn', makeShn())
     const session = new AudioFolderSession()
@@ -253,7 +278,9 @@ describe('AudioFolderSession.convert', () => {
     // The first rename gives the new file its name; the second moves the original.
     const real = fsRename.fn.getMockImplementation()!
     fsRename.fn.mockImplementationOnce(real).mockRejectedValueOnce(new Error('EBUSY'))
-    const [result] = await session.convert(
+    const {
+      results: [result]
+    } = await session.convert(
       {
         folder: dir.path,
         files: ['a.shn'],

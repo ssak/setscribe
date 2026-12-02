@@ -200,6 +200,13 @@ export interface ConvertResult {
   notTrashed?: string
 }
 
+/** What a conversion did: each file's result, and where the new files went when not beside the originals. */
+export interface ConvertOutcome {
+  results: ConvertResult[]
+  /** The folder the new files were saved in ("copy", e.g. from a CD), when any converted. */
+  savedIn?: string
+}
+
 /** One track listed in the text, in the order it's listed. */
 export interface TextTrack {
   title: string

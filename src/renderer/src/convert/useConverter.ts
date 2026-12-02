@@ -48,7 +48,7 @@ export function useConverter(onBusyChange: (busy: boolean) => void): Converter {
       setState({ kind: 'converting', done: 0, total: request.files.length })
       onBusyChange(true)
       try {
-        setState({ kind: 'done', results: await window.api.audio.convert(request) })
+        setState({ kind: 'done', results: (await window.api.audio.convert(request)).results })
       } catch (err) {
         setState({ kind: 'error', message: cleanError(err) })
       } finally {

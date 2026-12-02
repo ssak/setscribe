@@ -1,7 +1,12 @@
 import { useEffect, useState } from 'react'
 import { isSafeFileName } from '../../../shared/file-names'
 import { plural } from '../../../shared/text'
-import type { AudioProbe, ConvertibleFile, ConvertResult } from '../../../shared/types'
+import type {
+  AudioProbe,
+  ConvertibleFile,
+  ConvertRequest,
+  ConvertResult
+} from '../../../shared/types'
 import { cleanError } from '../errors'
 import { useStoredState } from '../stored'
 import {
@@ -13,6 +18,7 @@ import {
   MP3_QUALITIES,
   parseLevel,
   parseMp3,
+  summary,
   toRequest,
   type ConvertChoices
 } from './convert-options'
@@ -40,52 +46,16 @@ interface Props {
   onFinished: (results: ConvertResult[]) => void
   /** Closes the panel without converting (shown as "Not now" when given). */
   onClose?: () => void
+  /**
+   * Runs the conversion in the background instead (for a CD): the request is
+   * handed over and the panel doesn't follow it.
+   */
+  onStart?: (request: ConvertRequest) => void
+  /** True while a conversion runs in the background: another can't start until it's done. */
+  blocked?: boolean
 }
 
 const LEVELS = Array.from({ length: 9 }, (_, n) => n)
-
-/**
- * Sums up a conversion: how many files converted, matched their checksums,
- * and were moved or put in the trash.
- *
- * @param results - Each file's result.
- * @param subfolder - Where the originals were to go, if anywhere.
- * @param permanent - True if originals were deleted rather than put in the trash.
- * @param savedIn - The folder the new files were saved in, when not beside the originals.
- * @param verb - "Converted", or "Ripped" for an audio CD.
- * @param unit - "file", or "track" for an audio CD.
- * @returns The sentences.
- */
-function summary(
-  results: ConvertResult[],
-  subfolder: string | null,
-  permanent: boolean,
-  savedIn: string | null,
-  verb: string,
-  unit: string
-): string {
-  const ok = results.filter((r) => r.ok)
-  const checked = ok.filter((r) => r.checksum === 'ok').length
-  const moved = ok.filter((r) => r.moved).length
-  const trashed = ok.filter((r) => r.trashed).length
-  const notTrashed = ok.filter((r) => r.notTrashed).length
-  return [
-    ok.length === results.length
-      ? `${verb} ${plural(ok.length, unit)}.`
-      : `${verb} ${ok.length} of ${plural(results.length, unit)}.`,
-    checked > 0 ? `${checked} matched the folder’s checksums.` : '',
-    savedIn && ok.length > 0 ? `Saved in ${savedIn}/.` : '',
-    subfolder && moved > 0 ? `${plural(moved, 'original')} moved to ${subfolder}/.` : '',
-    trashed > 0
-      ? `${plural(trashed, 'original')} ${permanent ? 'deleted' : 'moved to the trash'}.`
-      : '',
-    notTrashed > 0
-      ? `${plural(notTrashed, 'original')} couldn’t be ${permanent ? 'deleted' : 'moved to the trash'}, so ${notTrashed === 1 ? 'it was' : 'they were'} left in place.`
-      : ''
-  ]
-    .filter(Boolean)
-    .join(' ')
-}
 
 /**
  * Converts the folder's SHN, APE, WavPack, WAV and AIFF files to FLAC or MP3,
@@ -104,6 +74,8 @@ function summary(
  * @param props.onBusyChange - Told when converting starts and ends.
  * @param props.onFinished - Called with the results when the user carries on.
  * @param props.onClose - Closes it without converting.
+ * @param props.onStart - Runs the conversion in the background instead.
+ * @param props.blocked - True while a background conversion runs.
  * @returns The panel.
  */
 export function ConvertPanel({
@@ -116,7 +88,9 @@ export function ConvertPanel({
   textFiles = [],
   onBusyChange,
   onFinished,
-  onClose
+  onClose,
+  onStart,
+  blocked = false
 }: Props): React.JSX.Element {
   const [format, setFormat] = useStoredState<string>('setscribe.convert.format', 'flac')
   const [level, setLevel] = useStoredState<string>('setscribe.convert.level', String(DEFAULT_LEVEL))
@@ -286,7 +260,9 @@ export function ConvertPanel({
           <p className={badName ? 'error' : 'hint small'}>
             {badName
               ? 'That can’t be used as a folder name.'
-              : 'The text and checksum files are copied there too, and that folder opens next.'}
+              : onStart
+                ? 'The text and checksum files are copied there too. You can open other folders meanwhile; you’ll be told when it’s done.'
+                : 'The text and checksum files are copied there too, and that folder opens next.'}
           </p>
         </fieldset>
       ) : (
@@ -393,6 +369,9 @@ export function ConvertPanel({
         </div>
       )}
 
+      {blocked && state.kind === 'idle' && (
+        <p className="hint small">A CD is being ripped. This can start once it’s done.</p>
+      )}
       <div className="actions">
         {state.kind === 'done' ? (
           <button type="button" className="primary" onClick={() => onFinished(state.results)}>
@@ -407,8 +386,12 @@ export function ConvertPanel({
             <button
               type="button"
               className="primary"
-              disabled={badName || (readOnly && !output)}
-              onClick={() => void converter.convert(toRequest(folder, files, choices))}
+              disabled={blocked || badName || (readOnly && !output)}
+              onClick={() => {
+                const request = toRequest(folder, files, choices)
+                if (onStart) onStart(request)
+                else void converter.convert(request)
+              }}
             >
               {audioCd ? 'Rip' : 'Convert'} {plural(files.length, unit)}
             </button>

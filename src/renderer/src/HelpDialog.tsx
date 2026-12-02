@@ -239,8 +239,18 @@ const CONTENT: Record<HelpTopic, React.JSX.Element> = {
           . A folder that can’t be written to is left alone: the new files are saved in a folder of
           their own (named after the CD, or its text file for a whole drive) inside the place you
           choose with <em>Choose where to save…</em>, which is remembered. The text and checksum
-          files are copied there too, and that folder opens next, ready to tag. Info files (
-          <code>.nfo</code>, <code>.log</code>, <code>.cue</code>) are copied as well.
+          files are copied there too. Info files (<code>.nfo</code>, <code>.log</code>,{' '}
+          <code>.cue</code>) are copied as well.
+        </li>
+        <li>
+          <strong>In the background:</strong> a CD is ripped (or converted) in the background, so
+          you can open and tag other folders meanwhile. Once it starts, the rip moves to the inbox
+          at the top right; click it there to see its progress or cancel it, and <em>Hide</em> (or
+          Escape) to put the progress away again. When it’s done, it goes to the inbox at the top
+          right, whose badge counts the finished rips waiting. Click the inbox to list them, with{' '}
+          <em>Open</em> to tag a new folder and <em>Dismiss</em>. Each stays there until you do one
+          or the other. If SetScribe isn’t in front, a system notification appears too; click it to
+          open the folder. One rip runs at a time, and closing SetScribe while one runs asks first.
         </li>
         <li>
           <strong>Audio CDs</strong> are ripped the same way: choose the CD and click{' '}

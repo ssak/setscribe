@@ -9,6 +9,7 @@ import type {
   ConvertibleFile,
   ConvertibleFormat,
   ConvertRequest,
+  ConvertResult,
   Mp3Quality
 } from '../../../shared/types'
 
@@ -171,4 +172,47 @@ export function toRequest(
           ? { mode: 'copy', name: choices.saveAs.trim() }
           : { mode: choices.originals }
   }
+}
+
+/**
+ * Sums up a conversion: how many files converted, matched their checksums,
+ * and were moved or put in the trash.
+ *
+ * @param results - Each file's result.
+ * @param subfolder - Where the originals were to go, if anywhere.
+ * @param permanent - True if originals were deleted rather than put in the trash.
+ * @param savedIn - The folder the new files were saved in, when not beside the originals.
+ * @param verb - "Converted", or "Ripped" for an audio CD.
+ * @param unit - "file", or "track" for an audio CD.
+ * @returns The sentences.
+ */
+export function summary(
+  results: ConvertResult[],
+  subfolder: string | null,
+  permanent: boolean,
+  savedIn: string | null,
+  verb: string,
+  unit: string
+): string {
+  const ok = results.filter((r) => r.ok)
+  const checked = ok.filter((r) => r.checksum === 'ok').length
+  const moved = ok.filter((r) => r.moved).length
+  const trashed = ok.filter((r) => r.trashed).length
+  const notTrashed = ok.filter((r) => r.notTrashed).length
+  return [
+    ok.length === results.length
+      ? `${verb} ${plural(ok.length, unit)}.`
+      : `${verb} ${ok.length} of ${plural(results.length, unit)}.`,
+    checked > 0 ? `${checked} matched the folder’s checksums.` : '',
+    savedIn && ok.length > 0 ? `Saved in ${savedIn}/.` : '',
+    subfolder && moved > 0 ? `${plural(moved, 'original')} moved to ${subfolder}/.` : '',
+    trashed > 0
+      ? `${plural(trashed, 'original')} ${permanent ? 'deleted' : 'moved to the trash'}.`
+      : '',
+    notTrashed > 0
+      ? `${plural(notTrashed, 'original')} couldn’t be ${permanent ? 'deleted' : 'moved to the trash'}, so ${notTrashed === 1 ? 'it was' : 'they were'} left in place.`
+      : ''
+  ]
+    .filter(Boolean)
+    .join(' ')
 }

@@ -33,6 +33,8 @@ export const m: {
   keys: Record<'status' | 'save' | 'remove', Fn>
   verifyKey: Mock<(key: string) => Promise<void>>
   trashItem: Fn
+  /** notifyConverted: the system notification for a finished rip. */
+  notify: Fn
 } = {
   handlers: new Map<string, Handler>(),
   documents: '/home/user/Documents',
@@ -56,7 +58,8 @@ export const m: {
   },
   keys: { status: vi.fn(), save: vi.fn(), remove: vi.fn() },
   verifyKey: vi.fn<(key: string) => Promise<void>>(),
-  trashItem: vi.fn()
+  trashItem: vi.fn(),
+  notify: vi.fn()
 }
 
 vi.mock('electron', () => ({
@@ -69,6 +72,8 @@ vi.mock('electron', () => ({
   shell: { trashItem: m.trashItem },
   ipcMain: { handle: (channel: string, fn: Handler) => m.handlers.set(channel, fn) }
 }))
+
+vi.mock('../notify', () => ({ notifyConverted: m.notify }))
 
 /** The event handlers receive; `sender.send` records progress events. */
 export const event: { sender: { send: Fn } } = { sender: { send: vi.fn() } }
@@ -118,6 +123,7 @@ beforeEach(async () => {
   for (const f of Object.values(m.keys)) f.mockReset()
   m.verifyKey.mockReset().mockResolvedValue(undefined)
   m.trashItem.mockReset().mockResolvedValue(undefined)
+  m.notify.mockReset()
   event.sender.send.mockReset()
   const { registerIpcHandlers } = await import('../ipc')
   const { AudioFolderSession } = await import('../audio-folder')

@@ -10,15 +10,20 @@ const m = vi.hoisted(() => {
 
   class FakeWindow {
     static getAllWindows = (): FakeWindow[] => windows
-    events = new Map<string, () => void>()
+    events = new Map<string, (event?: { preventDefault: () => void }) => void>()
     show = vi.fn()
+    destroyed = false
+    isDestroyed = (): boolean => this.destroyed
+    destroy = vi.fn(() => {
+      this.destroyed = true
+    })
     loadURL = vi.fn()
     loadFile = vi.fn()
     webContents = { setWindowOpenHandler: vi.fn(), send: vi.fn() }
     constructor(public options: Record<string, unknown>) {
       windows.push(this)
     }
-    on(event: string, fn: () => void): void {
+    on(event: string, fn: (event?: { preventDefault: () => void }) => void): void {
       this.events.set(event, fn)
     }
   }
@@ -32,8 +37,10 @@ const m = vi.hoisted(() => {
       getPath: vi.fn((name: string) => `/fake/${name}`),
       whenReady: vi.fn(() => Promise.resolve()),
       on: vi.fn((event: string, fn: () => void) => appHandlers.set(event, fn)),
-      quit: vi.fn()
+      quit: vi.fn(),
+      setAppUserModelId: vi.fn()
     },
+    showMessageBoxSync: vi.fn(),
     openExternal: vi.fn(),
     screen: {
       getCursorScreenPoint: vi.fn(() => ({ x: 0, y: 0 })),
@@ -60,6 +67,7 @@ vi.mock('electron', () => ({
   app: m.app,
   BrowserWindow: m.FakeWindow,
   shell: { openExternal: m.openExternal },
+  dialog: { showMessageBoxSync: m.showMessageBoxSync },
   screen: m.screen,
   safeStorage: m.safeStorage,
   protocol: { registerSchemesAsPrivileged: m.registerSchemes, handle: m.handleProtocol },
@@ -108,6 +116,8 @@ beforeEach(() => {
   m.register.mockReset()
   m.openExternal.mockReset()
   m.app.quit.mockReset()
+  m.app.setAppUserModelId.mockReset()
+  m.showMessageBoxSync.mockReset()
   m.getAllExtensions.mockReset().mockReturnValue([])
   m.downloadExtension.mockReset().mockResolvedValue('/fake/extensions/react-devtools')
   m.loadExtension.mockReset().mockResolvedValue({ name: 'React Developer Tools' })
@@ -317,6 +327,77 @@ describe('app lifecycle', () => {
     m.windows.length = 0
     m.appHandlers.get('activate')!()
     expect(m.windows).toHaveLength(1)
+  })
+})
+
+describe('closing while files are being converted', () => {
+  /**
+   * Starts the app with a conversion running (or not).
+   *
+   * @param converting - Whether files are being converted.
+   * @returns The window, the folder session, and a close event.
+   */
+  async function startConverting(converting: boolean) {
+    const win = await start()
+    const { folders } = m.register.mock.calls[0][0]
+    vi.spyOn(folders, 'isConverting').mockReturnValue(converting)
+    const stop = vi.spyOn(folders, 'stopConverting').mockResolvedValue(undefined)
+    return { win, stop, event: { preventDefault: vi.fn() } }
+  }
+
+  it('closes without asking when nothing is being converted', async () => {
+    const { win, event } = await startConverting(false)
+    win.events.get('close')!(event)
+    expect(m.showMessageBoxSync).not.toHaveBeenCalled()
+    expect(event.preventDefault).not.toHaveBeenCalled()
+  })
+
+  it('stays open if the user keeps going', async () => {
+    const { win, stop, event } = await startConverting(true)
+    m.showMessageBoxSync.mockReturnValueOnce(0)
+    win.events.get('close')!(event)
+    expect(m.showMessageBoxSync).toHaveBeenCalledWith(
+      win,
+      expect.objectContaining({
+        message: 'Files are still being ripped or converted. Quit anyway?'
+      })
+    )
+    expect(event.preventDefault).toHaveBeenCalled()
+    expect(stop).not.toHaveBeenCalled()
+    expect(win.destroy).not.toHaveBeenCalled()
+  })
+
+  it('cancels the conversion and closes once it has stopped if the user quits', async () => {
+    const { win, stop, event } = await startConverting(true)
+    m.showMessageBoxSync.mockReturnValueOnce(1)
+    win.events.get('close')!(event)
+    expect(event.preventDefault).toHaveBeenCalled()
+    expect(stop).toHaveBeenCalled()
+    await vi.waitFor(() => expect(win.destroy).toHaveBeenCalled())
+  })
+
+  it('doesn’t destroy a window that’s already gone', async () => {
+    const { win, event } = await startConverting(true)
+    m.showMessageBoxSync.mockReturnValueOnce(1)
+    win.destroyed = true
+    win.events.get('close')!(event)
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(win.destroy).not.toHaveBeenCalled()
+  })
+})
+
+describe('notifications on Windows', () => {
+  it('gives the app its id there, so Windows shows its notifications', async () => {
+    Object.defineProperty(process, 'platform', { value: 'win32' })
+    await start()
+    expect(m.app.setAppUserModelId).toHaveBeenCalledWith('com.setscribe.app')
+  })
+
+  it('doesn’t elsewhere', async () => {
+    Object.defineProperty(process, 'platform', { value: 'linux' })
+    await start()
+    expect(m.app.setAppUserModelId).not.toHaveBeenCalled()
   })
 })
 

@@ -27,6 +27,7 @@ import type {
   AudioWriteRequest,
   AudioWriteResult,
   ConvertibleFile,
+  ConvertOutcome,
   ConvertOutput,
   ConvertRequest,
   ConvertResult,
@@ -244,6 +245,8 @@ export class AudioFolderSession {
   private folder: string | null = null
   /** Cancels the conversion that's running. */
   private converting: AbortController | null = null
+  /** Settles when the conversion that's running (if any) has stopped. */
+  private stopped: Promise<void> = Promise.resolve()
 
   /**
    * @param recent - Where recently opened folders are remembered (in memory only by default).
@@ -502,18 +505,19 @@ export class AudioFolderSession {
    *
    * With "copy" (for a CD), the new files go to a folder of that name in the
    * output folder instead, with copies of the text and checksum files, and the
-   * originals are left alone. If any file converted, that folder becomes the
-   * chosen one, so its files are tagged next.
+   * originals are left alone. Such a conversion runs in the background: other
+   * folders may be opened meanwhile. If any file converted, the new folder is
+   * added to the recent list, so it can be opened once the user asks.
    *
    * @param request - The folder, the files, the output and where the originals go.
    * @param onProgress - Told before each file and when all are done.
-   * @returns Each file's result, in the order asked.
+   * @returns Each file's result, in the order asked, and where they were saved when not beside the originals.
    * @throws If the folder isn't the chosen one, a file isn't a convertible file in it, the subfolder name can't be used, there's no output folder for "copy", or a conversion is already running.
    */
   async convert(
     request: ConvertRequest,
     onProgress: (progress: ConvertProgress) => void
-  ): Promise<ConvertResult[]> {
+  ): Promise<ConvertOutcome> {
     const folder = this.folder
     if (!folder || request.folder !== folder) {
       throw new Error('Choose the folder again before converting files.')
@@ -522,8 +526,11 @@ export class AudioFolderSession {
     // Claimed before anything is awaited, so a second request can't slip in.
     const controller = new AbortController()
     this.converting = controller
+    let markStopped = (): void => undefined
+    this.stopped = new Promise((resolve) => (markStopped = resolve))
     const results: ConvertResult[] = []
     const total = request.files.length
+    let savedIn: string | undefined
     try {
       const available = new Map(
         (await listConvertibleFiles(folder, this.cd !== null)).map((f) => [f.name, f.format])
@@ -586,13 +593,24 @@ export class AudioFolderSession {
       if (originals.mode === 'trash') await this.trashOriginals(folder, results)
       if (into && results.some((r) => r.ok)) {
         await copyCompanions(folder, into)
-        await this.use(into)
+        await this.recent.add(into)
+        savedIn = into
       }
     } finally {
       this.converting = null
+      markStopped()
     }
     onProgress({ done: total, total })
-    return results
+    return savedIn ? { results, savedIn } : { results }
+  }
+
+  /**
+   * Says whether files are being converted (or a CD ripped) right now.
+   *
+   * @returns True while a conversion runs.
+   */
+  isConverting(): boolean {
+    return this.converting !== null
   }
 
   /**
@@ -653,6 +671,17 @@ export class AudioFolderSession {
   /** Stops the conversion that's running, if any; the file being converted is discarded. */
   cancelConvert(): void {
     this.converting?.abort()
+  }
+
+  /**
+   * Cancels the conversion that's running, if any, and waits until it has
+   * stopped (the file being converted discarded, the originals dealt with).
+   *
+   * @returns Resolves once nothing is being converted.
+   */
+  stopConverting(): Promise<void> {
+    this.cancelConvert()
+    return this.stopped
   }
 
   /**

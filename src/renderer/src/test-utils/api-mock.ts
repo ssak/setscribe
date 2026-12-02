@@ -24,7 +24,10 @@ export function mockApi(): {
   keyListeners: () => number
   emitConvertProgress: (p: ConvertProgress) => void
   convertListeners: () => number
+  emitOpenConverted: (folder: string) => void
+  openConvertedListeners: () => number
 } {
+  const openListeners = new Set<(folder: string) => void>()
   const convertListeners = new Set<(p: ConvertProgress) => void>()
   const listeners = new Set<(p: Progress) => void>()
   const keyListeners = new Set<(reason: KeyNeededReason) => void>()
@@ -60,6 +63,10 @@ export function mockApi(): {
       onConvertProgress: vi.fn((cb: (p: ConvertProgress) => void) => {
         convertListeners.add(cb)
         return () => convertListeners.delete(cb)
+      }),
+      onOpenConverted: vi.fn((cb: (folder: string) => void) => {
+        openListeners.add(cb)
+        return () => openListeners.delete(cb)
       }),
       onProgress: vi.fn((cb: (p: Progress) => void) => {
         listeners.add(cb)
@@ -122,7 +129,21 @@ export function mockApi(): {
      *
      * @returns The number subscribed.
      */
-    convertListeners: () => convertListeners.size
+    convertListeners: () => convertListeners.size,
+    /**
+     * Sends an "open the converted folder" event (a notification was clicked).
+     *
+     * @param folder - The folder's path.
+     */
+    emitOpenConverted: (folder) => {
+      for (const cb of openListeners) cb(folder)
+    },
+    /**
+     * Counts "open the converted folder" subscribers.
+     *
+     * @returns The number subscribed.
+     */
+    openConvertedListeners: () => openListeners.size
   }
 }
 
