@@ -294,9 +294,7 @@ describe('App: ripping a CD in the background', () => {
     // The rip panel goes; the inbox opens to show where the rip went.
     expect(screen.queryByRole('region', { name: 'Convert files' })).toBeNull()
     expect(screen.queryByRole('button', { name: /^Rip / })).toBeNull()
-    expect(screen.getByRole('region', { name: 'Start' })).toHaveTextContent(
-      'Open a show’s folder to see its tags'
-    )
+    expect(screen.getByRole('region', { name: 'Start' })).toHaveTextContent('Tag a show')
     expect(inboxButton()).toHaveAccessibleName('Rips: 1 in progress')
     expect(inbox()).toHaveTextContent('Ripping gd84-12-29: track 1 of 2…')
     act(() => mock.emitConvertProgress({ done: 1, total: 2, file: 'Track02.cda' }))
