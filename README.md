@@ -1,0 +1,10 @@
+# Downloads per release
+
+Downloads of each release’s files per day (UTC), newest first. Each release’s first day includes every download before it.
+
+| Day | All | v0.5.1 | v0.5.0 |
+|---|---:|---:|---:|
+| 2026-12-03 | 3 | 1 | 2 |
+| **To date** | **3** | **1** | **2** |
+
+Tracked since 2026-12-03. The full history is in [downloads.csv](downloads.csv) (running totals per file per day).
