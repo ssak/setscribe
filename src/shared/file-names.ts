@@ -24,10 +24,10 @@ export type PatternPart = string | { key: TagKey }
 export type ParsedPattern = { ok: true; parts: PatternPart[] } | { ok: false; message: string }
 
 /** Longest name kept before the extension (file systems allow 255 bytes in all). */
-const MAX_BASE = 180
+const MAX_BASE_LENGTH = 180
 
 /** Names Windows reserves for devices, with or without an extension. */
-const RESERVED = /^(con|prn|aux|nul|com\d|lpt\d)$/i
+const RESERVED_DEVICE_NAMES = /^(con|prn|aux|nul|com\d|lpt\d)$/i
 
 /**
  * Splits a pattern into text and fields. Field names ignore case and extra spaces.
@@ -37,30 +37,32 @@ const RESERVED = /^(con|prn|aux|nul|com\d|lpt\d)$/i
  */
 export function parsePattern(pattern: string): ParsedPattern {
   const parts: PatternPart[] = []
-  const known = NAME_FIELDS.map((f) => `<${f.name}>`).join(', ')
-  let at = 0
-  for (const m of pattern.matchAll(/<([^<>]*)>/g)) {
-    if (m.index > at) parts.push(pattern.slice(at, m.index))
-    const name = m[1].trim().replace(/\s+/g, ' ').toLowerCase()
-    const field = NAME_FIELDS.find((f) => f.name === name)
-    if (!field) return { ok: false, message: `“${m[0]}” isn’t a field. Use ${known}.` }
+  const knownFields = NAME_FIELDS.map((field) => `<${field.name}>`).join(', ')
+  let textStart = 0
+  for (const placeholder of pattern.matchAll(/<([^<>]*)>/g)) {
+    if (placeholder.index > textStart) parts.push(pattern.slice(textStart, placeholder.index))
+    const name = placeholder[1].trim().replace(/\s+/g, ' ').toLowerCase()
+    const field = NAME_FIELDS.find((candidate) => candidate.name === name)
+    if (!field)
+      return { ok: false, message: `“${placeholder[0]}” isn’t a field. Use ${knownFields}.` }
     parts.push({ key: field.key })
-    at = m.index + m[0].length
+    textStart = placeholder.index + placeholder[0].length
   }
-  if (at < pattern.length) parts.push(pattern.slice(at))
-  if (parts.some((p) => typeof p === 'string' && /[<>]/.test(p))) {
+  if (textStart < pattern.length) parts.push(pattern.slice(textStart))
+  if (parts.some((part) => typeof part === 'string' && /[<>]/.test(part))) {
     return { ok: false, message: 'Write each field between < and >, e.g. <artist>.' }
   }
-  if (!parts.some((p) => typeof p !== 'string')) {
-    return { ok: false, message: `Include at least one field: ${known}.` }
+  if (!parts.some((part) => typeof part !== 'string')) {
+    return { ok: false, message: `Include at least one field: ${knownFields}.` }
   }
   return { ok: true, parts }
 }
 
 /**
- * Makes text safe to use in a file name: ":" and slashes become " -" and "-",
- * double quotes become single, other characters that file systems refuse are
- * dropped, spaces are collapsed, and trailing dots and spaces are trimmed.
+ * Makes text safe to use in a file name: control characters are dropped, ":"
+ * becomes " - ", slashes become "-", double quotes become single, < > | ? *
+ * are dropped, whitespace is collapsed to single spaces, and trailing dots and
+ * spaces are trimmed.
  *
  * @param text - Any text.
  * @returns The text, safe for a file name (may be empty).
@@ -96,16 +98,16 @@ export function fileNameFor(
   tags: Partial<Record<TagKey, string>>,
   current: string
 ): string | undefined {
-  const value = (key: TagKey): string => {
-    const v = (tags[key] ?? '').trim()
-    return key === 'TRACKNUMBER' && /^\d$/.test(v) ? `0${v}` : v
+  const fieldText = (key: TagKey): string => {
+    const value = (tags[key] ?? '').trim()
+    return key === 'TRACKNUMBER' && /^\d$/.test(value) ? `0${value}` : value
   }
-  const text = parts.map((p) => (typeof p === 'string' ? p : value(p.key))).join('')
-  let base = safeName(text).slice(0, MAX_BASE).trim()
+  const text = parts.map((part) => (typeof part === 'string' ? part : fieldText(part.key))).join('')
+  let base = safeName(text).slice(0, MAX_BASE_LENGTH).trim()
   if (!base) return undefined
-  if (RESERVED.test(base)) base = `${base}_`
-  const dot = current.lastIndexOf('.')
-  return dot > 0 ? `${base}${current.slice(dot)}` : base
+  if (RESERVED_DEVICE_NAMES.test(base)) base = `${base}_`
+  const extensionAt = current.lastIndexOf('.')
+  return extensionAt > 0 ? `${base}${current.slice(extensionAt)}` : base
 }
 
 /**
@@ -116,8 +118,8 @@ export function fileNameFor(
  * @returns True if it can be used as is.
  */
 export function isSafeFileName(name: string): boolean {
-  const dot = name.lastIndexOf('.')
-  const base = dot > 0 ? name.slice(0, dot) : name
+  const extensionAt = name.lastIndexOf('.')
+  const base = extensionAt > 0 ? name.slice(0, extensionAt) : name
   return (
     name.length > 0 &&
     name.length <= 255 &&
@@ -126,6 +128,6 @@ export function isSafeFileName(name: string): boolean {
     !/[\u0000-\u001f\u007f<>:"/\\|?*]/.test(name) &&
     !/[. ]$/.test(name) &&
     name.trim() === name &&
-    !RESERVED.test(base)
+    !RESERVED_DEVICE_NAMES.test(base)
   )
 }

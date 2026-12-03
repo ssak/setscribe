@@ -30,6 +30,7 @@ export async function saveTextFile(
     : await dialog.showSaveDialog(options)
   if (canceled || !filePath) return null
   const lines = formatMp3tagLines(album)
-  await writeFile(filePath, '﻿' + lines.join('\r\n') + '\r\n', 'utf8')
+  const byteOrderMark = '﻿'
+  await writeFile(filePath, byteOrderMark + lines.join('\r\n') + '\r\n', 'utf8')
   return filePath
 }

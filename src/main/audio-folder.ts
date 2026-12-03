@@ -61,6 +61,7 @@ async function pickPath(
  * Only that folder may be written to, and only audio files found in it.
  */
 export class AudioFolderSession {
+  /** The chosen folder's path, or null before one is chosen. */
   private folder: string | null = null
   /** Cancels the conversion that's running. */
   private converting: AbortController | null = null
@@ -270,13 +271,13 @@ export class AudioFolderSession {
   ): Promise<AudioWriteResult[]> {
     const folder = this.requireFolder(request.folder, 'writing tags')
     checkRequestedFiles(
-      request.files.map((f) => f.file),
+      request.files.map(({ file }) => file),
       new Set(await listAudioFiles(folder)),
       notAudioFile
     )
 
     const results: AudioWriteResult[] = []
-    for (const [i, { file, tags }] of request.files.entries()) {
+    for (const [index, { file, tags }] of request.files.entries()) {
       try {
         const path = join(folder, file)
         const { format } = await detectFormat(path)
@@ -285,7 +286,7 @@ export class AudioFolderSession {
       } catch (err) {
         results.push({ file, ok: false, error: cleanError(err) })
       }
-      onProgress({ done: i + 1, total: request.files.length })
+      onProgress({ done: index + 1, total: request.files.length })
     }
     return results
   }
@@ -375,26 +376,29 @@ export class AudioFolderSession {
    */
   async rename(request: AudioRenameRequest): Promise<AudioRenameResult[]> {
     const folder = this.requireFolder(request.folder, 'renaming files')
-    const froms = request.files.map((f) => f.from)
-    checkRequestedFiles(froms, new Set(await listAudioFiles(folder)), notAudioFile)
+    const currentNames = request.files.map(({ from }) => from)
+    checkRequestedFiles(currentNames, new Set(await listAudioFiles(folder)), notAudioFile)
     for (const { from, to } of request.files) {
       if (!isSafeFileName(to)) throw new Error(`"${to}" can’t be used as a file name.`)
       if (extname(to).toLowerCase() !== extname(from).toLowerCase()) {
         throw new Error(`"${to}" must keep the extension of "${from}".`)
       }
     }
-    const tos = new Set(request.files.map((f) => f.to.toLowerCase()))
-    if (tos.size !== request.files.length) throw new Error('Two files would get the same name.')
+    // Compared without case: on Windows and macOS "a.flac" and "A.flac" are one file.
+    const newNames = new Set(request.files.map(({ to }) => to.toLowerCase()))
+    if (newNames.size !== request.files.length)
+      throw new Error('Two files would get the same name.')
 
     const results = new Map<string, AudioRenameResult>()
+    // Step 1: move each file to a hidden temporary name.
     const moved: { from: string; to: string; temp: string }[] = []
-    const tag = randomBytes(4).toString('hex')
-    for (const [i, { from, to }] of request.files.entries()) {
+    const renameId = randomBytes(4).toString('hex')
+    for (const [index, { from, to }] of request.files.entries()) {
       if (from === to) {
         results.set(from, { from, to, ok: true })
         continue
       }
-      const temp = `.setscribe-rename-${tag}-${i}${extname(from)}`
+      const temp = `.setscribe-rename-${renameId}-${index}${extname(from)}`
       try {
         await rename(join(folder, from), join(folder, temp))
         moved.push({ from, to, temp })
@@ -402,6 +406,7 @@ export class AudioFolderSession {
         results.set(from, { from, to, ok: false, error: cleanError(err) })
       }
     }
+    // Step 2: give each its new name, unless another file already has it.
     for (const { from, to, temp } of moved) {
       try {
         if (await exists(join(folder, to))) {
@@ -422,6 +427,6 @@ export class AudioFolderSession {
         })
       }
     }
-    return froms.map((f) => results.get(f)!)
+    return currentNames.map((name) => results.get(name)!)
   }
 }

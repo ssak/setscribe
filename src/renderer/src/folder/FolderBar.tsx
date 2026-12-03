@@ -1,12 +1,18 @@
+// The header's folder controls: Choose folder…, the recent-folders menu, Reload and the path.
+
 import type { AudioFolder } from '../../../shared/types'
 import { ReloadIcon } from '../icons'
 
 interface Props {
+  /** The open folder, if any. */
   folder: AudioFolder | null
   /** Folders opened before, newest first. */
   recent: string[]
+  /** Blocks every control (while writing). */
   disabled: boolean
+  /** Opens the system's folder dialog. */
   onChoose: () => void
+  /** Opens a folder from the recent menu. */
   onOpenRecent: (folder: string) => void
   /** Reads the open folder's files again from disk. */
   onReload: () => void
@@ -20,10 +26,13 @@ interface Props {
  */
 export function splitPath(path: string): { name: string; parent: string } {
   const trimmed = path.replace(/[\\/]+$/, '')
-  const at = Math.max(trimmed.lastIndexOf('/'), trimmed.lastIndexOf('\\'))
-  return at < 0
-    ? { name: trimmed, parent: '' }
-    : { name: trimmed.slice(at + 1), parent: trimmed.slice(0, at) || trimmed.slice(0, 1) }
+  const separatorAt = Math.max(trimmed.lastIndexOf('/'), trimmed.lastIndexOf('\\'))
+  if (separatorAt < 0) return { name: trimmed, parent: '' }
+  return {
+    name: trimmed.slice(separatorAt + 1),
+    // A folder at the root ("/music") has the root ("/") as its parent.
+    parent: trimmed.slice(0, separatorAt) || trimmed.slice(0, 1)
+  }
 }
 
 /**
@@ -47,7 +56,7 @@ export function FolderBar({
   onOpenRecent,
   onReload
 }: Props): React.JSX.Element {
-  const others = recent.filter((f) => f !== folder?.folder)
+  const others = recent.filter((recentFolder) => recentFolder !== folder?.folder)
   return (
     <div className="actions">
       <button onClick={onChoose} disabled={disabled}>
@@ -62,26 +71,26 @@ export function FolderBar({
           // stays lit once the menu closes. Like the buttons beside it, show it
           // only for keyboard use: data-pointer (see index.css) hides it until
           // a key is pressed or the menu loses focus.
-          onPointerDown={(e) => {
-            e.currentTarget.dataset.pointer = ''
+          onPointerDown={(event) => {
+            event.currentTarget.dataset.pointer = ''
           }}
-          onKeyDown={(e) => {
-            delete e.currentTarget.dataset.pointer
+          onKeyDown={(event) => {
+            delete event.currentTarget.dataset.pointer
           }}
-          onBlur={(e) => {
-            delete e.currentTarget.dataset.pointer
+          onBlur={(event) => {
+            delete event.currentTarget.dataset.pointer
           }}
-          onChange={(e) => {
+          onChange={(event) => {
             // The folder opens, so nothing's left to do in the menu.
-            e.target.blur()
-            if (e.target.value) onOpenRecent(e.target.value)
+            event.target.blur()
+            if (event.target.value) onOpenRecent(event.target.value)
           }}
         >
           <option value="">Recent folders…</option>
-          {others.map((f) => {
-            const { name, parent } = splitPath(f)
+          {others.map((recentFolder) => {
+            const { name, parent } = splitPath(recentFolder)
             return (
-              <option key={f} value={f} title={f}>
+              <option key={recentFolder} value={recentFolder} title={recentFolder}>
                 {parent ? `${name}  —  ${parent}` : name}
               </option>
             )

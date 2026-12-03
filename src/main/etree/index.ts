@@ -28,6 +28,7 @@ import {
 
 export { EtreeClient, type EtreeClientOptions } from './client'
 
+/** A GraphQL list, as etreedb.org returns it. */
 interface Edges<T> {
   totalCount?: number
   edges: { node: T }[]
@@ -51,13 +52,14 @@ interface EtreeSource {
  * @returns The tracks, on the discs the file names (disc 1 otherwise); empty if it lists none.
  */
 export function tracksFromTextdoc(textdoc: string | null | undefined): Track[] {
-  return parseSetlistText(textdoc ?? '').tracks.map((t, i) => ({
-    title: t.title,
-    track: i + 1,
-    disc: t.disc ?? 1
+  return parseSetlistText(textdoc ?? '').tracks.map((textTrack, index) => ({
+    title: textTrack.title,
+    track: index + 1,
+    disc: textTrack.disc ?? 1
   }))
 }
 
+/** Looks up bands, shows and recordings on etreedb.org. */
 export class EtreeService {
   /** Every performance fetched, kept for the session so opening a listed show costs nothing. */
   private readonly performances = new Map<number, EtreePerformance>()
@@ -86,10 +88,10 @@ export class EtreeService {
       name: node.name,
       source: 'etree'
     }))
-    const exact = all.filter((a) => a.name.toLowerCase() === wanted)
+    const exact = all.filter((artist) => artist.name.toLowerCase() === wanted)
     return {
       ...(exact.length === 1 ? { exact: exact[0] } : {}),
-      candidates: [...exact, ...all.filter((a) => !exact.includes(a))]
+      candidates: [...exact, ...all.filter((artist) => !exact.includes(artist))]
     }
   }
 
@@ -109,27 +111,35 @@ export class EtreeService {
   /**
    * Finds the earliest or latest year with a dated show. Undated entries are
    * kept under a placeholder year (e.g. "??/??/39" in 1939), sometimes dozens
-   * of them, so a year whose entries are all undated is stepped past.
+   * of them, so a batch of only undated entries is stepped past: the next
+   * batch starts after the last year seen. Gives up after five batches.
    *
    * @param id - etree's artist id.
    * @param order - ASC for the first year, DESC for the last.
    * @returns The year, or undefined if there's none.
    */
   private async datedEnd(id: string, order: 'ASC' | 'DESC'): Promise<number | undefined> {
-    let past: number | undefined
-    for (let round = 0; round < 5; round++) {
-      const beyond = past === undefined ? {} : order === 'ASC' ? { gt: past } : { lt: past }
+    let lastYearSeen: number | undefined
+    for (let batch = 0; batch < 5; batch++) {
+      const pastLastYear =
+        lastYearSeen === undefined
+          ? {}
+          : order === 'ASC'
+            ? { gt: lastYearSeen }
+            : { lt: lastYearSeen }
       const data = await this.client.query<{ performances: Edges<{ year: number; date: string }> }>(
         `query ($filter: Filter_Performance) {
           performances(filter: $filter, first: 50) { edges { node { year date } } }
         }`,
-        { filter: { artist: { eq: id }, year: { sort: order, ...beyond } } }
+        { filter: { artist: { eq: id }, year: { sort: order, ...pastLastYear } } }
       )
-      const rows = data.performances.edges.map(({ node }) => node)
-      if (rows.length === 0) return undefined
-      const dated = rows.find((r) => r.year > 0 && !r.date.startsWith('?'))
+      const performances = data.performances.edges.map(({ node }) => node)
+      if (performances.length === 0) return undefined
+      const dated = performances.find(
+        (performance) => performance.year > 0 && !performance.date.startsWith('?')
+      )
       if (dated) return dated.year
-      past = rows[rows.length - 1].year
+      lastYearSeen = performances[performances.length - 1].year
     }
     return undefined
   }
@@ -159,15 +169,19 @@ export class EtreeService {
    * @returns Matching shows, oldest first.
    */
   async shows(id: string, query: ShowQuery): Promise<ShowSummary[]> {
-    const { year, date } =
-      'date' in query
-        ? toEtreeDate(query.date)
-        : {
-            year: query.year,
-            date: query.month ? `${String(query.month).padStart(2, '0')}/` : undefined
-          }
-    const dateFilter =
-      date === undefined ? {} : { date: 'date' in query ? { eq: date } : { startswith: date } }
+    // etree keeps dates as "mm/dd/yy": match a whole date, or a month by its "mm/" start.
+    let year: number
+    let dateFilter = {}
+    if ('date' in query) {
+      const etree = toEtreeDate(query.date)
+      year = etree.year
+      dateFilter = { date: { eq: etree.date } }
+    } else {
+      year = query.year
+      if (query.month) {
+        dateFilter = { date: { startswith: `${String(query.month).padStart(2, '0')}/` } }
+      }
+    }
     const data = await this.client.query<{ performances: Edges<EtreePerformance> }>(
       `query ($filter: Filter_Performance) {
         performances(filter: $filter, first: ${MAX_SHOWS}) { edges { node { ${PERFORMANCE_FIELDS} } } }
@@ -192,20 +206,20 @@ export class EtreeService {
    * @throws If etree doesn't have the show, or lists no songs for it.
    */
   async open(id: string, fallbackArtist = '', shnid?: number): Promise<LookupResult> {
-    const n = Number(id.replace(/^etree-/, ''))
+    const performanceId = Number(id.replace(/^etree-/, ''))
     if (shnid !== undefined) {
       const source = await this.openSource(shnid, fallbackArtist).catch(() => undefined)
-      if (source?.fromEtree === n) return source
+      if (source?.fromEtree === performanceId) return source
     }
-    let found = this.performances.get(n)
+    let found = this.performances.get(performanceId)
     if (!found) {
       const data = await this.client.query<{ performance: EtreePerformance | null }>(
         `query ($id: Int!) { performance(id: $id) { ${PERFORMANCE_FIELDS} } }`,
-        { id: n }
+        { id: performanceId }
       )
       if (!data.performance) throw new Error('etreedb.org no longer has that show.')
       found = data.performance
-      this.performances.set(n, found)
+      this.performances.set(performanceId, found)
     }
     const tracks = toTracks(found)
     if (tracks.length === 0) {
@@ -213,7 +227,7 @@ export class EtreeService {
     }
     const show = toShowInfo(found, fallbackArtist)
     const { title, issues } = buildAlbumTitle(show, 'etree')
-    return { show, tracks, suggestedTitle: title, titleIssues: issues, fromEtree: n }
+    return { show, tracks, suggestedTitle: title, titleIssues: issues, fromEtree: performanceId }
   }
 
   /**

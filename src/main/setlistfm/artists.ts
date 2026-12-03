@@ -45,19 +45,21 @@ export async function findArtists(
   /**
    * Fetches one page of artist search results.
    *
-   * @param p - Page number.
+   * @param pageNumber - Page number.
    * @returns The bands on that page and whether there are more pages.
    */
-  const fetchPage = async (p: number): Promise<{ found: ArtistMatch[]; more: boolean }> => {
+  const fetchPage = async (
+    pageNumber: number
+  ): Promise<{ found: ArtistMatch[]; more: boolean }> => {
     const result = await client.get<Artists>('/search/artists', {
       artistName: query,
       sort: 'relevance',
-      p
+      p: pageNumber
     })
-    const found = (result?.artist ?? []).map((a) => ({
-      mbid: a.mbid,
-      name: a.name,
-      ...(a.disambiguation ? { disambiguation: a.disambiguation } : {})
+    const found = (result?.artist ?? []).map((artist) => ({
+      mbid: artist.mbid,
+      name: artist.name,
+      ...(artist.disambiguation ? { disambiguation: artist.disambiguation } : {})
     }))
     const more = !!result && result.page * result.itemsPerPage < result.total
     return { found, more }
@@ -65,10 +67,11 @@ export async function findArtists(
   /**
    * Checks whether a band's name matches what was typed.
    *
-   * @param a - A band from the results.
+   * @param artist - A band from the results.
    * @returns True if the normalised names are equal.
    */
-  const isExact = (a: ArtistMatch): boolean => normalizeName(a.name) === normalizeName(query)
+  const isExact = (artist: ArtistMatch): boolean =>
+    normalizeName(artist.name) === normalizeName(query)
 
   let { found, more } = await fetchPage(page)
   let nextPage = page + 1
@@ -91,7 +94,7 @@ export async function findArtists(
     return { exact: exact[0], candidates: [] }
   }
   return {
-    candidates: [...exact, ...found.filter((a) => !exact.includes(a))],
+    candidates: [...exact, ...found.filter((artist) => !exact.includes(artist))],
     ...(more ? { nextPage } : {})
   }
 }

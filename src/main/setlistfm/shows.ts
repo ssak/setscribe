@@ -16,7 +16,7 @@ import type { Priority } from './pacing'
  * @param cache - The session cache.
  * @param mbid - The band's MusicBrainz id.
  * @param year - The year.
- * @param p - Page number, from 1.
+ * @param pageNumber - Page number, from 1.
  * @param priority - Request priority if it has to be fetched.
  * @returns The page, or null if setlist.fm has none.
  */
@@ -25,17 +25,17 @@ async function yearPage(
   cache: SetlistCache,
   mbid: string,
   year: number,
-  p: number,
+  pageNumber: number,
   priority: Priority
 ): Promise<Setlists | null> {
-  const cached = cache.yearPage(mbid, year, p)
+  const cached = cache.yearPage(mbid, year, pageNumber)
   if (cached) return cached
   const page = await client.get<Setlists>(
     '/search/setlists',
-    { artistMbid: mbid, year, p },
+    { artistMbid: mbid, year, p: pageNumber },
     priority
   )
-  if (page) cache.setYearPage(mbid, year, p, page)
+  if (page) cache.setYearPage(mbid, year, pageNumber, page)
   return page
 }
 
@@ -61,8 +61,8 @@ export async function getYearRange(
   const oldest =
     lastPage > 1 ? cache.remember(await client.get<Setlists>(path, { p: lastPage })) : newest
   const years = [...newest.setlist, ...(oldest?.setlist ?? [])]
-    .map((s) => Number(bestDate(s.eventDate).slice(0, 4)))
-    .filter((y) => Number.isInteger(y) && y > 0)
+    .map((setlist) => Number(bestDate(setlist.eventDate).slice(0, 4)))
+    .filter((year) => Number.isInteger(year) && year > 0)
   if (years.length === 0) return null
   return { first: Math.min(...years), last: Math.max(...years) }
 }
@@ -112,17 +112,22 @@ export async function listShows(
         date: toApiDate(query.date)
       })
     )
-    return byDate((result?.setlist ?? []).map((s) => toShowSummary(s)))
+    return byDate((result?.setlist ?? []).map((setlist) => toShowSummary(setlist)))
   }
   const { year, month } = query
-  const first = await yearPage(client, cache, mbid, year, 1, 'high')
-  const events = [...(first?.setlist ?? [])]
-  const pages = first ? Math.ceil(first.total / first.itemsPerPage) : 0
-  for (let p = 2; p <= pages; p++) {
-    events.push(...((await yearPage(client, cache, mbid, year, p, 'high'))?.setlist ?? []))
+  const firstPage = await yearPage(client, cache, mbid, year, 1, 'high')
+  const events = [...(firstPage?.setlist ?? [])]
+  const pageCount = firstPage ? Math.ceil(firstPage.total / firstPage.itemsPerPage) : 0
+  for (let pageNumber = 2; pageNumber <= pageCount; pageNumber++) {
+    const page = await yearPage(client, cache, mbid, year, pageNumber, 'high')
+    events.push(...(page?.setlist ?? []))
   }
-  const prefix = month ? `${year}-${String(month).padStart(2, '0')}-` : `${year}-`
-  return byDate(events.map((s) => toShowSummary(s)).filter((s) => s.date.startsWith(prefix)))
+  const datePrefix = month ? `${year}-${String(month).padStart(2, '0')}-` : `${year}-`
+  return byDate(
+    events
+      .map((setlist) => toShowSummary(setlist))
+      .filter((show) => show.date.startsWith(datePrefix))
+  )
 }
 
 /**

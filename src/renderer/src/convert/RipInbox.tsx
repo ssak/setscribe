@@ -39,7 +39,7 @@ function NoticeText({ notice }: { notice: ConversionNotice }): React.JSX.Element
     )
   }
   const { results, savedIn } = notice.outcome
-  const failed = results.filter((r) => !r.ok)
+  const failed = results.filter((result) => !result.ok)
   return (
     <>
       <p>
@@ -57,9 +57,9 @@ function NoticeText({ notice }: { notice: ConversionNotice }): React.JSX.Element
       </p>
       {failed.length > 0 && (
         <ul aria-label={`Not saved in ${notice.label}`} className={styles.failed}>
-          {failed.map((r) => (
-            <li key={r.file}>
-              <strong>{r.file}</strong>: {r.error}
+          {failed.map((result) => (
+            <li key={result.file}>
+              <strong>{result.file}</strong>: {result.error}
             </li>
           ))}
         </ul>
@@ -103,9 +103,10 @@ export function RipInbox({
   onDismiss
 }: Props): React.JSX.Element {
   const [open, setOpen] = useState(false)
-  const box = useRef<HTMLDivElement>(null)
+  const inboxRef = useRef<HTMLDivElement>(null)
   const count = notices.length
-  // Opens the list when a rip starts.
+  // Opens the list when a rip starts (checked while rendering, as React suggests
+  // for state that follows a prop).
   const [wasRunning, setWasRunning] = useState(false)
   if (wasRunning !== (running !== null)) {
     setWasRunning(running !== null)
@@ -117,18 +118,18 @@ export function RipInbox({
     /**
      * Closes the list on a click outside the inbox.
      *
-     * @param e - The pointer event.
+     * @param event - The pointer event.
      */
-    const onPointer = (e: PointerEvent): void => {
-      if (!box.current?.contains(e.target as Node)) setOpen(false)
+    const onPointer = (event: PointerEvent): void => {
+      if (!inboxRef.current?.contains(event.target as Node)) setOpen(false)
     }
     /**
      * Closes the list on Escape.
      *
-     * @param e - The key event.
+     * @param event - The key event.
      */
-    const onKey = (e: KeyboardEvent): void => {
-      if (e.key === 'Escape') setOpen(false)
+    const onKey = (event: KeyboardEvent): void => {
+      if (event.key === 'Escape') setOpen(false)
     }
     document.addEventListener('pointerdown', onPointer)
     document.addEventListener('keydown', onKey)
@@ -140,14 +141,14 @@ export function RipInbox({
 
   const label = inboxLabel(count, running !== null)
   return (
-    <div ref={box} className={styles.inbox}>
+    <div ref={inboxRef} className={styles.inbox}>
       <button
         type="button"
         className={running ? `header-control ${styles.busy}` : 'header-control'}
         aria-label={label}
         title={label}
         aria-expanded={open}
-        onClick={() => setOpen((o) => !o)}
+        onClick={() => setOpen((wasOpen) => !wasOpen)}
       >
         <InboxIcon />
         {count > 0 && (

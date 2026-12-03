@@ -13,6 +13,7 @@ import type { ExistingTags } from '../../shared/types'
 import { replaceViaTemp } from './safe-write'
 import type { AudioTags, TagHandler } from './types'
 
+/** What one format written with node-taglib-sharp handles itself. */
 export interface TaglibFormat {
   /** The library's file type, e.g. "taglib/mp3". */
   mime: string
@@ -53,10 +54,10 @@ export interface TaglibFormat {
   /**
    * Fixes up the temp copy before the library opens it.
    *
-   * @param tmp - Path of the temp copy.
+   * @param tempPath - Path of the temp copy.
    * @returns Resolves when the copy is ready.
    */
-  prepareCopy?(tmp: string): Promise<void>
+  prepareCopy?(tempPath: string): Promise<void>
   /**
    * Says what a field may read back as when the format can't store it exactly.
    *
@@ -91,29 +92,33 @@ function open(path: string, format: TaglibFormat, style = ReadStyle.Average): Ta
 function readTaglib(path: string, format: TaglibFormat): AudioTags {
   const file = open(path, format)
   try {
-    const t = file.tag
+    const tag = file.tag
     const values: Record<string, (string | number | undefined)[]> = {
-      TITLE: [t.title],
-      TRACKNUMBER: [t.track],
-      TRACKTOTAL: [t.trackCount],
-      DISCNUMBER: [t.disc],
-      DISCTOTAL: [t.discCount],
-      ALBUM: [t.album],
-      ARTIST: t.performers ?? [],
-      ALBUMARTIST: t.albumArtists ?? [],
-      DATE: [t.year],
-      GENRE: t.genres ?? [],
-      COMPOSER: t.composers ?? [],
-      COMMENT: [t.comment]
+      TITLE: [tag.title],
+      TRACKNUMBER: [tag.track],
+      TRACKTOTAL: [tag.trackCount],
+      DISCNUMBER: [tag.disc],
+      DISCTOTAL: [tag.discCount],
+      ALBUM: [tag.album],
+      ARTIST: tag.performers ?? [],
+      ALBUMARTIST: tag.albumArtists ?? [],
+      DATE: [tag.year],
+      GENRE: tag.genres ?? [],
+      COMPOSER: tag.composers ?? [],
+      COMMENT: [tag.comment]
     }
+    // The format's readings replace the generic ones; an unset DATE keeps the generic year.
     for (const [key, value] of Object.entries(format.readFields(file))) {
       if (value !== undefined) values[key] = [value]
       else if (key !== 'DATE') values[key] = []
     }
+    // The library reports a missing value as undefined, "" or 0.
     const tags: ExistingTags = {}
     for (const [key, list] of Object.entries(values)) {
-      const clean = list.filter((v) => v !== undefined && v !== '' && v !== 0).map(String)
-      if (clean.length > 0) tags[key] = clean
+      const setValues = list
+        .filter((value) => value !== undefined && value !== '' && value !== 0)
+        .map(String)
+      if (setValues.length > 0) tags[key] = setValues
     }
     return { tags, codec: format.codec(file) }
   } finally {
@@ -131,16 +136,17 @@ function readTaglib(path: string, format: TaglibFormat): AudioTags {
  */
 function toNumber(label: string, value: string): number {
   if (value === '') return 0
-  const n = Number(value)
-  if (!Number.isInteger(n) || n < 0) {
+  const number = Number(value)
+  if (!Number.isInteger(number) || number < 0) {
     throw new Error(`${label} must be a whole number, got "${value}".`)
   }
-  return n
+  return number
 }
 
 /**
  * Sets the requested fields on an open file: generic fields through the
- * library's tag, then each field through the format's own hook.
+ * library's tag, then each field through the format's own hook. (DATE is
+ * set only by the hook.)
  *
  * @param file - The temp copy being written.
  * @param format - Its format's hooks.
@@ -149,36 +155,36 @@ function toNumber(label: string, value: string): number {
  */
 function applyTags(file: TagFile, format: TaglibFormat, tags: Record<string, string>): void {
   format.beginWrite(file)
-  const t = file.tag
+  const tag = file.tag
   for (const [key, value] of Object.entries(tags)) {
     if (!TAG_KEYS.has(key)) throw new Error(`"${key}" isn’t a field this app writes.`)
     switch (key) {
       case 'TITLE':
-        t.title = value
+        tag.title = value
         break
       case 'ALBUM':
-        t.album = value
+        tag.album = value
         break
       case 'ARTIST':
-        t.performers = value ? [value] : []
+        tag.performers = value ? [value] : []
         break
       case 'ALBUMARTIST':
-        t.albumArtists = value ? [value] : []
+        tag.albumArtists = value ? [value] : []
         break
       case 'TRACKNUMBER':
-        t.track = toNumber('Track', value)
+        tag.track = toNumber('Track', value)
         break
       case 'TRACKTOTAL':
-        t.trackCount = toNumber('Track total', value)
+        tag.trackCount = toNumber('Track total', value)
         break
       case 'DISCNUMBER':
-        t.disc = toNumber('Disc', value)
+        tag.disc = toNumber('Disc', value)
         break
       case 'DISCTOTAL':
-        t.discCount = toNumber('Disc total', value)
+        tag.discCount = toNumber('Disc total', value)
         break
       case 'GENRE':
-        t.genres = value ? [value] : []
+        tag.genres = value ? [value] : []
         break
     }
     format.writeField(file, key, value)
@@ -195,13 +201,14 @@ function applyTags(file: TagFile, format: TaglibFormat, tags: Record<string, str
  * @throws If any field reads back differently.
  */
 function verifyWritten(path: string, format: TaglibFormat, tags: Record<string, string>): void {
-  const { tags: after } = readTaglib(path, format)
+  const { tags: readBack } = readTaglib(path, format)
   for (const [key, value] of Object.entries(tags)) {
-    const got = after[key]?.join('; ') ?? ''
-    const want = /NUMBER|TOTAL/.test(key) && value !== '' ? String(Number(value)) : value
-    const acceptable = format.readBackAs?.(key, want) ?? [want]
-    if (!acceptable.includes(got)) {
-      throw new Error(`${key} didn’t save correctly (wrote "${want}", read "${got}").`)
+    const actual = readBack[key]?.join('; ') ?? ''
+    // Numbers read back without leading zeros ("03" → "3").
+    const expected = /NUMBER|TOTAL/.test(key) && value !== '' ? String(Number(value)) : value
+    const acceptable = format.readBackAs?.(key, expected) ?? [expected]
+    if (!acceptable.includes(actual)) {
+      throw new Error(`${key} didn’t save correctly (wrote "${expected}", read "${actual}").`)
     }
   }
 }
@@ -234,17 +241,17 @@ export function taglibHandler(format: TaglibFormat): TagHandler {
      * @throws If any step fails (the original is then unchanged).
      */
     async writeTags(path, tags) {
-      await replaceViaTemp(path, async (tmp) => {
-        await copyFile(path, tmp, constants.COPYFILE_EXCL)
-        await format.prepareCopy?.(tmp)
-        const file = open(tmp, format, ReadStyle.None)
+      await replaceViaTemp(path, async (tempPath) => {
+        await copyFile(path, tempPath, constants.COPYFILE_EXCL)
+        await format.prepareCopy?.(tempPath)
+        const file = open(tempPath, format, ReadStyle.None)
         try {
           applyTags(file, format, tags)
           file.save()
         } finally {
           file.dispose()
         }
-        verifyWritten(tmp, format, tags)
+        verifyWritten(tempPath, format, tags)
       })
     }
   }

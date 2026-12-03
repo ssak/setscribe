@@ -17,6 +17,7 @@ export const AUDIO_EXTENSIONS: Readonly<Record<string, AudioFormat>> = {
   '.alac': 'mp4'
 }
 
+/** Each format's name as shown to the user. */
 export const FORMAT_LABELS: Readonly<Record<AudioFormat, string>> = {
   flac: 'FLAC',
   mp3: 'MP3',
@@ -24,7 +25,8 @@ export const FORMAT_LABELS: Readonly<Record<AudioFormat, string>> = {
   mp4: 'M4A'
 }
 
-const naturalOrder = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' })
+/** Sorts names with numbers in numeric order ("2" before "10"), ignoring case. */
+export const naturalOrder = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' })
 
 /**
  * Lists the audio files directly inside a folder: files with a supported
@@ -38,11 +40,31 @@ export async function listAudioFiles(folder: string): Promise<string[]> {
   const entries = await readdir(folder, { withFileTypes: true })
   return entries
     .filter(
-      (e) =>
-        e.isFile() && !e.name.startsWith('.') && extname(e.name).toLowerCase() in AUDIO_EXTENSIONS
+      (entry) =>
+        entry.isFile() &&
+        !entry.name.startsWith('.') &&
+        extname(entry.name).toLowerCase() in AUDIO_EXTENSIONS
     )
-    .map((e) => e.name)
+    .map((entry) => entry.name)
     .sort(naturalOrder.compare)
+}
+
+/**
+ * Works out the length of an ID3v2 tag from its 10-byte header. The size in
+ * the header is "synchsafe" (7 bits per byte) and leaves out the header
+ * itself, and the 10-byte footer if the flags byte says there is one.
+ *
+ * @param header - The tag's first 10 bytes (starting "ID3").
+ * @returns The whole tag's length in bytes: where the data after it starts.
+ */
+export function id3v2Length(header: Buffer): number {
+  const bodySize =
+    ((header[6] & 0x7f) << 21) |
+    ((header[7] & 0x7f) << 14) |
+    ((header[8] & 0x7f) << 7) |
+    (header[9] & 0x7f)
+  const hasFooter = (header[5] & 0x10) !== 0
+  return 10 + bodySize + (hasFooter ? 10 : 0)
 }
 
 /**
@@ -55,38 +77,33 @@ export async function listAudioFiles(folder: string): Promise<string[]> {
  * @throws If the file can't be opened.
  */
 export async function sniffFormat(path: string): Promise<AudioFormat | null> {
-  const fh = await open(path, 'r')
+  const file = await open(path, 'r')
   try {
     const head = Buffer.alloc(12)
-    const { bytesRead } = await fh.read(head, 0, 12, 0)
+    const { bytesRead } = await file.read(head, 0, 12, 0)
     if (bytesRead >= 8 && head.toString('latin1', 4, 8) === 'ftyp') return 'mp4'
 
     // Skip an ID3v2 tag in front of FLAC, MP3 or AAC audio.
-    let at = 0
-    if (bytesRead >= 10 && head.toString('latin1', 0, 3) === 'ID3') {
-      const size =
-        ((head[6] & 0x7f) << 21) |
-        ((head[7] & 0x7f) << 14) |
-        ((head[8] & 0x7f) << 7) |
-        (head[9] & 0x7f)
-      at = 10 + size + (head[5] & 0x10 ? 10 : 0)
-    }
-    const b = Buffer.alloc(4)
-    const r = await fh.read(b, 0, 4, at)
-    if (r.bytesRead < 4) return null
-    if (b.toString('latin1') === 'fLaC') return 'flac'
-    if (b[0] === 0xff && (b[1] & 0xe0) === 0xe0) {
-      const layer = (b[1] >> 1) & 0x3
+    const audioStart =
+      bytesRead >= 10 && head.toString('latin1', 0, 3) === 'ID3' ? id3v2Length(head) : 0
+    const marker = Buffer.alloc(4)
+    const { bytesRead: markerBytes } = await file.read(marker, 0, 4, audioStart)
+    if (markerBytes < 4) return null
+    if (marker.toString('latin1') === 'fLaC') return 'flac'
+    // An MPEG frame starts with 11 set bits (the sync word).
+    if (marker[0] === 0xff && (marker[1] & 0xe0) === 0xe0) {
+      const layer = (marker[1] >> 1) & 0x3
       // ADTS (AAC) frames use the MPEG sync word with layer bits 00.
-      if ((b[1] & 0xf0) === 0xf0 && layer === 0) return 'aac'
+      if ((marker[1] & 0xf0) === 0xf0 && layer === 0) return 'aac'
       if (layer !== 0) return 'mp3'
     }
     return null
   } finally {
-    await fh.close()
+    await file.close()
   }
 }
 
+/** A file's format, as decided by {@link detectFormat}. */
 export interface DetectedFormat {
   format: AudioFormat
   /** Set when the extension and the content disagree. */
@@ -102,13 +119,13 @@ export interface DetectedFormat {
  * @throws If neither the content nor the extension is a supported audio format.
  */
 export async function detectFormat(path: string): Promise<DetectedFormat> {
-  const ext = extname(path).toLowerCase()
-  const byName = AUDIO_EXTENSIONS[ext]
+  const extension = extname(path).toLowerCase()
+  const byName = AUDIO_EXTENSIONS[extension]
   const byContent = await sniffFormat(path)
   const format = byContent ?? byName
   if (!format) throw new Error('Not a recognised audio file (FLAC, MP3, AAC or M4A).')
   if (byContent && byName && byContent !== byName) {
-    return { format, note: `Named ${ext} but contains ${FORMAT_LABELS[byContent]} audio.` }
+    return { format, note: `Named ${extension} but contains ${FORMAT_LABELS[byContent]} audio.` }
   }
   return { format }
 }

@@ -62,8 +62,10 @@ export async function readSetlistFiles(folder: string): Promise<SetlistFile[]> {
   let names: string[]
   try {
     names = (await readdir(folder, { withFileTypes: true }))
-      .filter((e) => e.isFile() && !e.name.startsWith('.') && /\.txt$/i.test(e.name))
-      .map((e) => e.name)
+      .filter(
+        (entry) => entry.isFile() && !entry.name.startsWith('.') && /\.txt$/i.test(entry.name)
+      )
+      .map((entry) => entry.name)
       .sort()
       .slice(0, MAX_FILES)
   } catch {

@@ -1,3 +1,6 @@
+// The tag table: the folder's files on the left and the tags to write beside
+// them, with editing, reordering, inserting and deleting tracks.
+
 import { useState } from 'react'
 import {
   SHARED_FIELDS,
@@ -18,14 +21,19 @@ import { FileSummary, type FilePlayback } from './FileSummary'
 import styles from './LineUpTable.module.css'
 import { duplicateTrack, insertTrack, moveItem } from './track-list'
 
-const SHARED = new Set<string>(SHARED_FIELDS.map((f) => f.key))
-const LABEL = new Map<string, string>(TAG_FIELDS.map((f) => [f.key, f.label]))
+/** The fields every file shares (album, artist…), edited per row as overrides. */
+const SHARED_KEYS = new Set<string>(SHARED_FIELDS.map((field) => field.key))
+/** Each field's column heading. */
+const LABEL_BY_KEY = new Map<string, string>(TAG_FIELDS.map((field) => [field.key, field.label]))
 
 interface Props {
+  /** The album being edited. */
   album: EditableAlbum
+  /** Called with the updated album on every change. */
   onChange: (album: EditableAlbum) => void
   /** The folder's files, in folder order; each track is written to the file beside it. */
   files: AudioFileInfo[]
+  /** What's playing, and how to play a file. */
   playback: FilePlayback
   /** The fields shown after the title, in order. */
   columns: ColumnKey[]
@@ -75,8 +83,8 @@ export function LineUpTable({
    * @param id - The track's id.
    * @param change - Makes the changed track from the current one.
    */
-  const updateTrack = (id: number, change: (t: EditableTrack) => EditableTrack): void =>
-    setTracks(album.tracks.map((t) => (t.id === id ? change(t) : t)))
+  const updateTrack = (id: number, change: (track: EditableTrack) => EditableTrack): void =>
+    setTracks(album.tracks.map((track) => (track.id === id ? change(track) : track)))
 
   const reorder = useTrackDrag(album.tracks.length, (from, to) =>
     setTracks(moveItem(album.tracks, from, to))
@@ -109,19 +117,24 @@ export function LineUpTable({
    * Enter in a title moves to the next track's title (Shift+Enter: the one
    * before), with its text selected, as in a spreadsheet.
    *
-   * @param e - The key press in a title box.
+   * @param event - The key press in a title box.
    */
-  const moveOnEnter = (e: React.KeyboardEvent<HTMLInputElement>): void => {
-    if (e.key !== 'Enter' || e.nativeEvent.isComposing || e.altKey || e.ctrlKey || e.metaKey) {
-      return
-    }
-    e.preventDefault()
+  const moveOnEnter = (event: React.KeyboardEvent<HTMLInputElement>): void => {
+    const plainEnter =
+      event.key === 'Enter' &&
+      !event.nativeEvent.isComposing &&
+      !event.altKey &&
+      !event.ctrlKey &&
+      !event.metaKey
+    if (!plainEnter) return
+    event.preventDefault()
     const titles = [
-      ...e.currentTarget
+      ...event.currentTarget
         .closest('tbody')!
         .querySelectorAll<HTMLInputElement>('input[data-track-title]')
     ]
-    const next = titles[titles.indexOf(e.currentTarget) + (e.shiftKey ? -1 : 1)]
+    const step = event.shiftKey ? -1 : 1
+    const next = titles[titles.indexOf(event.currentTarget) + step]
     if (next) {
       next.focus()
       next.select()
@@ -129,15 +142,16 @@ export function LineUpTable({
   }
 
   /**
-   * Picks the classes for a row while a track is being dragged: the dragged
-   * row is dimmed and a line marks where it would land.
+   * Picks the classes for a row: while a track is being dragged, the dragged
+   * row is dimmed and a line marks where it would land; the playing file's
+   * row is marked too.
    *
-   * @param i - The row's position.
+   * @param index - The row's position.
    * @param file - The file in that position, if any.
    * @returns Class names for the row.
    */
-  const rowClass = (i: number, file: AudioFileInfo | undefined): string => {
-    const marks = dropMarks(drag, i, album.tracks.length)
+  const rowClass = (index: number, file: AudioFileInfo | undefined): string => {
+    const marks = dropMarks(drag, index, album.tracks.length)
     return [
       marks.dragging && styles.dragging,
       marks.before && styles.dropBefore,
@@ -177,29 +191,31 @@ export function LineUpTable({
   /**
    * Draws one field's cell for a track.
    *
-   * @param t - The track.
+   * @param track - The track.
    * @param file - The file beside it, if any.
    * @param key - The field.
    * @param now - The track's new tag values.
    * @returns The cell.
    */
   const fieldCell = (
-    t: EditableTrack,
+    track: EditableTrack,
     file: AudioFileInfo | undefined,
     key: ColumnKey,
     now: Record<TagKey, string>
   ): React.JSX.Element => {
-    const label = LABEL.get(key)!
+    const label = LABEL_BY_KEY.get(key)!
     let content: React.ReactNode
-    if (SHARED.has(key)) {
+    if (SHARED_KEYS.has(key)) {
       const shared = key as SharedKey
       content = (
         <input
-          value={trackValue(album, t, shared)}
-          aria-label={`${label} of track ${t.track}`}
+          value={trackValue(album, track, shared)}
+          aria-label={`${label} of track ${track.track}`}
           disabled={disabled}
-          onChange={(e) =>
-            updateTrack(t.id, (x) => withTrackValue(album, x, shared, e.target.value))
+          onChange={(event) =>
+            updateTrack(track.id, (current) =>
+              withTrackValue(album, current, shared, event.target.value)
+            )
           }
         />
       )
@@ -209,13 +225,13 @@ export function LineUpTable({
           type="number"
           min={1}
           className={styles.disc}
-          value={t.disc}
-          aria-label={`Disc of track ${t.track}`}
+          value={track.disc}
+          aria-label={`Disc of track ${track.track}`}
           disabled={disabled}
-          onChange={(e) =>
-            updateTrack(t.id, (x) => ({
-              ...x,
-              disc: Math.max(1, Math.trunc(Number(e.target.value)) || 1)
+          onChange={(event) =>
+            updateTrack(track.id, (current) => ({
+              ...current,
+              disc: Math.max(1, Math.trunc(Number(event.target.value)) || 1)
             }))
           }
         />
@@ -231,7 +247,8 @@ export function LineUpTable({
     )
   }
 
-  const span = columns.length + 3
+  // The tag side's columns: the handle, the title, the chosen fields and the row's buttons.
+  const tagColumnCount = columns.length + 3
 
   return (
     <div>
@@ -245,7 +262,7 @@ export function LineUpTable({
           <thead>
             <tr className={styles.groups}>
               <th className={styles.fileSide}>Your files · folder order</th>
-              <th colSpan={span}>Tags to write</th>
+              <th colSpan={tagColumnCount}>Tags to write</th>
             </tr>
             <tr>
               <th className={styles.fileSide}>File</th>
@@ -254,7 +271,7 @@ export function LineUpTable({
               </th>
               <th>Title</th>
               {columns.map((key) => (
-                <th key={key}>{LABEL.get(key)}</th>
+                <th key={key}>{LABEL_BY_KEY.get(key)}</th>
               ))}
               <th>
                 <span className="visually-hidden">Actions</span>
@@ -262,11 +279,11 @@ export function LineUpTable({
             </tr>
           </thead>
           <tbody>
-            {album.tracks.map((t, i) => {
-              const file = files.at(i)
-              const now = tagsForTrack(album, t)
+            {album.tracks.map((track, index) => {
+              const file = files.at(index)
+              const now = tagsForTrack(album, track)
               return (
-                <tr key={t.id} ref={reorder.rowRef(i)} className={rowClass(i, file)}>
+                <tr key={track.id} ref={reorder.rowRef(index)} className={rowClass(index, file)}>
                   <td className={styles.fileSide}>
                     {file ? (
                       <FileSummary file={file} playback={playback} />
@@ -277,56 +294,63 @@ export function LineUpTable({
                   <td className={styles.gripCell}>
                     <button
                       type="button"
-                      ref={reorder.handleRef(t.id)}
+                      ref={reorder.handleRef(track.id)}
                       className={styles.grip}
-                      aria-label={`Reorder track ${t.track}`}
+                      aria-label={`Reorder track ${track.track}`}
                       title="Drag to move, or press ↑/↓"
                       disabled={disabled}
-                      {...reorder.handleProps(i, t.id)}
+                      {...reorder.handleProps(index, track.id)}
                     >
                       <GripIcon />
                     </button>
                   </td>
                   <td className={`${styles.titleCell} ${cellClass(file, 'TITLE', now.TITLE)}`}>
                     <input
-                      value={t.title}
-                      aria-label={`Title of track ${t.track}`}
-                      className={t.title.trim() ? '' : 'invalid'}
+                      value={track.title}
+                      aria-label={`Title of track ${track.track}`}
+                      className={track.title.trim() ? '' : 'invalid'}
                       // Only a track the user just added takes focus.
-                      autoFocus={t.id === newId}
+                      autoFocus={track.id === newId}
                       data-track-title
                       disabled={disabled}
-                      onChange={(e) => updateTrack(t.id, (x) => ({ ...x, title: e.target.value }))}
+                      onChange={(event) =>
+                        updateTrack(track.id, (current) => ({
+                          ...current,
+                          title: event.target.value
+                        }))
+                      }
                       onKeyDown={moveOnEnter}
                     />
                     {was(file, 'TITLE', now.TITLE)}
                   </td>
-                  {columns.map((key) => fieldCell(t, file, key, now))}
+                  {columns.map((key) => fieldCell(track, file, key, now))}
                   <td className={styles.rowActions}>
                     <button
                       type="button"
-                      aria-label={`Insert a track above track ${t.track}`}
+                      aria-label={`Insert a track above track ${track.track}`}
                       title="Insert a track above"
                       disabled={disabled}
-                      onClick={() => addTrackAt(i)}
+                      onClick={() => addTrackAt(index)}
                     >
                       <InsertAboveIcon />
                     </button>
                     <button
                       type="button"
-                      aria-label={`Duplicate track ${t.track}`}
+                      aria-label={`Duplicate track ${track.track}`}
                       title="Duplicate (for a song split across files)"
                       disabled={disabled}
-                      onClick={() => duplicate(i)}
+                      onClick={() => duplicate(index)}
                     >
                       <DuplicateIcon />
                     </button>
                     <button
                       type="button"
                       title="Delete"
-                      aria-label={`Delete track ${t.track}`}
+                      aria-label={`Delete track ${track.track}`}
                       disabled={disabled}
-                      onClick={() => setTracks(album.tracks.filter((x) => x.id !== t.id))}
+                      onClick={() =>
+                        setTracks(album.tracks.filter((other) => other.id !== track.id))
+                      }
                     >
                       ✕
                     </button>
@@ -334,15 +358,15 @@ export function LineUpTable({
                 </tr>
               )
             })}
-            {files.slice(album.tracks.length).map((f) => (
+            {files.slice(album.tracks.length).map((extraFile) => (
               <tr
-                key={f.name}
-                className={`${styles.extraFile} ${playback.file === f.name ? styles.playing : ''}`}
+                key={extraFile.name}
+                className={`${styles.extraFile} ${playback.file === extraFile.name ? styles.playing : ''}`}
               >
                 <td className={styles.fileSide}>
-                  <FileSummary file={f} playback={playback} />
+                  <FileSummary file={extraFile} playback={playback} />
                 </td>
-                <td colSpan={span} className="muted small">
+                <td colSpan={tagColumnCount} className="muted small">
                   No track for this file, so it won’t be tagged
                 </td>
               </tr>

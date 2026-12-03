@@ -1,13 +1,19 @@
+// The open show: where its tags came from, the user's edits, and the title prompt.
+
 import { useState } from 'react'
 import type { LookupResult } from '../../../shared/types'
 import { albumFromLookup, type EditableAlbum } from '../album'
 
-/** The show the user has open, as setlist.fm gave it and as they've edited it. */
+/** The show the user has open, as its source gave it and as they've edited it. */
 export interface OpenShow {
-  /** The show as setlist.fm described it, or null when none is open. */
+  /**
+   * The show as its source described it (a search, a text file or the
+   * folder's own tags), or null when none is open.
+   */
   result: LookupResult | null
   /** The show as the user has edited it, or null when none is open. */
   album: EditableAlbum | null
+  /** Replaces the edited album. */
   setAlbum: (album: EditableAlbum) => void
   /** Whether to ask for the album title (the suggested one doesn't fit the format). */
   promptOpen: boolean
@@ -27,8 +33,8 @@ export interface OpenShow {
 }
 
 /**
- * Keeps track of the open show: setlist.fm's version, the user's edits, the
- * and the title prompt.
+ * Keeps track of the open show: its source's version, the user's edits, and
+ * the title prompt.
  *
  * @returns The open show and what can be done with it.
  */
@@ -44,12 +50,12 @@ export function useOpenShow(): OpenShow {
     setAlbum,
     promptOpen,
     lookupId,
-    open(next) {
-      const fits = next.titleIssues.length === 0
-      setResult(next)
-      setAlbum(albumFromLookup(next, fits ? next.suggestedTitle : ''))
-      setPromptOpen(!fits)
-      setLookupId((n) => n + 1)
+    open(opened) {
+      const titleFits = opened.titleIssues.length === 0
+      setResult(opened)
+      setAlbum(albumFromLookup(opened, titleFits ? opened.suggestedTitle : ''))
+      setPromptOpen(!titleFits)
+      setLookupId((previousId) => previousId + 1)
     },
     close() {
       setResult(null)

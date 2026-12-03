@@ -1,5 +1,6 @@
 // Converting lossless files SetScribe can't tag (SHN, APE, WavPack, WAV,
-// AIFF) to FLAC or MP3 (or, from a CD, WAV), with the ffmpeg that ships with the app.
+// AIFF) to FLAC or MP3 (or, from a CD, WAV), with the ffmpeg that ships with
+// the app; also asking ffmpeg what a file holds and hashing its decoded audio.
 
 import { spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
@@ -13,6 +14,7 @@ import type {
   ConvertOutput,
   Mp3Quality
 } from '../../shared/types'
+import { naturalOrder } from './detect'
 
 /** File extensions that can be converted, and the format each one is. */
 export const CONVERTIBLE_EXTENSIONS: Readonly<Record<string, ConvertibleFormat>> = {
@@ -24,8 +26,6 @@ export const CONVERTIBLE_EXTENSIONS: Readonly<Record<string, ConvertibleFormat>>
   '.aiff': 'aiff',
   '.cda': 'cda'
 }
-
-const naturalOrder = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' })
 
 /**
  * Lists the convertible files directly inside a folder, skipping hidden
@@ -42,9 +42,15 @@ export async function listConvertibleFiles(
 ): Promise<ConvertibleFile[]> {
   const entries = await readdir(folder, { withFileTypes: true })
   return entries
-    .filter((e) => e.isFile() && !e.name.startsWith('.'))
-    .map((e) => ({ name: e.name, format: CONVERTIBLE_EXTENSIONS[extname(e.name).toLowerCase()] }))
-    .filter((f): f is ConvertibleFile => f.format !== undefined && (audioCds || f.format !== 'cda'))
+    .filter((entry) => entry.isFile() && !entry.name.startsWith('.'))
+    .map((entry) => ({
+      name: entry.name,
+      format: CONVERTIBLE_EXTENSIONS[extname(entry.name).toLowerCase()]
+    }))
+    .filter(
+      (file): file is ConvertibleFile =>
+        file.format !== undefined && (audioCds || file.format !== 'cda')
+    )
     .sort((a, b) => naturalOrder.compare(a.name, b.name))
 }
 
@@ -92,8 +98,8 @@ export function runFfmpeg(
       child.kill()
     }
     signal?.addEventListener('abort', abort, { once: true })
-    child.stdout.on('data', (d: Buffer) => (stdout += d.toString()))
-    child.stderr.on('data', (d: Buffer) => (stderr += d.toString()))
+    child.stdout.on('data', (chunk: Buffer) => (stdout += chunk.toString()))
+    child.stderr.on('data', (chunk: Buffer) => (stderr += chunk.toString()))
     child.on('error', (err) => {
       signal?.removeEventListener('abort', abort)
       reject(err)
@@ -102,8 +108,8 @@ export function runFfmpeg(
       signal?.removeEventListener('abort', abort)
       if (signal?.aborted) return reject(new CancelledError())
       if (code === 0) return resolve({ stdout, stderr })
-      const last = stderr.trim().split(/\r?\n/).pop() || `ffmpeg stopped (code ${code}).`
-      reject(new Error(last))
+      const lastLine = stderr.trim().split(/\r?\n/).pop() || `ffmpeg stopped (code ${code}).`
+      reject(new Error(lastLine))
     })
   })
 }
@@ -116,14 +122,19 @@ export function runFfmpeg(
  * @returns The sample rate, channels and bits per sample, or null if there's no audio stream.
  */
 export function parseProbe(stderr: string): AudioProbe | null {
-  const m = /Audio: [^,]+, (\d+) Hz, ([^,]+), ([a-z0-9]+)(?: \((\d+) bit\))?/.exec(stderr)
-  if (!m) return null
-  const layout = m[2].trim()
+  const audio = /Audio: [^,]+, (\d+) Hz, ([^,]+), ([a-z0-9]+)(?: \((\d+) bit\))?/.exec(stderr)
+  if (!audio) return null
+  const [, sampleRate, channelLayout, sampleFormat, bitsInBrackets] = audio
+  const layout = channelLayout.trim()
+  // "mono", "stereo", or a count such as "6 channels".
   const channels =
     layout === 'mono' ? 1 : layout === 'stereo' ? 2 : Number(/^(\d+)/.exec(layout)?.[1] ?? 0)
-  const bits = m[4] ? Number(m[4]) : Number(/^[su](\d+)p?$/.exec(m[3])?.[1] ?? NaN)
+  // "(24 bit)" when given, else from the sample format ("s16p" → 16).
+  const bits = bitsInBrackets
+    ? Number(bitsInBrackets)
+    : Number(/^[su](\d+)p?$/.exec(sampleFormat)?.[1] ?? NaN)
   return {
-    sampleRate: Number(m[1]),
+    sampleRate: Number(sampleRate),
     channels,
     ...(Number.isFinite(bits) ? { bits } : {})
   }
@@ -144,6 +155,7 @@ export async function probeAudio(path: string): Promise<AudioProbe | null> {
   }
 }
 
+/** ffmpeg's arguments for each MP3 quality: a VBR preset or a constant bitrate. */
 const MP3_ARGS: Readonly<Record<Mp3Quality, string[]>> = {
   v0: ['-q:a', '0'],
   v2: ['-q:a', '2'],
@@ -204,9 +216,9 @@ export async function pcmMd5(
     '-'
   ]
   const { stdout } = await runFfmpeg(args, signal, bin)
-  const m = /MD5=([0-9a-f]{32})/.exec(stdout)
-  if (!m) throw new Error('ffmpeg didn’t report the audio’s checksum.')
-  return m[1]
+  const md5 = /MD5=([0-9a-f]{32})/.exec(stdout)?.[1]
+  if (!md5) throw new Error('ffmpeg didn’t report the audio’s checksum.')
+  return md5
 }
 
 /**
@@ -260,8 +272,8 @@ export async function convertFile(
   try {
     await runFfmpeg(encodeArgs(join(folder, name), temp, output, bits), signal)
     if (output.format !== 'mp3') {
-      const before = options.sourceMd5 ?? (await pcmMd5(join(folder, name), bits, signal))
-      if ((await pcmMd5(temp, bits, signal)) !== before) {
+      const originalMd5 = options.sourceMd5 ?? (await pcmMd5(join(folder, name), bits, signal))
+      if ((await pcmMd5(temp, bits, signal)) !== originalMd5) {
         throw new Error(
           `The ${output.format.toUpperCase()} file doesn’t hold exactly the same audio, so it wasn’t kept.`
         )

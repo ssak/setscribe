@@ -1,3 +1,5 @@
+// Copying or saving the album as Mp3tag text-import rows.
+
 import { useState } from 'react'
 import { formatMp3tagLines } from '../../../shared/mp3tag'
 import type { Album } from '../../../shared/types'
@@ -8,12 +10,12 @@ import styles from './TextExport.module.css'
  * Exports the album as Mp3tag import rows: a preview, Copy and Save.
  *
  * @param props - The component's props.
- * @param props.request - The (edited) album.
+ * @param props.album - The (edited) album.
  * @returns The text export panel.
  */
-export function TextExport({ request }: { request: Album }): React.JSX.Element {
+export function TextExport({ album }: { album: Album }): React.JSX.Element {
   const [notice, setNotice] = useState<string | null>(null)
-  const lines = formatMp3tagLines(request)
+  const lines = formatMp3tagLines(album)
 
   /**
    * Copies the rows to the clipboard and says whether it worked.
@@ -36,7 +38,7 @@ export function TextExport({ request }: { request: Album }): React.JSX.Element {
    */
   async function save(): Promise<void> {
     try {
-      const path = await window.api.setlist.saveText(request)
+      const path = await window.api.setlist.saveText(album)
       if (path) setNotice(`Saved to ${path}`)
     } catch (err) {
       setNotice(`Couldn’t save: ${cleanError(err)}`)

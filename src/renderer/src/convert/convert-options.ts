@@ -13,6 +13,7 @@ import type {
   Mp3Quality
 } from '../../../shared/types'
 
+/** Each convertible format's name as shown to the user. */
 export const FORMAT_NAMES: Readonly<Record<ConvertibleFormat, string>> = {
   shn: 'SHN',
   ape: 'APE',
@@ -22,6 +23,7 @@ export const FORMAT_NAMES: Readonly<Record<ConvertibleFormat, string>> = {
   cda: 'CD'
 }
 
+/** The MP3 qualities offered, best first, with their labels. */
 export const MP3_QUALITIES: readonly { id: Mp3Quality; label: string }[] = [
   { id: 'v0', label: 'VBR V0 (about 245 kbps)' },
   { id: 'v2', label: 'VBR V2 (about 190 kbps)' },
@@ -36,14 +38,17 @@ export interface ConvertChoices {
   format: 'flac' | 'mp3' | 'wav'
   /** FLAC compression level, 0–8. */
   level: number
+  /** MP3 quality. */
   mp3: Mp3Quality
   /** "copy" for a folder that can't be written to (a CD): the new files are saved elsewhere. */
   originals: 'subfolder' | 'keep' | 'trash' | 'copy'
+  /** With "subfolder", the name of the subfolder the originals are moved into. */
   subfolder: string
   /** With "copy", the name of the folder the new files are saved in. */
   saveAs: string
 }
 
+/** The FLAC compression level used unless another is chosen (ffmpeg's own default). */
 export const DEFAULT_LEVEL = 5
 
 /**
@@ -63,7 +68,7 @@ export function parseLevel(stored: string): number {
  * @returns The quality, or V0 if it isn't one.
  */
 export function parseMp3(stored: string): Mp3Quality {
-  return MP3_QUALITIES.find((q) => q.id === stored)?.id ?? 'v0'
+  return MP3_QUALITIES.find((quality) => quality.id === stored)?.id ?? 'v0'
 }
 
 /**
@@ -76,8 +81,8 @@ export function parseMp3(stored: string): Mp3Quality {
  */
 export function pendingConversions(folder: AudioFolder): ConvertibleFile[] {
   const stem = (name: string): string => name.replace(/\.[^.]*$/, '').toLowerCase()
-  const done = new Set(folder.files.map((f) => stem(f.name)))
-  return (folder.convertible?.files ?? []).filter((f) => !done.has(stem(f.name)))
+  const converted = new Set(folder.files.map((file) => stem(file.name)))
+  return (folder.convertible?.files ?? []).filter((file) => !converted.has(stem(file.name)))
 }
 
 /**
@@ -88,7 +93,7 @@ export function pendingConversions(folder: AudioFolder): ConvertibleFile[] {
  * @returns The suggested name.
  */
 export function defaultSubfolder(files: ConvertibleFile[]): string {
-  const formats = new Set(files.map((f) => f.format))
+  const formats = new Set(files.map((file) => file.format))
   if (formats.size !== 1) return 'originals'
   const [format] = formats
   return format === 'wavpack' ? 'wv' : format
@@ -105,10 +110,13 @@ export function defaultSubfolder(files: ConvertibleFile[]): string {
  */
 export function defaultSaveAs(folder: string, textFiles: string[]): string {
   const trimmed = folder.replace(/[\\/]+$/, '')
-  const name = trimmed.slice(Math.max(trimmed.lastIndexOf('/'), trimmed.lastIndexOf('\\')) + 1)
-  if (isSafeFileName(name) && !/^[a-z]$/i.test(name)) return name
-  const stem = textFiles[0]?.replace(/\.[^.]*$/, '')
-  return stem && isSafeFileName(stem) ? stem : 'CD'
+  const folderName = trimmed.slice(
+    Math.max(trimmed.lastIndexOf('/'), trimmed.lastIndexOf('\\')) + 1
+  )
+  // A drive's "name" is unusable ("D:", "cdda:host=sr0") or a lone letter ("d" in /mnt/d).
+  if (isSafeFileName(folderName) && !/^[a-z]$/i.test(folderName)) return folderName
+  const textStem = textFiles[0]?.replace(/\.[^.]*$/, '')
+  return textStem && isSafeFileName(textStem) ? textStem : 'CD'
 }
 
 /**
@@ -119,12 +127,14 @@ export function defaultSaveAs(folder: string, textFiles: string[]): string {
  * @returns The description.
  */
 export function describeFiles(files: ConvertibleFile[]): string {
-  if (files.length > 0 && files.every((f) => f.format === 'cda')) {
+  if (files.length > 0 && files.every((file) => file.format === 'cda')) {
     return plural(files.length, 'CD track')
   }
-  const counts = new Map<ConvertibleFormat, number>()
-  for (const f of files) counts.set(f.format, (counts.get(f.format) ?? 0) + 1)
-  const parts = [...counts].map(([format, n]) => `${n} ${FORMAT_NAMES[format]}`)
+  const filesPerFormat = new Map<ConvertibleFormat, number>()
+  for (const file of files) {
+    filesPerFormat.set(file.format, (filesPerFormat.get(file.format) ?? 0) + 1)
+  }
+  const parts = [...filesPerFormat].map(([format, count]) => `${count} ${FORMAT_NAMES[format]}`)
   const list = parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}` : parts[0]
   return `${list} ${files.length === 1 ? 'file' : 'files'}`
 }
@@ -161,7 +171,7 @@ export function toRequest(
 ): ConvertRequest {
   return {
     folder,
-    files: files.map((f) => f.name),
+    files: files.map((file) => file.name),
     output:
       choices.format === 'flac'
         ? { format: 'flac', level: choices.level }
@@ -178,8 +188,9 @@ export function toRequest(
 }
 
 /**
- * Sums up a conversion: how many files converted, matched their checksums,
- * and were moved or put in the trash.
+ * Sums up a conversion: how many files converted and matched their
+ * checksums, where the new files were saved, and how many originals were
+ * moved, put in the trash (or deleted), or couldn't be.
  *
  * @param results - Each file's result.
  * @param subfolder - Where the originals were to go, if anywhere.
@@ -197,17 +208,17 @@ export function summary(
   verb: string,
   unit: string
 ): string {
-  const ok = results.filter((r) => r.ok)
-  const checked = ok.filter((r) => r.checksum === 'ok').length
-  const moved = ok.filter((r) => r.moved).length
-  const trashed = ok.filter((r) => r.trashed).length
-  const notTrashed = ok.filter((r) => r.notTrashed).length
+  const converted = results.filter((result) => result.ok)
+  const checked = converted.filter((result) => result.checksum === 'ok').length
+  const moved = converted.filter((result) => result.moved).length
+  const trashed = converted.filter((result) => result.trashed).length
+  const notTrashed = converted.filter((result) => result.notTrashed).length
   return [
-    ok.length === results.length
-      ? `${verb} ${plural(ok.length, unit)}.`
-      : `${verb} ${ok.length} of ${plural(results.length, unit)}.`,
+    converted.length === results.length
+      ? `${verb} ${plural(converted.length, unit)}.`
+      : `${verb} ${converted.length} of ${plural(results.length, unit)}.`,
     checked > 0 ? `${checked} matched the folder’s checksums.` : '',
-    savedIn && ok.length > 0 ? `Saved in ${savedIn}/.` : '',
+    savedIn && converted.length > 0 ? `Saved in ${savedIn}/.` : '',
     subfolder && moved > 0 ? `${plural(moved, 'original')} moved to ${subfolder}/.` : '',
     trashed > 0
       ? `${plural(trashed, 'original')} ${permanent ? 'deleted' : 'moved to the trash'}.`

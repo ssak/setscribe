@@ -4,8 +4,10 @@
 import { fetchWithTimeout, netFetch, readJson, statusError, type FetchLike } from '../http'
 import { Pacer, sleep, type Priority } from './pacing'
 
+/** Where setlist.fm's API answers. */
 export const API_BASE = 'https://api.setlist.fm/rest/1.0'
 
+/** How a {@link SetlistClient} sends requests. */
 export interface ClientOptions {
   /** How to send requests. Default: Electron's net.fetch (Chromium networking: IPv6/IPv4 fallback, system proxies). */
   fetch?: FetchLike
@@ -72,6 +74,7 @@ export class SetlistClient {
   private readonly keyRejected?: () => string
   private readonly pacer: Pacer
   private readonly retryAfterMs: number
+  /** How long to wait for setlist.fm before giving up. */
   readonly timeoutMs: number
 
   /**
@@ -121,8 +124,8 @@ export class SetlistClient {
     retried: boolean
   ): Promise<T | null> {
     const url = new URL(API_BASE + path)
-    for (const [k, v] of Object.entries(params)) {
-      if (v !== undefined) url.searchParams.set(k, String(v))
+    for (const [name, value] of Object.entries(params)) {
+      if (value !== undefined) url.searchParams.set(name, String(value))
     }
     const headers = {
       'x-api-key': this.apiKey(),
@@ -133,7 +136,7 @@ export class SetlistClient {
     }
 
     await this.pacer.turn(priority)
-    const res = await fetchWithTimeout(
+    const response = await fetchWithTimeout(
       this.fetch,
       'setlist.fm',
       url.toString(),
@@ -141,17 +144,21 @@ export class SetlistClient {
       this.timeoutMs
     )
 
-    if (res.status === 404) return null
-    if (res.status === 429 && !retried) {
-      const after = Number(res.headers.get('retry-after'))
-      await sleep(Number.isFinite(after) && after > 0 ? after * 1000 : this.retryAfterMs)
+    if (response.status === 404) return null
+    if (response.status === 429 && !retried) {
+      const retryAfterSeconds = Number(response.headers.get('retry-after'))
+      await sleep(
+        Number.isFinite(retryAfterSeconds) && retryAfterSeconds > 0
+          ? retryAfterSeconds * 1000
+          : this.retryAfterMs
+      )
       return this.send<T>(path, params, priority, true)
     }
-    if (!res.ok) {
-      const rejected = res.status === 401 || res.status === 403
+    if (!response.ok) {
+      const rejected = response.status === 401 || response.status === 403
       const advice = rejected ? this.keyRejected?.() : undefined
-      throw httpError(res.status, res.statusText, url.pathname, advice)
+      throw httpError(response.status, response.statusText, url.pathname, advice)
     }
-    return readJson<T>(res, 'setlist.fm', ` (${url.pathname})`)
+    return readJson<T>(response, 'setlist.fm', ` (${url.pathname})`)
   }
 }

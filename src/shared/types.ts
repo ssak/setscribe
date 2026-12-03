@@ -1,9 +1,9 @@
 // Types shared by the main process and the renderer.
 
-/** A band as setlist.fm knows it. */
 /** Where shows are looked up: setlist.fm, or etreedb.org (which needs no API key). */
 export type ShowSource = 'setlistfm' | 'etree'
 
+/** A band as setlist.fm or etree knows it. */
 export interface ArtistMatch {
   /** The band's id on its source: setlist.fm's MusicBrainz id, or etree's artist id. */
   mbid: string
@@ -14,6 +14,7 @@ export interface ArtistMatch {
   disambiguation?: string
 }
 
+/** The bands found for a typed name. */
 export interface ArtistSearch {
   /** Set when exactly one band's name matches what was typed. */
   exact?: ArtistMatch
@@ -39,8 +40,10 @@ export interface YearRange {
   last: number
 }
 
+/** One song (or other file) of the album, as it will be tagged. */
 export interface Track {
   title: string
+  /** 1-based position in the album. */
   track: number
   disc: number
   /**
@@ -79,6 +82,7 @@ export interface ShowSummary extends ShowInfo {
   songCount: number
 }
 
+/** An opened show: its details, its tracks and the album title they suggest. */
 export interface LookupResult {
   show: ShowInfo
   tracks: Track[]
@@ -92,7 +96,7 @@ export interface LookupResult {
   genre?: string
   /**
    * The folder's name, when the "show" was built from its files' own tags
-   * rather than found on setlist.fm (see lookupFromFiles).
+   * rather than found online (see lookupFromFiles).
    */
   fromFolder?: string
   /** The text file the setlist was read from, when it came from one (see lookupFromText). */
@@ -120,9 +124,11 @@ export interface Album {
   tracks: Track[]
 }
 
+/** An opened folder: the files it holds, as the page needs them. */
 export interface AudioFolder {
+  /** The folder's full path. */
   folder: string
-  /** .flac files in the folder, in natural sort order ("2.flac" before "10.flac"). */
+  /** Audio files SetScribe can tag (FLAC, MP3, AAC, M4A/MP4), in natural sort order ("2.flac" before "10.flac"). */
   files: AudioFileInfo[]
   /** Text files in the folder that list a setlist (e.g. a taper's info file). */
   setlists?: SetlistFile[]
@@ -145,6 +151,7 @@ export interface AudioFolder {
 /** Lossless formats that can be converted to FLAC or MP3; "cda" is an audio CD track on Windows. */
 export type ConvertibleFormat = 'shn' | 'ape' | 'wavpack' | 'wav' | 'aiff' | 'cda'
 
+/** A file in the folder that can be converted. */
 export interface ConvertibleFile {
   name: string
   format: ConvertibleFormat
@@ -177,6 +184,7 @@ export type ConvertOriginals =
   | { mode: 'trash' }
   | { mode: 'copy'; name: string }
 
+/** Which files to convert, to what, and what happens to the originals. */
 export interface ConvertRequest {
   folder: string
   /** Convertible files in the folder, by name. */
@@ -185,7 +193,9 @@ export interface ConvertRequest {
   originals: ConvertOriginals
 }
 
+/** How converting one file went. */
 export interface ConvertResult {
+  /** The original file's name. */
   file: string
   ok: boolean
   /** The new file's name. */
@@ -241,6 +251,7 @@ export interface AudioWriteRequest {
   files: { file: string; tags: Record<string, string> }[]
 }
 
+/** How writing one file's tags went. */
 export interface AudioWriteResult {
   file: string
   ok: boolean
@@ -265,11 +276,13 @@ export interface AudioRenameResult {
 // Audio files
 // ---------------------------------------------------------------------------
 
+/** Where a file's track number was read from. */
 export type NumberSource = 'tag' | 'filename'
 
 /** How tags are stored: Vorbis comments (FLAC), ID3v2 (MP3, AAC) or MP4 atoms (AAC/ALAC in M4A). */
 export type AudioFormat = 'flac' | 'mp3' | 'aac' | 'mp4'
 
+/** One audio file in the folder and what was read from it. */
 export interface AudioFileInfo {
   name: string
   /** Detected from the content, or the extension when the content doesn't say. */
@@ -278,11 +291,13 @@ export interface AudioFileInfo {
   codec?: string
   /** e.g. when the extension doesn't match the content. */
   note?: string
-  /** Existing TITLE tag, shown for reference only. */
+  /** Existing TITLE tag. */
   title?: string
   /** Track number from the TRACKNUMBER tag, or failing that the file name. */
   trackNumber?: number
+  /** Disc number, read from the same place as the track number (tags, else the file name). */
   discNumber?: number
+  /** Where the track number was read from. */
   numberSource?: NumberSource
   /** Every existing tag, by Vorbis-style key (TITLE, ARTIST…), for display and comparison. */
   tags?: ExistingTags
@@ -290,7 +305,7 @@ export interface AudioFileInfo {
   error?: string
 }
 
-/** A file's existing Vorbis comments: upper-cased key → values (a key may repeat). */
+/** A file's existing tags by Vorbis-style key (TITLE, ARTIST…): upper-cased key → values (a key may repeat). */
 export type ExistingTags = Record<string, string[]>
 
 /** Where the setlist.fm API key in use comes from. */

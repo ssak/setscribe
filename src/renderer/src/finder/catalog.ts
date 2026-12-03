@@ -13,6 +13,7 @@ import type {
 /** What the search runs on: one source, or both. */
 export type SearchChoice = ShowSource | 'both'
 
+/** Each source's name as shown to the user. */
 export const SOURCE_NAMES: Readonly<Record<ShowSource, string>> = {
   etree: 'etree',
   setlistfm: 'setlist.fm'
@@ -20,10 +21,15 @@ export const SOURCE_NAMES: Readonly<Record<ShowSource, string>> = {
 
 /** The questions the finder asks a source. */
 export interface Catalog {
+  /** Finds bands matching a name (setlist.fm pages its results; etree ignores `page`). */
   findArtists: (name: string, page?: number) => Promise<ArtistSearch>
+  /** The first and last years the band has shows. */
   yearRange: (id: string) => Promise<YearRange | null>
+  /** How many shows the band played in a year. */
   countYear: (id: string, year: number) => Promise<number>
+  /** The band's shows on a date, or in a year (and month). */
   shows: (id: string, query: ShowQuery) => Promise<ShowSummary[]>
+  /** Opens a listed show for tagging. */
   open: (id: string, artist: string) => Promise<LookupResult>
 }
 

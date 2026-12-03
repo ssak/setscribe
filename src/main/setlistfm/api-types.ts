@@ -1,10 +1,12 @@
 // setlist.fm response shapes (only the fields this app uses).
 // API docs: https://api.setlist.fm/docs/1.0/index.html
 
+/** One song in a set. */
 export interface Song {
   name: string
 }
 
+/** One set (or encore) of a setlist. */
 export interface SetlistSet {
   name?: string
   /** Present (1, 2, …) only on encore sets. */
@@ -12,6 +14,7 @@ export interface SetlistSet {
   song: Song[]
 }
 
+/** One show's setlist. */
 export interface Setlist {
   id: string
   /** dd-MM-yyyy, as returned by setlist.fm. */
@@ -42,6 +45,7 @@ export interface Setlists {
   setlist: Setlist[]
 }
 
+/** A band as setlist.fm's artist search returns it. */
 export interface Artist {
   mbid: string
   name: string

@@ -1,5 +1,8 @@
+// The list of what must be fixed in the album before writing.
+
 /**
- * Lists what must be fixed in the album before it can be exported.
+ * Lists what must be fixed in the album before it can be written or saved
+ * as a text file.
  *
  * @param props - The component's props.
  * @param props.problems - The problems, e.g. a track with no title.
@@ -9,8 +12,8 @@ export function ProblemsNote({ problems }: { problems: string[] }): React.JSX.El
   if (problems.length === 0) return null
   return (
     <div className="warning" role="status">
-      {problems.map((p) => (
-        <p key={p}>{p}</p>
+      {problems.map((problem) => (
+        <p key={problem}>{problem}</p>
       ))}
     </div>
   )

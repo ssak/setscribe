@@ -206,7 +206,8 @@ const api = {
     rename: (request: AudioRenameRequest): Promise<AudioRenameResult[]> =>
       call('audio:rename', request),
     /**
-     * Converts files in the chosen folder to FLAC or MP3 (see onConvertProgress).
+     * Converts files in the chosen folder to FLAC or MP3, or a CD's tracks to
+     * WAV in another folder (see onConvertProgress).
      *
      * @param request - The folder, the files, the output and where the originals go.
      * @returns Each file's result, and the folder they were saved in when not beside the originals.
@@ -233,11 +234,18 @@ const api = {
     /**
      * Subscribes to conversion progress.
      *
-     * @param cb - Called before each file and when all are done.
+     * @param listener - Called before each file and when all are done.
      * @returns Unsubscribes.
      */
-    onConvertProgress: (cb: (p: ConvertProgress) => void): (() => void) => {
-      const handler = (_e: IpcRendererEvent, p: ConvertProgress): void => cb(p)
+    onConvertProgress: (listener: (progress: ConvertProgress) => void): (() => void) => {
+      /**
+       * Passes a progress message on to the subscriber.
+       *
+       * @param _event - The IPC event (unused).
+       * @param progress - Files done, the total, and the file being converted.
+       */
+      const handler = (_event: IpcRendererEvent, progress: ConvertProgress): void =>
+        listener(progress)
       ipcRenderer.on(CONVERT_PROGRESS, handler)
       return () => ipcRenderer.removeListener(CONVERT_PROGRESS, handler)
     },
@@ -245,34 +253,35 @@ const api = {
      * Subscribes to requests to open a folder files were saved in (a finished
      * rip's system notification was clicked).
      *
-     * @param cb - Called with the folder's path.
+     * @param listener - Called with the folder's path.
      * @returns Unsubscribes.
      */
-    onOpenConverted: (cb: (folder: string) => void): (() => void) => {
+    onOpenConverted: (listener: (folder: string) => void): (() => void) => {
       /**
        * Passes the folder on to the subscriber.
        *
-       * @param _e - The IPC event (unused).
+       * @param _event - The IPC event (unused).
        * @param folder - The folder's path.
        */
-      const handler = (_e: IpcRendererEvent, folder: string): void => cb(folder)
+      const handler = (_event: IpcRendererEvent, folder: string): void => listener(folder)
       ipcRenderer.on(CONVERTED_OPEN, handler)
       return () => ipcRenderer.removeListener(CONVERTED_OPEN, handler)
     },
     /**
      * Subscribes to progress while tags are written.
      *
-     * @param cb - Called after each file with how many are done out of the total.
+     * @param listener - Called after each file with how many are done out of the total.
      * @returns A function that unsubscribes.
      */
-    onProgress: (cb: (p: WriteProgress) => void): (() => void) => {
+    onProgress: (listener: (progress: WriteProgress) => void): (() => void) => {
       /**
        * Passes a progress message on to the subscriber.
        *
-       * @param _e - The IPC event (unused).
-       * @param p - Files done and total.
+       * @param _event - The IPC event (unused).
+       * @param progress - Files done and total.
        */
-      const handler = (_e: IpcRendererEvent, p: WriteProgress): void => cb(p)
+      const handler = (_event: IpcRendererEvent, progress: WriteProgress): void =>
+        listener(progress)
       ipcRenderer.on(WRITE_PROGRESS, handler)
       return () => ipcRenderer.removeListener(WRITE_PROGRESS, handler)
     }
@@ -300,17 +309,17 @@ const api = {
     /**
      * Subscribes to the main process asking for a key.
      *
-     * @param cb - Called with why a key is needed.
+     * @param listener - Called with why a key is needed.
      * @returns A function that unsubscribes.
      */
-    onNeeded: (cb: (reason: KeyNeededReason) => void): (() => void) => {
+    onNeeded: (listener: (reason: KeyNeededReason) => void): (() => void) => {
       /**
        * Passes the request on to the subscriber.
        *
-       * @param _e - The IPC event (unused).
+       * @param _event - The IPC event (unused).
        * @param reason - Why a key is needed.
        */
-      const handler = (_e: IpcRendererEvent, reason: KeyNeededReason): void => cb(reason)
+      const handler = (_event: IpcRendererEvent, reason: KeyNeededReason): void => listener(reason)
       ipcRenderer.on(KEY_NEEDED, handler)
       return () => ipcRenderer.removeListener(KEY_NEEDED, handler)
     }

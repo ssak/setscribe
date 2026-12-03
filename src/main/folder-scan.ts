@@ -53,7 +53,9 @@ const CD_AUDIO: AudioProbe = { sampleRate: 44100, channels: 2, bits: 16 }
  * @returns True if they're all WAV, AIFF or .cda tracks.
  */
 function looksLikeAudioCd(files: ConvertibleFile[]): boolean {
-  return files.every((f) => f.format === 'wav' || f.format === 'aiff' || f.format === 'cda')
+  return files.every(
+    (file) => file.format === 'wav' || file.format === 'aiff' || file.format === 'cda'
+  )
 }
 
 /**
@@ -69,10 +71,12 @@ async function describeFirst(folder: string, file: ConvertibleFile): Promise<Aud
 }
 
 /**
- * Reads every audio file in a folder: its format (from content, else
+ * Reads a folder. For every audio file: its format (from content, else
  * extension), codec, existing tags, and track/disc number (from tags, decoding
- * disc×100+track, else from the file name). A file that can't be read is
- * listed with an error instead.
+ * disc×100+track, else from the file name); a file that can't be read is
+ * listed with an error instead. Also reads its setlist text files, lists the
+ * files to convert (with what the first holds), and tells whether the folder
+ * is read-only or an audio CD.
  *
  * @param folder - Absolute path of the folder.
  * @param audioCds - True if audio CD tracks (.cda) can be read here.
@@ -101,15 +105,21 @@ export async function scanFolder(folder: string, audioCds = false): Promise<Audi
       try {
         const { format, note } = await detectFormat(join(folder, name))
         const { tags, codec } = await readAudioTags(join(folder, name), format)
-        const about = { format, codec, ...(note ? { note } : {}), title: tags.TITLE?.[0], tags }
+        const fromContent = {
+          format,
+          codec,
+          ...(note ? { note } : {}),
+          title: tags.TITLE?.[0],
+          tags
+        }
         const fromTags = parseTrackTags(tags.TRACKNUMBER?.[0], tags.DISCNUMBER?.[0])
-        if (fromTags.track === undefined) return { ...byName(), ...about }
+        if (fromTags.track === undefined) return { ...byName(), ...fromContent }
         return {
           name,
           trackNumber: fromTags.track,
           discNumber: fromTags.disc,
           numberSource: 'tag',
-          ...about
+          ...fromContent
         }
       } catch (err) {
         return { ...byName(), error: cleanError(err) }
@@ -118,24 +128,20 @@ export async function scanFolder(folder: string, audioCds = false): Promise<Audi
   )
   const convertible = await listConvertibleFiles(folder, audioCds)
   const readOnly = convertible.length > 0 && !(await isWritable(folder))
+  // .cda files aren't listed as convertible where CDs can't be read, so look for them too.
   const audioCd =
     (readOnly && looksLikeAudioCd(convertible)) ||
     (files.length === 0 && (await hasCdaFiles(folder)))
-  return {
-    folder,
-    files,
-    setlists: await readSetlistFiles(folder),
-    ...(convertible.length > 0
-      ? {
-          convertible: {
-            files: convertible,
-            ...(await describeFirst(folder, convertible[0]).then((about) =>
-              about ? { about } : {}
-            )),
-            ...(readOnly ? { readOnly: true } : {})
-          }
-        }
-      : {}),
-    ...(audioCd ? { audioCd: true } : {})
+
+  const scanned: AudioFolder = { folder, files, setlists: await readSetlistFiles(folder) }
+  if (convertible.length > 0) {
+    const about = await describeFirst(folder, convertible[0])
+    scanned.convertible = {
+      files: convertible,
+      ...(about ? { about } : {}),
+      ...(readOnly ? { readOnly: true } : {})
+    }
   }
+  if (audioCd) scanned.audioCd = true
+  return scanned
 }

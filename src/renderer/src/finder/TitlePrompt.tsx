@@ -1,3 +1,5 @@
+// The dialog that asks for the album title when the suggested one doesn't fit.
+
 import { useState, type FormEvent } from 'react'
 import { Modal } from '../Modal'
 
@@ -6,7 +8,9 @@ interface Props {
   initial: string
   /** Why the automatic title didn't fit the format. Empty when the user is just editing it. */
   issues: string[]
+  /** Called with the trimmed title. */
   onConfirm: (title: string) => void
+  /** Called on Cancel or Escape. */
   onCancel: () => void
 }
 
@@ -27,10 +31,10 @@ export function TitlePrompt({ initial, issues, onConfirm, onCancel }: Props): Re
   /**
    * Confirms the title, unless it's blank.
    *
-   * @param e - The form's submit event.
+   * @param event - The form's submit event.
    */
-  function submit(e: FormEvent): void {
-    e.preventDefault()
+  function submit(event: FormEvent): void {
+    event.preventDefault()
     if (value.trim()) onConfirm(value.trim())
   }
 
@@ -57,7 +61,7 @@ export function TitlePrompt({ initial, issues, onConfirm, onCancel }: Props): Re
         <input
           autoFocus
           value={value}
-          onChange={(e) => setValue(e.target.value)}
+          onChange={(event) => setValue(event.target.value)}
           aria-label="Album title"
         />
         <div className="actions end">

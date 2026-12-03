@@ -10,6 +10,7 @@ export interface EditableTrack extends Track {
   id: number
 }
 
+/** An album whose tracks have stable ids. */
 export interface EditableAlbum extends Album {
   tracks: EditableTrack[]
 }
@@ -29,7 +30,7 @@ export function albumFromLookup(result: LookupResult, albumTitle: string): Edita
     albumArtist: result.albumArtist ?? result.show.artist,
     date: result.show.date,
     ...(result.genre ? { genre: result.genre } : {}),
-    tracks: renumber(result.tracks.map((t, i) => ({ ...t, id: i + 1 })))
+    tracks: renumber(result.tracks.map((track, index) => ({ ...track, id: index + 1 })))
   }
 }
 
@@ -68,7 +69,7 @@ export function sharedState(
   album: EditableAlbum,
   key: SharedKey
 ): { value: string; mixed: boolean } {
-  const values = new Set(album.tracks.map((t) => trackValue(album, t, key)))
+  const values = new Set(album.tracks.map((track) => trackValue(album, track, key)))
   if (values.size > 1) return { value: '', mixed: true }
   return { value: values.size === 1 ? [...values][0] : albumValue(album, key), mixed: false }
 }
@@ -83,14 +84,14 @@ export function sharedState(
  * @returns The updated album.
  */
 export function applyShared(album: EditableAlbum, key: SharedKey, value: string): EditableAlbum {
-  const next = withAlbumValue(album, key, value)
+  const updated = withAlbumValue(album, key, value)
   return {
-    ...next,
-    tracks: album.tracks.map((t) => {
-      if (t.fields?.[key] === undefined) return t
-      const rest = { ...t.fields }
-      delete rest[key]
-      return { ...t, fields: rest }
+    ...updated,
+    tracks: album.tracks.map((track) => {
+      if (track.fields?.[key] === undefined) return track
+      const otherFields = { ...track.fields }
+      delete otherFields[key]
+      return { ...track, fields: otherFields }
     })
   }
 }
@@ -126,13 +127,13 @@ export function withTrackValue(
 export function albumProblems(album: EditableAlbum): string[] {
   const problems: string[] = []
   if (
-    album.tracks.some((t) => !trackValue(album, t, 'ALBUM').trim()) ||
+    album.tracks.some((track) => !trackValue(album, track, 'ALBUM').trim()) ||
     (album.tracks.length === 0 && !album.albumTitle.trim())
   ) {
     problems.push('Set an album title to export this show.')
   }
   if (album.tracks.length === 0) problems.push('Add at least one track.')
-  const untitled = album.tracks.filter((t) => !t.title.trim()).map((t) => t.track)
+  const untitled = album.tracks.filter((track) => !track.title.trim()).map((track) => track.track)
   if (untitled.length > 0) {
     problems.push(
       `${noun(untitled.length, 'Track')} ${untitled.join(', ')} ${noun(untitled.length, 'has', 'have')} no title.`
@@ -148,7 +149,7 @@ export function albumProblems(album: EditableAlbum): string[] {
  * @returns e.g. "19 songs" or "19 songs · 2 other tracks".
  */
 export function describeTrackCount(tracks: EditableTrack[]): string {
-  const others = tracks.filter((t) => t.notSong).length
+  const others = tracks.filter((track) => track.notSong).length
   const songs = plural(tracks.length - others, 'song')
   return others > 0 ? `${songs} · ${plural(others, 'other track')}` : songs
 }

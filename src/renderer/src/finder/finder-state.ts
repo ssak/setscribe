@@ -20,6 +20,7 @@ export type Stage =
   | { kind: 'years'; artist: ArtistMatch }
   | { kind: 'list'; artist: ArtistMatch; heading: string; shows: ShowSummary[] }
 
+/** Everything the finder shows, and which search it belongs to. */
 export interface FinderState {
   /** Identifies the current search; results tagged with an older id are ignored. */
   searchId: number
@@ -28,6 +29,7 @@ export interface FinderState {
   openedId?: string
   /** The show being loaded. */
   openingId?: string
+  /** Why the last show couldn't be opened, or null. */
   openError: string | null
   /** The list is hidden while a show is open, until "Choose another show". */
   collapsed: boolean
@@ -37,6 +39,7 @@ export interface FinderState {
   exactNote?: string
 }
 
+/** What can happen to the finder; see {@link finderReducer}. */
 export type FinderAction =
   | { type: 'search'; searchId: number }
   | { type: 'searching'; searchId: number; label?: string }
@@ -60,6 +63,7 @@ export type FinderAction =
   | { type: 'exact-opened'; searchId: number; id: string; message: string }
   | { type: 'fell-back'; searchId: number; message: string }
 
+/** The finder before any search. */
 export const initialFinderState: FinderState = {
   searchId: 0,
   stage: { kind: 'idle' },
@@ -103,14 +107,14 @@ export function finderReducer(state: FinderState, action: FinderAction): FinderS
       }
     case 'more-artists': {
       if (state.stage.kind !== 'pick-artist') return state
-      const seen = new Set(state.stage.candidates.map((a) => a.mbid))
+      const listed = new Set(state.stage.candidates.map((artist) => artist.mbid))
       return {
         ...state,
         stage: {
           ...state.stage,
           candidates: [
             ...state.stage.candidates,
-            ...action.candidates.filter((a) => !seen.has(a.mbid))
+            ...action.candidates.filter((artist) => !listed.has(artist.mbid))
           ],
           nextPage: action.nextPage
         }

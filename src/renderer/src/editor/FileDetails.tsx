@@ -1,3 +1,5 @@
+// A file's format, track number, notes and read error, shown under its name.
+
 import type { AudioFileInfo } from '../../../shared/types'
 import { describeNumber } from './pairing'
 import styles from './FileDetails.module.css'

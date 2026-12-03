@@ -1,3 +1,5 @@
+// The Write button, what it will do, and how the last write went.
+
 import { plural } from '../../../shared/text'
 import type { AudioRenameResult, AudioWriteResult } from '../../../shared/types'
 
@@ -10,12 +12,17 @@ export type WriteState =
   | { kind: 'error'; message: string }
 
 interface Props {
+  /** Where the write is up to. */
   state: WriteState
+  /** Fields selected to write. */
   fieldCount: number
+  /** Files with at least one field selected. */
   fileCount: number
+  /** Selected values that would change. */
   changedCount: number
   /** Files that will be renamed after writing (0 when not renaming). */
   renameCount: number
+  /** Whether writing is allowed now. */
   canWrite: boolean
   onWrite: () => void
 }
@@ -28,11 +35,11 @@ interface Props {
  * @param renameCount - Files to rename.
  * @returns e.g. "Write 18 fields to 2 files, rename 2 files".
  */
-function label(fieldCount: number, fileCount: number, renameCount: number): string {
+function buttonLabel(fieldCount: number, fileCount: number, renameCount: number): string {
   const write = `Write ${plural(fieldCount, 'field')} to ${plural(fileCount, 'file')}`
   if (renameCount === 0) return write
-  const rename = `${plural(renameCount, 'file')}`
-  return fieldCount > 0 ? `${write}, rename ${rename}` : `Rename ${rename}`
+  const renamed = plural(renameCount, 'file')
+  return fieldCount > 0 ? `${write}, rename ${renamed}` : `Rename ${renamed}`
 }
 
 /**
@@ -47,8 +54,8 @@ function outcome(
   renames: AudioRenameResult[] = []
 ): { text: string; failed: boolean } {
   const parts: string[] = []
-  const tagFails = results.filter((r) => !r.ok).length
-  const renameFails = renames.filter((r) => !r.ok).length
+  const tagFails = results.filter((result) => !result.ok).length
+  const renameFails = renames.filter((rename) => !rename.ok).length
   if (results.length > 0) {
     parts.push(
       tagFails
@@ -89,7 +96,8 @@ export function WriteBar({
   onWrite
 }: Props): React.JSX.Element {
   const done = state.kind === 'done' ? outcome(state.results, state.renames) : null
-  const renameErrors = state.kind === 'done' ? (state.renames ?? []).filter((r) => !r.ok) : []
+  const renameErrors =
+    state.kind === 'done' ? (state.renames ?? []).filter((rename) => !rename.ok) : []
   const busy = state.kind === 'writing' || state.kind === 'renaming'
   return (
     <>
@@ -99,7 +107,7 @@ export function WriteBar({
             ? `Writing ${state.done} of ${state.total}…`
             : state.kind === 'renaming'
               ? 'Renaming files…'
-              : label(fieldCount, fileCount, renameCount)}
+              : buttonLabel(fieldCount, fileCount, renameCount)}
         </button>
         {!busy && fieldCount > 0 && (
           <span className="notice">{plural(changedCount, 'selected value')} will change.</span>
@@ -108,9 +116,9 @@ export function WriteBar({
       </div>
       {renameErrors.length > 0 && (
         <ul className="error small">
-          {renameErrors.map((r) => (
-            <li key={r.from}>
-              {r.from}: {r.error}
+          {renameErrors.map((rename) => (
+            <li key={rename.from}>
+              {rename.from}: {rename.error}
             </li>
           ))}
         </ul>

@@ -1,8 +1,12 @@
+// The header button that switches between the dark and light themes.
+
 import { MoonIcon, SunIcon } from './icons'
 import type { Theme } from './theme'
 
 interface Props {
+  /** The current theme. */
   theme: Theme
+  /** Called with the other theme. */
   onChange: (theme: Theme) => void
 }
 

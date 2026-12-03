@@ -8,11 +8,11 @@ import type { Album } from './types'
  * "|" and rows on line breaks.
  *
  * @param value - The field's value.
- * @returns The text with "|" changed to "/" and line breaks to spaces.
+ * @returns The text with "|" changed to "/" (" | " to " / ") and line breaks to spaces.
  */
 function mp3tagField(value: string | number): string {
   return String(value)
-    .replace(/\s*\|\s*/g, (m) => (/\s/.test(m) ? ' / ' : '/'))
+    .replace(/\s*\|\s*/g, (bar) => (/\s/.test(bar) ? ' / ' : '/'))
     .replace(/[\r\n]+/g, ' ')
 }
 
@@ -24,8 +24,14 @@ function mp3tagField(value: string | number): string {
  *   columns. A track's own date or album (if it has one) is used over the album's.
  */
 export function formatMp3tagLines(album: Album): string[] {
-  return album.tracks.map((t) =>
-    [trackValue(album, t, 'DATE'), trackValue(album, t, 'ALBUM'), t.title, t.track, t.disc]
+  return album.tracks.map((track) =>
+    [
+      trackValue(album, track, 'DATE'),
+      trackValue(album, track, 'ALBUM'),
+      track.title,
+      track.track,
+      track.disc
+    ]
       .map(mp3tagField)
       .join('|')
   )

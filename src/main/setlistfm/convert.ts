@@ -1,6 +1,6 @@
 // Converting setlist.fm data into the app's shows, tracks and dates.
 
-import { bestDate } from '../../shared/dates'
+import { bestDate, toIsoDate } from '../../shared/dates'
 import type { ShowInfo, ShowSummary, Track } from '../../shared/types'
 import type { Setlist } from './api-types'
 
@@ -12,14 +12,13 @@ import type { Setlist } from './api-types'
  * @throws If the text isn't yyyy-mm-dd or isn't a real date.
  */
 export function toApiDate(isoDate: string): string {
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoDate.trim())
-  if (!m) throw new Error(`Date must look like yyyy-mm-dd, got: ${isoDate}`)
-  const [, y, mo, d] = m
-  const check = new Date(Date.UTC(+y, +mo - 1, +d))
-  if (check.getUTCMonth() !== +mo - 1 || check.getUTCDate() !== +d) {
-    throw new Error(`Not a real date: ${isoDate}`)
-  }
-  return `${d}-${mo}-${y}`
+  const parts = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoDate.trim())
+  if (!parts) throw new Error(`Date must look like yyyy-mm-dd, got: ${isoDate}`)
+  const [, year, month, day] = parts
+  const apiDate = `${day}-${month}-${year}`
+  // toIsoDate reads setlist.fm's format back, and rejects dates that don't exist.
+  if (!toIsoDate(apiDate)) throw new Error(`Not a real date: ${isoDate}`)
+  return apiDate
 }
 
 /**
@@ -33,13 +32,11 @@ export function toApiDate(isoDate: string): string {
 export function toTracks(event: Setlist): Track[] {
   const sets = event.sets?.set ?? event.set ?? []
   const tracks: Track[] = []
-  let track = 0
   let disc = 0
   for (const set of sets) {
     if (set.encore == null || disc === 0) disc += 1
     for (const song of set.song ?? []) {
-      track += 1
-      tracks.push({ title: song.name, track, disc })
+      tracks.push({ title: song.name, track: tracks.length + 1, disc })
     }
   }
   return tracks
@@ -87,8 +84,9 @@ export function toShowSummary(event: Setlist, fallbackArtist = ''): ShowSummary 
 }
 
 /**
- * Sorts shows oldest first. setlist.fm lists newest first, so shows on the
- * same day are reversed first to put the earlier show first.
+ * Sorts shows oldest first. setlist.fm lists newest first, so the list is
+ * reversed before the (stable) sort, which keeps two shows on the same day
+ * in the order they were played.
  *
  * @param shows - Shows in setlist.fm's order.
  * @returns A new array, oldest first.

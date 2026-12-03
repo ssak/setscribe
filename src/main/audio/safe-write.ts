@@ -18,16 +18,16 @@ import { basename, dirname, join } from 'node:path'
  */
 export async function replaceViaTemp(
   path: string,
-  fill: (tmp: string) => Promise<void>
+  fill: (tempPath: string) => Promise<void>
 ): Promise<void> {
   const original = await stat(path)
-  const tmp = join(dirname(path), `.${basename(path)}.${randomBytes(4).toString('hex')}.tmp`)
+  const tempPath = join(dirname(path), `.${basename(path)}.${randomBytes(4).toString('hex')}.tmp`)
   try {
-    await fill(tmp)
-    await chmod(tmp, original.mode)
-    await rename(tmp, path)
+    await fill(tempPath)
+    await chmod(tempPath, original.mode)
+    await rename(tempPath, path)
   } catch (err) {
-    await rm(tmp, { force: true })
+    await rm(tempPath, { force: true })
     throw err
   }
 }

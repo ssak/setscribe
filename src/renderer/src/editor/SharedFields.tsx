@@ -1,3 +1,6 @@
+// The values every file shares (album, artist, date…), edited once and
+// applied to every row.
+
 import { useState } from 'react'
 import { SHARED_FIELDS } from '../../../shared/tag-fields'
 import type { SharedKey } from '../../../shared/types'
@@ -5,7 +8,9 @@ import { applyShared, sharedState, type EditableAlbum } from '../album'
 import styles from './SharedFields.module.css'
 
 interface Props {
+  /** The album being edited. */
   album: EditableAlbum
+  /** Called with the updated album when values are applied. */
   onChange: (album: EditableAlbum) => void
   /** Blocks editing (while writing). */
   disabled?: boolean
@@ -26,7 +31,9 @@ interface Props {
 export function SharedFields({ album, onChange, disabled = false }: Props): React.JSX.Element {
   /** Values typed but not yet applied. */
   const [drafts, setDrafts] = useState<Partial<Record<SharedKey, string>>>({})
+  /** Each field's value across the rows, or whether they differ. */
   const states = new Map(SHARED_FIELDS.map(({ key }) => [key, sharedState(album, key)]))
+  /** Fields with a typed value that would change the rows. */
   const pending = SHARED_FIELDS.filter(({ key }) => {
     const draft = drafts[key]
     const state = states.get(key)!
@@ -51,14 +58,14 @@ export function SharedFields({ album, onChange, disabled = false }: Props): Reac
       </div>
       <form
         className={styles.fields}
-        onSubmit={(e) => {
-          e.preventDefault()
+        onSubmit={(event) => {
+          event.preventDefault()
           if (pending.length > 0) apply()
         }}
       >
         {SHARED_FIELDS.map(({ key, label }) => {
           const state = states.get(key)!
-          const isPending = pending.some((p) => p.key === key)
+          const isPending = pending.some((field) => field.key === key)
           return (
             <label key={key} className={`${styles.field} ${key === 'ALBUM' ? styles.wide : ''}`}>
               <span>
@@ -71,7 +78,7 @@ export function SharedFields({ album, onChange, disabled = false }: Props): Reac
                 className={isPending ? styles.pending : ''}
                 disabled={disabled}
                 aria-label={`Shared ${label.toLowerCase()}`}
-                onChange={(e) => setDrafts({ ...drafts, [key]: e.target.value })}
+                onChange={(event) => setDrafts({ ...drafts, [key]: event.target.value })}
               />
             </label>
           )
@@ -82,8 +89,9 @@ export function SharedFields({ album, onChange, disabled = false }: Props): Reac
       </form>
       {pending.length > 0 && (
         <p role="status" className={styles.note}>
-          {pending.map((p) => p.label).join(', ')} {pending.length === 1 ? 'isn’t' : 'aren’t'}{' '}
-          applied yet: the rows still show their own values.
+          {pending.map((field) => field.label).join(', ')}{' '}
+          {pending.length === 1 ? 'isn’t' : 'aren’t'} applied yet: the rows still show their own
+          values.
         </p>
       )}
     </section>

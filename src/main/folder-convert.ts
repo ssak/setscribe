@@ -43,7 +43,7 @@ const COMPANION_EXTENSIONS = new Set([
  */
 async function copyCompanions(from: string, to: string): Promise<void> {
   const companions = (await readdir(from, { withFileTypes: true })).filter(
-    (e) => e.isFile() && COMPANION_EXTENSIONS.has(extname(e.name).toLowerCase())
+    (entry) => entry.isFile() && COMPANION_EXTENSIONS.has(extname(entry.name).toLowerCase())
   )
   for (const { name } of companions) {
     await copyFile(join(from, name), join(to, name), constants.COPYFILE_EXCL).catch(() => undefined)
@@ -51,32 +51,36 @@ async function copyCompanions(from: string, to: string): Promise<void> {
 }
 
 /**
- * Checks a file against the folder's checksum files, if they list it.
+ * Checks a file against the folder's checksum files, if they list it: its
+ * whole-file MD5, then its audio MD5.
  *
  * @param folder - The folder.
  * @param name - The file.
- * @param sums - The folder's checksums.
+ * @param checksums - The folder's checksums.
  * @param bits - Its bits per sample.
  * @param signal - Cancels it.
- * @returns Whether it was listed, and its audio MD5 if that was worked out.
+ * @returns Whether it was listed, and its audio MD5 if one was listed (so the
+ *   converted file can be checked against it).
  * @throws If it doesn't match.
  */
 async function checkSource(
   folder: string,
   name: string,
-  sums: Checksums,
+  checksums: Checksums,
   bits: number | undefined,
   signal: AbortSignal
 ): Promise<{ listed: boolean; pcm?: string }> {
   const key = name.toLowerCase()
-  const damaged = (from: string): Error =>
-    new Error(`It doesn’t match its checksum in “${from}”, so the copy may be damaged.`)
-  const whole = sums.file.get(key)
-  if (whole && (await fileMd5(join(folder, name))) !== whole.md5) throw damaged(whole.from)
-  const audio = sums.pcm.get(key)
-  if (!audio) return { listed: whole !== undefined }
+  const damaged = (checksumFile: string): Error =>
+    new Error(`It doesn’t match its checksum in “${checksumFile}”, so the copy may be damaged.`)
+  const fileChecksum = checksums.file.get(key)
+  if (fileChecksum && (await fileMd5(join(folder, name))) !== fileChecksum.md5) {
+    throw damaged(fileChecksum.from)
+  }
+  const audioChecksum = checksums.pcm.get(key)
+  if (!audioChecksum) return { listed: fileChecksum !== undefined }
   const pcm = await pcmMd5(join(folder, name), bits, signal)
-  if (pcm !== audio.md5) throw damaged(audio.from)
+  if (pcm !== audioChecksum.md5) throw damaged(audioChecksum.from)
   return { listed: true, pcm }
 }
 
@@ -94,10 +98,11 @@ export interface ConvertContext {
 
 /**
  * Converts files in a folder to FLAC or MP3 (or, with "copy", WAV), one at a
- * time, checking each against the folder's checksum files first. Audio CD
- * tracks (.cda) are ripped first. Then the originals that converted are moved
- * into a subfolder (with copies of the text and checksum files), moved to the
- * trash, or left in place.
+ * time, checking each against the folder's checksum files first. An audio CD
+ * track (.cda) is ripped to WAV and then converted. Once cancelled, the files
+ * not yet converted are reported as cancelled. Then the originals that
+ * converted are moved into a subfolder (with copies of the text and checksum
+ * files), moved to the trash, or left in place.
  *
  * With "copy" (for a CD), the new files go to a folder of that name in the
  * output folder instead, with copies of the text and checksum files, and the
@@ -118,12 +123,12 @@ export async function convertFolder(
 ): Promise<ConvertOutcome> {
   const { cd, signal } = context
   const total = request.files.length
-  const available = new Map(
-    (await listConvertibleFiles(folder, cd !== null)).map((f) => [f.name, f.format])
+  const formatByName = new Map(
+    (await listConvertibleFiles(folder, cd !== null)).map((file) => [file.name, file.format])
   )
   checkRequestedFiles(
     request.files,
-    available,
+    formatByName,
     (file) => `"${file}" isn’t a file that can be converted in this folder.`
   )
   const { originals } = request
@@ -136,26 +141,27 @@ export async function convertFolder(
   if (request.output.format === 'wav' && originals.mode !== 'copy') {
     throw new Error('WAV is only for ripping a CD into another folder.')
   }
+  /** With "copy", the folder the new files are saved in; otherwise they go beside the originals. */
   let into: string | undefined
   if (originals.mode === 'copy') {
-    const out = await context.outputFolder()
-    if (!out) throw new Error('Choose where to save the files first.')
-    into = join(out, originals.name)
+    const outputFolder = await context.outputFolder()
+    if (!outputFolder) throw new Error('Choose where to save the files first.')
+    into = join(outputFolder, originals.name)
     await mkdir(into, { recursive: true })
   }
 
-  const sums = await readChecksums(folder)
+  const checksums = await readChecksums(folder)
   const results: ConvertResult[] = []
-  for (const [i, file] of request.files.entries()) {
-    onProgress({ done: i, total, file })
+  for (const [index, file] of request.files.entries()) {
+    onProgress({ done: index, total, file })
     try {
-      if (available.get(file) === 'cda') {
+      if (formatByName.get(file) === 'cda') {
         const output = await ripTrack(cd!, folder, file, request.output, into ?? folder, signal)
         results.push({ file, ok: true, output, checksum: 'none' })
         continue
       }
       const bits = (await probeAudio(join(folder, file)))?.bits
-      const { listed, pcm } = await checkSource(folder, file, sums, bits, signal)
+      const { listed, pcm } = await checkSource(folder, file, checksums, bits, signal)
       const output = await convertFile(folder, file, request.output, {
         sourceMd5: pcm,
         bits,
@@ -168,14 +174,16 @@ export async function convertFolder(
       if (err instanceof CancelledError) break
     }
   }
+  // Files never reached because of a cancel.
   for (const file of request.files.slice(results.length)) {
     results.push({ file, ok: false, error: new CancelledError().message })
   }
-  if (originals.mode === 'subfolder' && results.some((r) => r.ok)) {
+  const anyConverted = results.some((result) => result.ok)
+  if (originals.mode === 'subfolder' && anyConverted) {
     await moveOriginals(folder, originals.name, results)
   }
   if (originals.mode === 'trash') await trashOriginals(context.trash, folder, results)
-  if (into && results.some((r) => r.ok)) {
+  if (into && anyConverted) {
     await copyCompanions(folder, into)
     return { results, savedIn: into }
   }
@@ -203,13 +211,18 @@ async function ripTrack(
   into: string,
   signal: AbortSignal
 ): Promise<string> {
-  const temp = await mkdtemp(join(tmpdir(), 'setscribe-rip-'))
+  const tempFolder = await mkdtemp(join(tmpdir(), 'setscribe-rip-'))
   try {
-    const wav = `${file.slice(0, -extname(file).length)}.wav`
-    const md5 = await cd.rip(join(folder, file), join(temp, wav), signal)
-    return await convertFile(temp, wav, output, { sourceMd5: md5, bits: 16, signal, into })
+    const wavName = `${file.slice(0, -extname(file).length)}.wav`
+    const discMd5 = await cd.rip(join(folder, file), join(tempFolder, wavName), signal)
+    return await convertFile(tempFolder, wavName, output, {
+      sourceMd5: discMd5,
+      bits: 16,
+      signal,
+      into
+    })
   } finally {
-    await rm(temp, { recursive: true, force: true })
+    await rm(tempFolder, { recursive: true, force: true })
   }
 }
 
@@ -229,11 +242,11 @@ async function moveOriginals(
   name: string,
   results: ConvertResult[]
 ): Promise<void> {
-  const sub = join(folder, name)
-  await mkdir(sub, { recursive: true })
-  for (const r of results.filter((r) => r.ok)) {
-    const from = join(folder, r.file)
-    const to = join(sub, r.file)
+  const subfolder = join(folder, name)
+  await mkdir(subfolder, { recursive: true })
+  for (const result of results.filter((converted) => converted.ok)) {
+    const from = join(folder, result.file)
+    const to = join(subfolder, result.file)
     try {
       if (await exists(to)) {
         if ((await fileMd5(from)) !== (await fileMd5(to))) continue
@@ -241,12 +254,12 @@ async function moveOriginals(
       } else {
         await rename(from, to)
       }
-      r.moved = true
+      result.moved = true
     } catch {
       // Left where it is.
     }
   }
-  await copyCompanions(folder, sub)
+  await copyCompanions(folder, subfolder)
 }
 
 /**
@@ -263,12 +276,12 @@ async function trashOriginals(
   folder: string,
   results: ConvertResult[]
 ): Promise<void> {
-  for (const r of results.filter((r) => r.ok)) {
+  for (const result of results.filter((converted) => converted.ok)) {
     try {
-      await trash(join(folder, r.file))
-      r.trashed = true
+      await trash(join(folder, result.file))
+      result.trashed = true
     } catch (err) {
-      r.notTrashed = cleanError(err)
+      result.notTrashed = cleanError(err)
     }
   }
 }

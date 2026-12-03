@@ -1,3 +1,6 @@
+// The whole page: the header (folder, rip inbox, help, key, theme), the tags or a
+// start panel, the player, and the app's dialogs.
+
 import { useState } from 'react'
 import { plural } from '../../shared/text'
 import type { ConvertRequest, ConvertResult } from '../../shared/types'
@@ -31,8 +34,8 @@ import styles from './App.module.css'
 
 /**
  * The whole app, tagging first: open a folder and its files' tags show at
- * once, ready to edit. New tags can come from setlist.fm (searched in a
- * dialog), a setlist text file kept with the recording, or be typed by hand;
+ * once, ready to edit. New tags can come from etree or setlist.fm (searched
+ * in a dialog), a setlist text file kept with the recording, or be typed by hand;
  * values every file shares are edited once; Review & write writes them (and
  * renames the files, or saves an Mp3tag text file instead).
  *
@@ -96,7 +99,7 @@ export default function App(): React.JSX.Element {
     about: convertible?.about,
     deletePermanently: convertible?.deletePermanently,
     readOnly: convertible?.readOnly,
-    textFiles: textFiles.map((t) => t.name),
+    textFiles: textFiles.map((textFile) => textFile.name),
     onBusyChange: setWriting,
     onFinished: finishConversion,
     blocked: ripping,
@@ -109,6 +112,7 @@ export default function App(): React.JSX.Element {
         }
       : {})
   }
+  /** Opens a folder chosen in the system's folder dialog. */
   const chooseFromPicker = (): void => void flow.chooseFolder(() => window.api.audio.pickFolder())
 
   return (
@@ -135,7 +139,9 @@ export default function App(): React.JSX.Element {
               recent={folders.recent}
               disabled={writing}
               onChoose={chooseFromPicker}
-              onOpenRecent={(f) => void flow.chooseFolder(() => window.api.audio.openRecent(f))}
+              onOpenRecent={(recentFolder) =>
+                void flow.chooseFolder(() => window.api.audio.openRecent(recentFolder))
+              }
               onReload={() => void folders.reload()}
             />
           </section>

@@ -30,6 +30,7 @@ import type { WriteState } from './WriteBar'
 
 /** What the page needs to tell the writer. */
 export interface TagWriterOptions {
+  /** The (edited) album whose tags are written. */
   album: EditableAlbum
   /** The open folder. */
   folder: AudioFolder
@@ -49,6 +50,7 @@ export interface TagWriterOptions {
 
 /** The writer's state, and what can be done with it. */
 export interface TagWriter {
+  /** The folder's files, in folder order. */
   files: AudioFileInfo[]
   /** One row per file, in folder order, with the track beside it. */
   rows: Row[]
@@ -62,16 +64,21 @@ export interface TagWriter {
   allCells: { file: string; key: TagKey }[]
   /** Whether a paired file's field would change. */
   changes: (file: string, key: TagKey) => boolean
+  /** Whether the files are renamed after writing (remembered). */
   renameOn: boolean
   setRenameOn: (on: boolean) => void
+  /** The pattern new file names are made from (remembered). */
   pattern: string
   setPattern: (pattern: string) => void
+  /** The new names the pattern gives, and any problem with them. */
   plan: RenamePlan
   /** Files that will be renamed (0 while renaming is off or blocked). */
   renameCount: number
   /** Renaming is on but its pattern can't be used. */
   renameBlocked: boolean
+  /** Where writing has got to, or its outcome. */
   state: WriteState
+  /** True while tags are being written or files renamed. */
   writing: boolean
   /** Whether Write can be clicked. */
   canWrite: boolean
@@ -105,7 +112,7 @@ export function useTagWriter({
   const [confirming, setConfirming] = useState(false)
   const files = folder.files
   const rows = useMemo(() => buildRows(files, album), [files, album])
-  const paired = rows.filter((r): r is PairedRow => r.newTags !== undefined)
+  const paired = rows.filter((row): row is PairedRow => row.newTags !== undefined)
   // Every field of every file starts ticked, except albums, dates and genres already set.
   const selection = useFieldSelection(defaultCells(files))
   const [renameOn, setRenameOn] = useStoredState<boolean>('setscribe.rename', false)
@@ -117,13 +124,15 @@ export function useTagWriter({
   useEffect(
     () =>
       window.api.audio.onProgress(({ done, total }) =>
-        setState((s) => (s.kind === 'writing' ? { kind: 'writing', done, total } : s))
+        setState((current) =>
+          current.kind === 'writing' ? { kind: 'writing', done, total } : current
+        )
       ),
     []
   )
 
-  const byFile = new Map(paired.map((r) => [r.file.name, r]))
-  const allCells = cellsFor([...byFile.keys()])
+  const pairedByFile = new Map(paired.map((row) => [row.file.name, row]))
+  const allCells = cellsFor([...pairedByFile.keys()])
   const summary = writeSummary(paired, selection.isSelected)
   const writing = state.kind === 'writing' || state.kind === 'renaming'
   const plan = planRenames(pattern, paired, files)
@@ -148,14 +157,15 @@ export function useTagWriter({
         results = await window.api.audio.write({ folder: folder.folder, files: summary.files })
       }
       let renames: AudioRenameResult[] | undefined
-      const failed = new Set(results.filter((r) => !r.ok).map((r) => r.file))
-      const toRename = renameCount > 0 ? plan.renames.filter((r) => !failed.has(r.from)) : []
+      const failed = new Set(results.filter((result) => !result.ok).map((result) => result.file))
+      const toRename =
+        renameCount > 0 ? plan.renames.filter((rename) => !failed.has(rename.from)) : []
       if (toRename.length > 0) {
         setState({ kind: 'renaming' })
         renames = await window.api.audio.rename({ folder: folder.folder, files: toRename })
       }
       setState({ kind: 'done', results, renames })
-      if ([...results, ...(renames ?? [])].every((r) => r.ok)) onWritten?.()
+      if ([...results, ...(renames ?? [])].every((result) => result.ok)) onWritten?.()
       onRefreshPlayback()
       // A renamed file is new to the selection, so it gets the default ticks.
       await onRescan()
@@ -174,7 +184,7 @@ export function useTagWriter({
     summary,
     allCells,
     changes: (file, key) => {
-      const row = byFile.get(file)
+      const row = pairedByFile.get(file)
       return row !== undefined && differs(row, key)
     },
     renameOn,
@@ -201,6 +211,6 @@ export function useTagWriter({
       if (go) void write()
     },
     resultFor: (file) =>
-      state.kind === 'done' ? state.results.find((r) => r.file === file) : undefined
+      state.kind === 'done' ? state.results.find((result) => result.file === file) : undefined
   }
 }

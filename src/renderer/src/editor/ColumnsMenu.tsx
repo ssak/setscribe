@@ -1,3 +1,5 @@
+// The Columns menu above the tag table: which fields show as columns, and in what order.
+
 import { COLUMN_FIELDS, type Columns } from './columns'
 import styles from './ColumnsMenu.module.css'
 
@@ -12,8 +14,14 @@ import styles from './ColumnsMenu.module.css'
  */
 export function ColumnsMenu({ columns }: { columns: Columns }): React.JSX.Element {
   const { shown } = columns
-  const hidden = COLUMN_FIELDS.filter((f) => !shown.includes(f.key))
-  const label = (key: string): string => COLUMN_FIELDS.find((f) => f.key === key)!.label
+  const hidden = COLUMN_FIELDS.filter((field) => !shown.includes(field.key))
+  /**
+   * Finds a column's label.
+   *
+   * @param key - The column's field key.
+   * @returns e.g. "Track number".
+   */
+  const label = (key: string): string => COLUMN_FIELDS.find((field) => field.key === key)!.label
   return (
     <details className={styles.menu}>
       <summary>Columns · {shown.length}</summary>
@@ -22,7 +30,7 @@ export function ColumnsMenu({ columns }: { columns: Columns }): React.JSX.Elemen
           Tick a field to show it. Your files and the title always show. Remembered for next time.
         </p>
         <ul className={styles.list} aria-label="Shown columns">
-          {shown.map((key, i) => (
+          {shown.map((key, position) => (
             <li key={key}>
               <label>
                 <input type="checkbox" checked onChange={() => columns.toggle(key, false)} />
@@ -32,7 +40,7 @@ export function ColumnsMenu({ columns }: { columns: Columns }): React.JSX.Elemen
                 <button
                   type="button"
                   aria-label={`Move ${label(key)} left`}
-                  disabled={i === 0}
+                  disabled={position === 0}
                   onClick={() => columns.move(key, -1)}
                 >
                   ↑
@@ -40,7 +48,7 @@ export function ColumnsMenu({ columns }: { columns: Columns }): React.JSX.Elemen
                 <button
                   type="button"
                   aria-label={`Move ${label(key)} right`}
-                  disabled={i === shown.length - 1}
+                  disabled={position === shown.length - 1}
                   onClick={() => columns.move(key, 1)}
                 >
                   ↓

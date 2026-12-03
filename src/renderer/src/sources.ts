@@ -1,6 +1,6 @@
-// Where new tags come from, other than setlist.fm: a folder's own tags, or a
-// setlist text file kept with the recording. Each is built as a LookupResult,
-// so it opens like a show.
+// Where new tags come from, other than an online search (etree or
+// setlist.fm): a folder's own tags, or a setlist text file kept with the
+// recording. Each is built as a LookupResult, so it opens like a show.
 
 import { isMeaningfulTitle, isNotASongTitle } from '../../shared/audio-match'
 import { buildAlbumTitle } from '../../shared/album-title'
@@ -29,7 +29,7 @@ export function titleFromFileName(name: string): string {
 
 /**
  * Builds a "show" from a folder's own tags, so its files can be edited and
- * written when there's no show to find on setlist.fm. Each file gets a track,
+ * written when there's no show to find online. Each file gets a track,
  * in folder order, titled from its title tag or else its name; files titled
  * tuning, crowd and the like are marked as not songs. The album, artist,
  * album artist and date are the values the files share, the artist and date
@@ -50,22 +50,22 @@ export function lookupFromFiles(folderName: string, files: AudioFileInfo[]): Loo
     GENRE: commonTag(files, ['GENRE']) ?? ''
   }
   // Dates are compared as the date box reads them, so 1977/05/08 matches 1977-05-08.
-  const same = (key: SharedKey, value: string): boolean =>
+  const matchesShared = (key: SharedKey, value: string): boolean =>
     key === 'DATE' ? (dateFromTag(value) ?? value) === shared.DATE : value === shared[key]
-  const tracks: Track[] = files.map((f) => {
-    const title = isMeaningfulTitle(f.title) ? f.title!.trim() : titleFromFileName(f.name)
+  const tracks: Track[] = files.map((file) => {
+    const title = isMeaningfulTitle(file.title) ? file.title!.trim() : titleFromFileName(file.name)
     // A file whose own value differs keeps it; one without a value takes the shared one.
-    const own: Partial<Record<SharedKey, string>> = {}
+    const ownValues: Partial<Record<SharedKey, string>> = {}
     for (const { key } of SHARED_FIELDS) {
-      const value = existingValue(f.tags, key)?.trim()
-      if (value && !same(key, value)) own[key] = value
+      const value = existingValue(file.tags, key)?.trim()
+      if (value && !matchesShared(key, value)) ownValues[key] = value
     }
     return {
       title,
-      track: 0,
-      disc: f.discNumber ?? 1,
-      ...(isNotASongTitle(f.title) ? { notSong: true } : {}),
-      ...(Object.keys(own).length > 0 ? { fields: own } : {})
+      track: 0, // numbered when the album is built
+      disc: file.discNumber ?? 1,
+      ...(isNotASongTitle(file.title) ? { notSong: true } : {}),
+      ...(Object.keys(ownValues).length > 0 ? { fields: ownValues } : {})
     }
   })
   return {
@@ -86,8 +86,11 @@ export function lookupFromFiles(folderName: string, files: AudioFileInfo[]): Loo
  * @returns "disc-track", or undefined if the name doesn't say.
  */
 function fileKey(file: AudioFileInfo): string | undefined {
-  const m = /[ds](\d{1,2})[\s._-]*t(\d{1,3})(?!\d)/i.exec(file.name.replace(/\.[^.]+$/, ''))
-  return m ? `${Number(m[1])}-${Number(m[2])}` : undefined
+  const stem = file.name.replace(/\.[^.]+$/, '')
+  const discAndTrack = /[ds](\d{1,2})[\s._-]*t(\d{1,3})(?!\d)/i.exec(stem)
+  if (!discAndTrack) return undefined
+  const [, disc, track] = discAndTrack
+  return `${Number(disc)}-${Number(track)}`
 }
 
 /**
@@ -102,54 +105,86 @@ function fileKey(file: AudioFileInfo): string | undefined {
  * @returns One track per file, in folder order, then any left over.
  */
 export function pairTextTracks(files: AudioFileInfo[], listed: TextTrack[]): Track[] {
-  const keyOf = (t: TextTrack): string | undefined =>
-    t.disc !== undefined && t.track !== undefined ? `${t.disc}-${t.track}` : undefined
+  /** A listed track's "disc-track" key, when the text gives both. */
+  const listedKey = (textTrack: TextTrack): string | undefined =>
+    textTrack.disc !== undefined && textTrack.track !== undefined
+      ? `${textTrack.disc}-${textTrack.track}`
+      : undefined
   const fileKeys = files.map(fileKey)
-  const unique = (keys: (string | undefined)[]): Map<string, number> => {
-    const at = new Map<string, number>()
+
+  /**
+   * Maps each key to its position, leaving out keys that appear more than once.
+   *
+   * @param keys - One key (or undefined) per item.
+   * @returns Key → index of the only item with that key.
+   */
+  const indexUniqueKeys = (keys: (string | undefined)[]): Map<string, number> => {
+    const indexByKey = new Map<string, number>()
     const repeated = new Set<string>()
-    keys.forEach((k, i) => {
-      if (k === undefined) return
-      if (at.has(k)) repeated.add(k)
-      else at.set(k, i)
+    keys.forEach((key, index) => {
+      if (key === undefined) return
+      if (indexByKey.has(key)) repeated.add(key)
+      else indexByKey.set(key, index)
     })
-    for (const k of repeated) at.delete(k)
-    return at
+    for (const key of repeated) indexByKey.delete(key)
+    return indexByKey
   }
-  const fileAt = unique(fileKeys)
-  const listedAt = unique(listed.map(keyOf))
-  const matches = [...listedAt].filter(([k]) => fileAt.has(k))
+  const fileIndexByKey = indexUniqueKeys(fileKeys)
+  const listedIndexByKey = indexUniqueKeys(listed.map(listedKey))
+  const keyMatches = [...listedIndexByKey].filter(([key]) => fileIndexByKey.has(key))
   // Use the ids only if they clearly match the files (not, say, set numbers against disc numbers).
-  const byKey = matches.length >= Math.max(2, listed.length * 0.8)
+  const pairByKey = keyMatches.length >= Math.max(2, listed.length * 0.8)
 
-  const forFile = new Map<number, number>()
-  if (byKey) for (const [k, i] of matches) forFile.set(fileAt.get(k)!, i)
-  const used = new Set(forFile.values())
-  const rest = listed.map((_, i) => i).filter((i) => !used.has(i))
-  for (let f = 0; f < files.length && rest.length > 0; f++) {
-    if (!forFile.has(f)) forFile.set(f, rest.shift()!)
+  // File index → index of the listed track that goes beside it.
+  const listedIndexForFile = new Map<number, number>()
+  if (pairByKey) {
+    for (const [key, listedIndex] of keyMatches) {
+      listedIndexForFile.set(fileIndexByKey.get(key)!, listedIndex)
+    }
+  }
+  // The listed tracks not yet paired go beside the remaining files, in order.
+  const pairedListed = new Set(listedIndexForFile.values())
+  const unpairedListed = listed
+    .map((_track, listedIndex) => listedIndex)
+    .filter((listedIndex) => !pairedListed.has(listedIndex))
+  for (let fileIndex = 0; fileIndex < files.length && unpairedListed.length > 0; fileIndex++) {
+    if (!listedIndexForFile.has(fileIndex)) {
+      listedIndexForFile.set(fileIndex, unpairedListed.shift()!)
+    }
   }
 
-  const track = (t: TextTrack, disc: number | undefined): Track => ({
-    title: t.title,
+  /**
+   * Makes a track from a listed one.
+   *
+   * @param textTrack - The listed track.
+   * @param disc - The disc to use instead of the text's, if known.
+   * @returns The track (numbered later).
+   */
+  const fromText = (textTrack: TextTrack, disc: number | undefined): Track => ({
+    title: textTrack.title,
     track: 0,
-    disc: disc ?? t.disc ?? 1,
-    ...(isNotASongTitle(t.title) ? { notSong: true } : {})
+    disc: disc ?? textTrack.disc ?? 1,
+    ...(isNotASongTitle(textTrack.title) ? { notSong: true } : {})
   })
-  const paired = files.map((f, i): Track => {
-    const at = forFile.get(i)
+  const paired = files.map((file, fileIndex): Track => {
+    const listedIndex = listedIndexForFile.get(fileIndex)
     // The file's own disc (from its tags or name) beats the text's, which may have typos.
-    const disc = f.discNumber ?? (fileKeys[i] ? Number(fileKeys[i]!.split('-')[0]) : undefined)
-    if (at !== undefined) return track(listed[at], disc)
-    const title = isMeaningfulTitle(f.title) ? f.title!.trim() : titleFromFileName(f.name)
+    const nameKey = fileKeys[fileIndex]
+    const disc = file.discNumber ?? (nameKey ? Number(nameKey.split('-')[0]) : undefined)
+    if (listedIndex !== undefined) return fromText(listed[listedIndex], disc)
+    const title = isMeaningfulTitle(file.title) ? file.title!.trim() : titleFromFileName(file.name)
     return {
       title,
       track: 0,
-      disc: f.discNumber ?? 1,
+      disc: file.discNumber ?? 1,
       ...(isNotASongTitle(title) ? { notSong: true } : {})
     }
   })
-  return [...paired, ...rest.map((i) => track(listed[i], undefined))]
+  // Whatever's still unpaired (more tracks than files) goes at the end.
+  return [
+    ...paired,
+    ...unpairedListed.map((listedIndex) => fromText(listed[listedIndex], undefined))
+  ]
 }
 
 /**
@@ -161,7 +196,7 @@ export function pairTextTracks(files: AudioFileInfo[], listed: TextTrack[]): Tra
  * @returns The files, best first.
  */
 export function rankSetlistFiles(setlists: SetlistFile[], fileCount: number): SetlistFile[] {
-  const gap = (s: SetlistFile): number => Math.abs(s.setlist.tracks.length - fileCount)
+  const gap = (file: SetlistFile): number => Math.abs(file.setlist.tracks.length - fileCount)
   return [...setlists].sort(
     (a, b) => gap(a) - gap(b) || b.setlist.tracks.length - a.setlist.tracks.length
   )

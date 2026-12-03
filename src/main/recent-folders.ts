@@ -44,6 +44,7 @@ export async function copyLegacyFile(file: string, legacyFile: string): Promise<
  * while the app runs.
  */
 export class RecentFolders {
+  /** The list, newest first; null until the file has been read. */
   private folders: string[] | null = null
 
   /**
@@ -67,7 +68,9 @@ export class RecentFolders {
       }
     }
     this.folders = Array.isArray(saved)
-      ? saved.filter((f): f is string => typeof f === 'string' && f !== '').slice(0, MAX_RECENT)
+      ? saved
+          .filter((folder): folder is string => typeof folder === 'string' && folder !== '')
+          .slice(0, MAX_RECENT)
       : []
     return this.folders
   }
@@ -79,8 +82,8 @@ export class RecentFolders {
    */
   async list(): Promise<string[]> {
     const folders = await this.load()
-    const exists = await Promise.all(folders.map(isFolder))
-    return folders.filter((_, i) => exists[i])
+    const stillExists = await Promise.all(folders.map(isFolder))
+    return folders.filter((_folder, index) => stillExists[index])
   }
 
   /**
@@ -104,7 +107,7 @@ export class RecentFolders {
    */
   async add(folder: string): Promise<void> {
     const folders = await this.load()
-    this.folders = [folder, ...folders.filter((f) => f !== folder)].slice(0, MAX_RECENT)
+    this.folders = [folder, ...folders.filter((other) => other !== folder)].slice(0, MAX_RECENT)
     if (!this.file) return
     try {
       await mkdir(dirname(this.file), { recursive: true })

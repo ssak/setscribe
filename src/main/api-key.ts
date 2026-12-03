@@ -14,7 +14,9 @@ import type { ClientOptions, SetlistClient } from './setlistfm'
 export interface KeyCrypto {
   /** True when keys can be encrypted with the system's protection. */
   isEncryptionAvailable(): boolean
+  /** Encrypts text with the system's protection. */
   encryptString(text: string): Buffer
+  /** Decrypts what encryptString made. */
   decryptString(data: Buffer): string
 }
 
@@ -53,7 +55,9 @@ interface SavedKey {
 
 /** Where the API key comes from, and the one the user saved in the app. */
 export class ApiKeyStore {
+  /** The key saved in the app (decrypted), or null if none. */
   private saved: string | null = null
+  /** Whether the saved key is encrypted on disk. */
   private savedEncrypted = false
 
   /**

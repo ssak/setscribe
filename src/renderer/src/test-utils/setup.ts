@@ -1,3 +1,6 @@
+// Test setup run before every test file: jest-dom matchers, cleanup between
+// tests, and stand-ins for what jsdom lacks (scrolling, modal dialogs, media).
+
 import '@testing-library/jest-dom/vitest'
 import { afterEach } from 'vitest'
 

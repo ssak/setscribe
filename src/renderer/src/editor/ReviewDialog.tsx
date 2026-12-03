@@ -1,3 +1,6 @@
+// The Review & write sheet: the fields and files to write, renaming, the
+// write itself, and the Mp3tag text file instead.
+
 import { useState } from 'react'
 import { plural } from '../../../shared/text'
 import { TAG_FIELDS, existingValue } from '../../../shared/tag-fields'
@@ -13,10 +16,13 @@ import { WriteBar } from './WriteBar'
 import styles from './ReviewDialog.module.css'
 
 interface Props {
+  /** The album being written. */
   album: EditableAlbum
+  /** What will be written, and how to write it. */
   writer: TagWriter
   /** What must be fixed before writing. */
   problems: string[]
+  /** Closes the sheet. */
   onClose: () => void
 }
 
@@ -36,8 +42,8 @@ interface Props {
 export function ReviewDialog({ album, writer, problems, onClose }: Props): React.JSX.Element {
   const { paired, selection, allCells, summary, writing } = writer
   const [onlyChanged, setOnlyChanged] = useState(true)
-  const files = paired.filter(
-    (r) => !onlyChanged || TAG_FIELDS.some(({ key }) => writer.changes(r.file.name, key))
+  const shownRows = paired.filter(
+    (row) => !onlyChanged || TAG_FIELDS.some(({ key }) => writer.changes(row.file.name, key))
   )
 
   return (
@@ -54,9 +60,9 @@ export function ReviewDialog({ album, writer, problems, onClose }: Props): React
           <h3>Fields to write</h3>
           <ul>
             {TAG_FIELDS.map(({ key, label }) => {
-              const cells = allCells.filter((c) => c.key === key)
+              const cells = allCells.filter((cell) => cell.key === key)
               const selected = selection.count(cells)
-              const changing = cells.filter((c) => writer.changes(c.file, key)).length
+              const changing = cells.filter((cell) => writer.changes(cell.file, key)).length
               return (
                 <li key={key}>
                   <label className="checkbox">
@@ -87,7 +93,9 @@ export function ReviewDialog({ album, writer, problems, onClose }: Props): React
             <button
               type="button"
               disabled={writing || allCells.length === 0}
-              onClick={() => selection.only(allCells.filter((c) => writer.changes(c.file, c.key)))}
+              onClick={() =>
+                selection.only(allCells.filter((cell) => writer.changes(cell.file, cell.key)))
+              }
             >
               Only changed
             </button>
@@ -101,16 +109,16 @@ export function ReviewDialog({ album, writer, problems, onClose }: Props): React
               <input
                 type="checkbox"
                 checked={onlyChanged}
-                onChange={(e) => setOnlyChanged(e.target.checked)}
+                onChange={(event) => setOnlyChanged(event.target.checked)}
               />
               Only files with changes
             </label>
           </div>
-          {files.length === 0 && <p className="muted">Nothing would change.</p>}
+          {shownRows.length === 0 && <p className="muted">Nothing would change.</p>}
           <ul className={styles.fileList}>
-            {files.map((r) => {
-              const name = r.file.name
-              const cells = allCells.filter((c) => c.file === name)
+            {shownRows.map((row) => {
+              const name = row.file.name
+              const cells = allCells.filter((cell) => cell.file === name)
               const selected = selection.count(cells)
               const result = writer.resultFor(name)
               const changed = TAG_FIELDS.filter(({ key }) => writer.changes(name, key))
@@ -140,13 +148,15 @@ export function ReviewDialog({ album, writer, problems, onClose }: Props): React
                             aria-label={`Write ${label} to ${name}`}
                             checked={selection.isSelected(name, key)}
                             disabled={writing}
-                            onChange={(e) => selection.set([{ file: name, key }], e.target.checked)}
+                            onChange={(event) =>
+                              selection.set([{ file: name, key }], event.target.checked)
+                            }
                           />
                           <span className={styles.field}>{label}</span>
                         </label>
-                        <span className={styles.now}>{r.newTags[key] || 'removed'}</span>
+                        <span className={styles.now}>{row.newTags[key] || 'removed'}</span>
                         <span className={styles.was}>
-                          {existingValue(r.file.tags, key) ?? 'empty'}
+                          {existingValue(row.file.tags, key) ?? 'empty'}
                         </span>
                       </li>
                     ))}
@@ -170,7 +180,7 @@ export function ReviewDialog({ album, writer, problems, onClose }: Props): React
       <details className={styles.text}>
         <summary>Or save a text file for Mp3tag instead</summary>
         <fieldset className="plain" disabled={problems.length > 0}>
-          <TextExport request={album} />
+          <TextExport album={album} />
         </fieldset>
       </details>
 

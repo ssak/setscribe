@@ -9,7 +9,7 @@ export type ColumnKey = Exclude<TagKey, 'TITLE'>
 
 /** Every field that can be a column, in the app's usual order. */
 export const COLUMN_FIELDS = TAG_FIELDS.filter(
-  (f): f is (typeof TAG_FIELDS)[number] & { key: ColumnKey } => f.key !== 'TITLE'
+  (field): field is (typeof TAG_FIELDS)[number] & { key: ColumnKey } => field.key !== 'TITLE'
 )
 
 /** The columns shown until the user chooses: the fields the app has always shown. */
@@ -24,7 +24,8 @@ export const DEFAULT_COLUMNS: readonly ColumnKey[] = [
   'DATE'
 ]
 
-const KNOWN = new Set<string>(COLUMN_FIELDS.map((f) => f.key))
+/** The keys of every field that can be a column. */
+const KNOWN_COLUMNS = new Set<string>(COLUMN_FIELDS.map((field) => field.key))
 
 /**
  * Reads the remembered columns.
@@ -33,7 +34,7 @@ const KNOWN = new Set<string>(COLUMN_FIELDS.map((f) => f.key))
  * @returns The known fields, in order, each once.
  */
 export function parseColumns(stored: string): ColumnKey[] {
-  const keys = stored.split(',').filter((k): k is ColumnKey => KNOWN.has(k))
+  const keys = stored.split(',').filter((key): key is ColumnKey => KNOWN_COLUMNS.has(key))
   return [...new Set(keys)]
 }
 
@@ -46,20 +47,23 @@ export function parseColumns(stored: string): ColumnKey[] {
  * @returns The new order; unchanged at either end.
  */
 export function moveColumn(columns: ColumnKey[], key: ColumnKey, by: -1 | 1): ColumnKey[] {
-  const at = columns.indexOf(key)
-  const to = at + by
-  if (at < 0 || to < 0 || to >= columns.length) return columns
+  const from = columns.indexOf(key)
+  const to = from + by
+  if (from < 0 || to < 0 || to >= columns.length) return columns
   const next = [...columns]
-  ;[next[at], next[to]] = [next[to], next[at]]
+  ;[next[from], next[to]] = [next[to], next[from]]
   return next
 }
 
 /** The shown columns and how to change them. */
 export interface Columns {
+  /** The shown columns, in order (the title column isn't listed). */
   shown: ColumnKey[]
   /** Shows or hides a column; a newly shown one goes at the end. */
   toggle: (key: ColumnKey, on: boolean) => void
+  /** Moves a shown column left (-1) or right (1). */
   move: (key: ColumnKey, by: -1 | 1) => void
+  /** Goes back to the default columns. */
   reset: () => void
 }
 
@@ -71,11 +75,18 @@ export interface Columns {
 export function useColumns(): Columns {
   const [stored, setStored] = useStoredState<string>('setscribe.columns', DEFAULT_COLUMNS.join(','))
   const shown = parseColumns(stored)
+  /**
+   * Remembers the shown columns.
+   *
+   * @param columns - The columns to show, in order.
+   */
   const save = (columns: ColumnKey[]): void => setStored(columns.join(','))
   return {
     shown,
-    toggle: (key, on) =>
-      save(on ? [...shown.filter((k) => k !== key), key] : shown.filter((k) => k !== key)),
+    toggle: (key, on) => {
+      const others = shown.filter((column) => column !== key)
+      save(on ? [...others, key] : others)
+    },
     move: (key, by) => save(moveColumn(shown, key, by)),
     reset: () => save([...DEFAULT_COLUMNS])
   }

@@ -19,7 +19,9 @@ interface Job {
 
 /** The background conversion that's running. */
 export interface RunningConversion extends Job {
+  /** Files finished. */
   done: number
+  /** Files to convert. */
   total: number
   /** The file being converted now. */
   file?: string
@@ -33,6 +35,7 @@ type Ending = Job & ({ kind: 'done'; outcome: ConvertOutcome } | { kind: 'error'
 /** A finished background conversion, kept until opened or dismissed. */
 export type ConversionNotice = Ending & { id: number }
 
+/** The background conversions, and how to start, cancel and dismiss them. */
 export interface BackgroundConversion {
   /** The conversion running, or null. */
   running: RunningConversion | null
@@ -74,7 +77,9 @@ export function useBackgroundConversion(): BackgroundConversion {
   useEffect(
     () =>
       window.api.audio.onConvertProgress(({ done, total, file }) =>
-        setRunning((r) => (r ? { ...r, done, total, ...(file ? { file } : {}) } : r))
+        setRunning((current) =>
+          current ? { ...current, done, total, ...(file ? { file } : {}) } : current
+        )
       ),
     []
   )
@@ -111,14 +116,16 @@ export function useBackgroundConversion(): BackgroundConversion {
         .finally(() => setRunning(null))
     },
     cancel() {
-      setRunning((r) => (r ? { ...r, cancelling: true } : r))
+      setRunning((current) => (current ? { ...current, cancelling: true } : current))
       void window.api.audio.cancelConvert()
     },
     dismiss(id) {
-      setNotices((list) => list.filter((n) => n.id !== id))
+      setNotices((list) => list.filter((notice) => notice.id !== id))
     },
     dismissFolder(folder) {
-      setNotices((list) => list.filter((n) => n.kind !== 'done' || n.outcome.savedIn !== folder))
+      setNotices((list) =>
+        list.filter((notice) => notice.kind !== 'done' || notice.outcome.savedIn !== folder)
+      )
     }
   }
 }

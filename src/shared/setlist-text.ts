@@ -29,8 +29,9 @@ const NOT_A_TRACK =
 /** A time at the end of a line: "4:23", "(4:59)", "[5:53]", "1:02:33.12". */
 const TRAILING_TIME = /[\s\t]*[[(]?\d{1,2}:\d{2}(?::\d{2})?(?:\.\d+)?[\])]?\s*$/
 
-/** Segue and other marks around a title: "->", ">", "//", "*", "~", "#". */
+/** Segue and other marks after a title: "->", ">", "//", "*", "~>", "#". */
 const TRAILING_MARKS = /\s*(?:-+>|=+>|~>|>+|\/\/+|\*+|#+|\^+|%+|@+|\+)\s*$/
+/** Marks before a title: "->", ">", "/", "*", or a time in brackets ("(4:59)"). */
 const LEADING_MARKS = /^\s*(?:-+>|>+|\/+|\*+|[[(]\d{1,2}:\d{2}(?::\d{2})?[\])])\s*/
 /** "[enc]", "E:", "Encore:" before a title. */
 const ENCORE = /^\s*(?:\[\s*enc(?:ore)?\s*\]|\(\s*enc(?:ore)?\s*\)|enc(?:ore)?\s*:|e\s*:)\s*/i
@@ -44,11 +45,13 @@ const ENCORE = /^\s*(?:\[\s*enc(?:ore)?\s*\]|\(\s*enc(?:ore)?\s*\)|enc(?:ore)?\s
  */
 export function cleanTitle(raw: string): string {
   let title = raw.replace(/\t+/g, ' ')
-  for (let i = 0; i < 4; i++) {
-    const before = title
+  // Marks can be stacked ("Jack Straw * -> (5:01)"), so strip them in a few
+  // passes, stopping once a pass changes nothing.
+  for (let pass = 0; pass < 4; pass++) {
+    const beforePass = title
     title = title.replace(TRAILING_TIME, '').replace(TRAILING_MARKS, '').replace(ENCORE, '')
     title = title.replace(LEADING_MARKS, '')
-    if (title === before) break
+    if (title === beforePass) break
   }
   return title.replace(/\s+/g, ' ').trim()
 }
@@ -73,20 +76,20 @@ interface Candidate extends TextTrack {
  */
 function readTrackLine(line: string): Candidate | null {
   if (line.length > 120 || NOT_A_TRACK.test(line.trim())) return null
-  const m = TRACK_LINE.exec(line)
-  if (!m) return null
-  const [, prefix, disc, track, plain, rest] = m
-  const title = cleanTitle(rest)
+  const match = TRACK_LINE.exec(line)
+  if (!match) return null
+  const [, threeDigitPrefix, disc, track, plainNumber, titleText] = match
+  const title = cleanTitle(titleText)
   // A title has letters; long lines are prose (notes and footnotes).
   if (!/[A-Za-z]{2}/.test(title) || title.length > 80) return null
   const separator = /^\s*\d{1,3}\s*([-.):])/.exec(line.replace(/^\s*(?:[-*•]\s*)?/, ''))?.[1] ?? ' '
   if (disc !== undefined) {
-    const style = prefix ? 'number-disc-track' : 'disc-track'
+    const style = threeDigitPrefix ? 'number-disc-track' : 'disc-track'
     // Either part of "101-d1t01" may have a typo, so a line only repeats if both do.
-    const id = `${prefix ?? ''}-${Number(disc)}-${Number(track)}`
+    const id = `${threeDigitPrefix ?? ''}-${Number(disc)}-${Number(track)}`
     return { title, disc: Number(disc), track: Number(track), style, separator, id }
   }
-  const number = prefix ?? plain
+  const number = threeDigitPrefix ?? plainNumber
   if (/^\d{3}$/.test(number) && Number(number) % 100 > 0) {
     return {
       title,
@@ -101,40 +104,68 @@ function readTrackLine(line: string): Candidate | null {
 }
 
 /**
- * Picks out the track list: the lines in the style most of them share, so
- * numbered notes ("1) Traffic was confirmed…") written another way are left out.
+ * Picks out the track list: the lines in the style most of them share (the
+ * first style seen wins a tie), so numbered notes ("1) Traffic was confirmed…")
+ * written another way are left out. Fewer than two tracks counts as none.
  *
  * @param lines - The file's lines.
  * @returns The tracks, in order, and the index of the first one's line (-1 if none).
  */
 function readTracks(lines: string[]): { tracks: TextTrack[]; first: number } {
-  const found = lines.map((line, i) => ({ i, c: readTrackLine(line) }))
-  const candidates = found.filter((f): f is { i: number; c: Candidate } => f.c !== null)
-  const key = ({ style, separator }: Candidate): string =>
+  const candidates = lines
+    .map((line, lineIndex) => ({ lineIndex, candidate: readTrackLine(line) }))
+    .filter(
+      (found): found is { lineIndex: number; candidate: Candidate } => found.candidate !== null
+    )
+
+  /** Plain numbers count as different styles for each separator ("1." vs "1)"). */
+  const styleKey = ({ style, separator }: Candidate): string =>
     style === 'number' ? `number${separator}` : style
-  const counts = new Map<string, number>()
-  for (const { c } of candidates) counts.set(key(c), (counts.get(key(c)) ?? 0) + 1)
-  let best: string | undefined
-  for (const [k, n] of counts) if (!best || n > counts.get(best)!) best = k
+  const linesPerStyle = new Map<string, number>()
+  for (const { candidate } of candidates) {
+    const key = styleKey(candidate)
+    linesPerStyle.set(key, (linesPerStyle.get(key) ?? 0) + 1)
+  }
+  let commonestStyle: string | undefined
+  let commonestCount = 0
+  for (const [key, count] of linesPerStyle) {
+    if (count > commonestCount) {
+      commonestStyle = key
+      commonestCount = count
+    }
+  }
+
   // Notes often mention tracks again ("d1t02 - removed click"): keep each one's first line.
-  const seen = new Set<string>()
-  const chosen = candidates.filter(({ c }) => {
-    if (key(c) !== best) return false
-    if (c.id === undefined) return true
-    if (seen.has(c.id)) return false
-    seen.add(c.id)
+  const seenIds = new Set<string>()
+  const chosen = candidates.filter(({ candidate }) => {
+    if (styleKey(candidate) !== commonestStyle) return false
+    if (candidate.id === undefined) return true
+    if (seenIds.has(candidate.id)) return false
+    seenIds.add(candidate.id)
     return true
   })
   if (chosen.length < 2) return { tracks: [], first: -1 }
   return {
-    tracks: chosen.map(({ c }) =>
-      c.disc !== undefined ? { title: c.title, disc: c.disc, track: c.track } : { title: c.title }
+    tracks: chosen.map(({ candidate: { title, disc, track } }) =>
+      disc !== undefined ? { title, disc, track } : { title }
     ),
-    first: chosen[0].i
+    first: chosen[0].lineIndex
   }
 }
 
-const MONTHS = MONTH_NAMES.map((m) => m.toLowerCase())
+/** The months' names in lower case, January first. */
+const MONTHS = MONTH_NAMES.map((name) => name.toLowerCase())
+
+/**
+ * Finds a month by its name or the start of it ("Nov", "november").
+ *
+ * @param name - A word from the text.
+ * @returns 1–12, or 0 if it isn't a month.
+ */
+function monthNumber(name: string): number {
+  const lower = name.toLowerCase()
+  return MONTHS.findIndex((month) => month.startsWith(lower)) + 1
+}
 
 /**
  * Finds a date in a header line: "November 06, 1977", "Nov 6 1977",
@@ -145,31 +176,43 @@ const MONTHS = MONTH_NAMES.map((m) => m.toLowerCase())
  */
 export function findDate(line: string): { date: string; at: number } | undefined {
   // Not inside a file or folder name such as "gd77-11-06.sbd…".
-  const text = line.replace(/\b[a-z]{2,4}\d{2,4}[-._]\d{2}[-._]\d{2}\S*/gi, (s) =>
-    ' '.repeat(s.length)
+  // Blank out names like "gd77-11-06.sbd…" (keeping positions) so their dates aren't read.
+  const text = line.replace(/\b[a-z]{2,4}\d{2,4}[-._]\d{2}[-._]\d{2}\S*/gi, (fileName) =>
+    ' '.repeat(fileName.length)
   )
-  let m = /\b([A-Za-z]{3,9})\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(\d{4})\b/.exec(text)
-  if (m) {
-    const month = MONTHS.findIndex((name) => name.startsWith(m![1].toLowerCase())) + 1
-    const date =
-      month > 0 && m[1].length >= 3 ? dateFromParts(m[3], month, Number(m[2])) : undefined
-    if (date) return { date, at: m.index }
+
+  // "November 06, 1977", "Nov 6 1977"
+  const monthFirst = /\b([A-Za-z]{3,9})\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(\d{4})\b/.exec(text)
+  if (monthFirst) {
+    const [, monthName, day, year] = monthFirst
+    const month = monthNumber(monthName)
+    const date = month > 0 ? dateFromParts(year, month, Number(day)) : undefined
+    if (date) return { date, at: monthFirst.index }
   }
-  m = /\b(\d{1,2})(?:st|nd|rd|th)?\s+([A-Za-z]{3,9})\.?,?\s+(\d{4})\b/.exec(text)
-  if (m) {
-    const month = MONTHS.findIndex((name) => name.startsWith(m![2].toLowerCase())) + 1
-    const date = month > 0 ? dateFromParts(m[3], month, Number(m[1])) : undefined
-    if (date) return { date, at: m.index }
+
+  // "6 November 1977"
+  const dayFirst = /\b(\d{1,2})(?:st|nd|rd|th)?\s+([A-Za-z]{3,9})\.?,?\s+(\d{4})\b/.exec(text)
+  if (dayFirst) {
+    const [, day, monthName, year] = dayFirst
+    const month = monthNumber(monthName)
+    const date = month > 0 ? dateFromParts(year, month, Number(day)) : undefined
+    if (date) return { date, at: dayFirst.index }
   }
-  m = /(?<![\d.])(\d{4})[-./](\d{1,2})[-./](\d{1,2})(?![\d.])/.exec(text)
-  if (m) {
-    const date = dateFromParts(m[1], Number(m[2]), Number(m[3]))
-    if (date) return { date, at: m.index }
+
+  // "1977-11-06"
+  const yearFirst = /(?<![\d.])(\d{4})[-./](\d{1,2})[-./](\d{1,2})(?![\d.])/.exec(text)
+  if (yearFirst) {
+    const [, year, month, day] = yearFirst
+    const date = dateFromParts(year, Number(month), Number(day))
+    if (date) return { date, at: yearFirst.index }
   }
-  m = /(?<![\d./-])(\d{1,2})[-/.](\d{1,2})[-/.](\d{2}|\d{4})(?![\d./-])/.exec(text)
-  if (m) {
-    const date = dateFromParts(m[3], Number(m[1]), Number(m[2]))
-    if (date) return { date, at: m.index }
+
+  // "11/6/77", "11-06-1977" (US order: month first)
+  const yearLast = /(?<![\d./-])(\d{1,2})[-/.](\d{1,2})[-/.](\d{2}|\d{4})(?![\d./-])/.exec(text)
+  if (yearLast) {
+    const [, month, day, year] = yearLast
+    const date = dateFromParts(year, Number(month), Number(day))
+    if (date) return { date, at: yearLast.index }
   }
   return undefined
 }
@@ -274,7 +317,7 @@ const REGIONS = new Set(
     'USA',
     'Wales',
     'West Germany'
-  ].map((r) => r.toLowerCase())
+  ].map((region) => region.toLowerCase())
 )
 
 /**
@@ -297,13 +340,12 @@ function readPlace(line: string): { venue?: string; city: string; state: string 
   // After a comma, a word that isn't a state or country is more of the venue ("Gym, Colgate University").
   if (state && !/^[A-Z]{2}$/.test(state) && !REGIONS.has(state.toLowerCase())) return undefined
   // "Olympia Theatre - Paris, France": the venue comes before " - ".
-  const dash = city.lastIndexOf(' - ')
-  const venue = (
-    venueBefore.replace(/[,;\s-]+$/, '') || (dash < 0 ? '' : city.slice(0, dash))
-  ).trim()
+  const dashAt = city.lastIndexOf(' - ')
+  const venueInCity = dashAt < 0 ? '' : city.slice(0, dashAt)
+  const venue = (venueBefore.replace(/[,;\s-]+$/, '') || venueInCity).trim()
   return {
     ...(venue ? { venue } : {}),
-    city: (dash < 0 ? city : city.slice(dash + 3)).trim(),
+    city: (dashAt < 0 ? city : city.slice(dashAt + ' - '.length)).trim(),
     state: (state ?? bareState).trim()
   }
 }
@@ -318,9 +360,9 @@ function readPlace(line: string): { venue?: string; city: string; state: string 
 function readLabelled(lines: string[]): Omit<TextSetlist, 'tracks'> {
   const details: Omit<TextSetlist, 'tracks'> = {}
   for (const line of lines) {
-    const m = LABELLED.exec(line)
-    if (!m) continue
-    const [, label, value] = m
+    const labelled = LABELLED.exec(line)
+    if (!labelled) continue
+    const [, label, value] = labelled
     const key = label.toLowerCase()
     if ((key === 'band' || key === 'artist') && !details.artist) details.artist = value.trim()
     else if (key === 'date' && !details.date) details.date = findDate(value)?.date
@@ -349,21 +391,25 @@ function readLabelled(lines: string[]): Omit<TextSetlist, 'tracks'> {
  * @returns What could be read.
  */
 function readHeader(header: string[]): Omit<TextSetlist, 'tracks'> {
-  const lines = header.map((l) => l.trim()).filter(Boolean)
+  const lines = header.map((line) => line.trim()).filter(Boolean)
   const labelled = readLabelled(lines)
-  const at = lines.findIndex((l) => findDate(l) && !/release|seeded|transferred|created/i.test(l))
-  if (at < 0) return labelled
-  const found = findDate(lines[at])!
-  const details: Omit<TextSetlist, 'tracks'> = { date: found.date }
+  // The show's date, not a release, seeding or transfer date.
+  const dateLineIndex = lines.findIndex(
+    (line) => findDate(line) && !/release|seeded|transferred|created/i.test(line)
+  )
+  if (dateLineIndex < 0) return labelled
+  const dateLine = lines[dateLineIndex]
+  const dateFound = findDate(dateLine)!
+  const details: Omit<TextSetlist, 'tracks'> = { date: dateFound.date }
 
   // The artist: before the date on its line ("Grateful Dead - May 19, 1966"), or the line before.
   // A weekday before the date ("Thursday, December 28, 1978") isn't the artist.
-  const before = lines[at]
-    .slice(0, found.at)
+  const textBeforeDate = dateLine
+    .slice(0, dateFound.at)
     .replace(/\b(mon|tues|wednes|thurs|fri|satur|sun)day\b/i, '')
     .replace(/[\s,–—-]+$/, '')
     .trim()
-  const artistLine = before || (at > 0 ? lines[at - 1] : '')
+  const artistLine = textBeforeDate || (dateLineIndex > 0 ? lines[dateLineIndex - 1] : '')
   if (
     artistLine &&
     !NOT_DETAILS.test(artistLine) &&
@@ -374,27 +420,32 @@ function readHeader(header: string[]): Omit<TextSetlist, 'tracks'> {
   }
 
   // Venue and place: the next few lines, up to the first that isn't a detail…
-  const after: string[] = []
-  const rest = lines[at]
-    .slice(found.at)
+  const linesAfter: string[] = []
+  const textAfterDate = dateLine
+    .slice(dateFound.at)
     .replace(/^.*?\d{4}\b|^\S+/, '')
     .replace(/^[\s,–—-]+/, '')
     .trim()
-  if (rest && !NOT_DETAILS.test(rest)) after.push(rest)
-  for (const line of lines.slice(at + 1, at + 4)) {
+  if (textAfterDate && !NOT_DETAILS.test(textAfterDate)) linesAfter.push(textAfterDate)
+  for (const line of lines.slice(dateLineIndex + 1, dateLineIndex + 4)) {
     if (NOT_DETAILS.test(line) || findDate(line) || line.length > 70) break
-    after.push(line.replace(/,\s*$/, ''))
+    linesAfter.push(line.replace(/,\s*$/, ''))
   }
   // …or else the lines just before the date ("Fillmore East / New York, New York / January 3, 1970").
-  const earlier = lines.slice(Math.max(0, at - 3), at).filter((l) => !NOT_DETAILS.test(l))
-  for (const nearby of [after, earlier]) {
-    const i = nearby.findIndex((l) => readPlace(l))
-    if (i < 0) continue
-    const place = readPlace(nearby[i])!
-    const venue = place.venue ?? (i > 0 && nearby[i - 1] !== artistLine ? nearby[i - 1] : undefined)
+  const linesBefore = lines
+    .slice(Math.max(0, dateLineIndex - 3), dateLineIndex)
+    .filter((line) => !NOT_DETAILS.test(line))
+  for (const nearby of [linesAfter, linesBefore]) {
+    const placeIndex = nearby.findIndex((line) => readPlace(line))
+    if (placeIndex < 0) continue
+    const place = readPlace(nearby[placeIndex])!
+    // The venue is on the place's line, or else the line above it (unless that's the artist).
+    const lineAbove = placeIndex > 0 ? nearby[placeIndex - 1] : undefined
+    const venue = place.venue ?? (lineAbove !== artistLine ? lineAbove : undefined)
     Object.assign(details, { city: place.city, state: place.state }, venue ? { venue } : {})
     break
   }
+  // Labelled lines win over what was read around the date.
   return { ...details, ...labelled }
 }
 

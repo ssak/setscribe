@@ -3,7 +3,9 @@
 
 import type { Setlist, Setlists } from './api-types'
 
+/** The setlists and pages of shows fetched from setlist.fm this session. */
 export class SetlistCache {
+  /** Every setlist seen, by setlist.fm's id. */
   private readonly byId = new Map<string, Setlist>()
   /** `${mbid}|${year}` → page number → page. */
   private readonly yearPages = new Map<string, Map<number, Setlists>>()
@@ -15,7 +17,7 @@ export class SetlistCache {
    * @returns The same page, for chaining.
    */
   remember(page: Setlists | null): Setlists | null {
-    for (const s of page?.setlist ?? []) this.byId.set(s.id, s)
+    for (const setlist of page?.setlist ?? []) this.byId.set(setlist.id, setlist)
     return page
   }
 

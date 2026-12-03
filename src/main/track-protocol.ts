@@ -36,19 +36,21 @@ export function parseRange(
   header: string | null,
   size: number
 ): { start: number; end: number } | null | 'unsatisfiable' {
-  const m = header ? /^bytes=(\d*)-(\d*)$/.exec(header.trim()) : null
-  if (!m || (m[1] === '' && m[2] === '')) return null
+  const range = header ? /^bytes=(\d*)-(\d*)$/.exec(header.trim()) : null
+  if (!range) return null
+  const [, firstByte, lastByte] = range
+  if (firstByte === '' && lastByte === '') return null
   let start: number
   let end: number
-  if (m[1] === '') {
-    // Suffix range: the last N bytes.
-    const n = Number(m[2])
-    if (n === 0) return 'unsatisfiable'
-    start = Math.max(0, size - n)
+  if (firstByte === '') {
+    // Suffix range ("bytes=-500"): the last N bytes.
+    const suffixLength = Number(lastByte)
+    if (suffixLength === 0) return 'unsatisfiable'
+    start = Math.max(0, size - suffixLength)
     end = size - 1
   } else {
-    start = Number(m[1])
-    end = m[2] === '' ? size - 1 : Math.min(Number(m[2]), size - 1)
+    start = Number(firstByte)
+    end = lastByte === '' ? size - 1 : Math.min(Number(lastByte), size - 1)
   }
   if (start >= size || start > end) return 'unsatisfiable'
   return { start, end }

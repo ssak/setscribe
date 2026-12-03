@@ -30,8 +30,8 @@ export type PairedRow = Required<Row>
  * @returns One row per file, in folder order.
  */
 export function buildRows(files: AudioFileInfo[], album: EditableAlbum): Row[] {
-  return files.map((file, i) => {
-    const track = album.tracks.at(i)
+  return files.map((file, position) => {
+    const track = album.tracks.at(position)
     if (!track) return { file }
     return { file, track, newTags: file.error ? undefined : tagsForTrack(album, track) }
   })
@@ -46,20 +46,21 @@ export function buildRows(files: AudioFileInfo[], album: EditableAlbum): Row[] {
  * @returns The next playable file's name, or null at the end (or if `after` isn't listed).
  */
 export function nextPlayable(files: AudioFileInfo[], after: string): string | null {
-  const i = files.findIndex((f) => f.name === after)
-  if (i < 0) return null
-  return files.slice(i + 1).find((f) => !f.error)?.name ?? null
+  const afterIndex = files.findIndex((file) => file.name === after)
+  if (afterIndex < 0) return null
+  return files.slice(afterIndex + 1).find((file) => !file.error)?.name ?? null
 }
 
 /**
  * Describes the track number a file was found to have.
  *
- * @param f - The file.
+ * @param file - The file.
  * @returns e.g. "d1 t3" or "t3", or "—" if it has none.
  */
-export function describeNumber(f: AudioFileInfo): string {
-  if (f.trackNumber === undefined) return '—'
-  return `${f.discNumber !== undefined ? `d${f.discNumber} ` : ''}t${f.trackNumber}`
+export function describeNumber(file: AudioFileInfo): string {
+  if (file.trackNumber === undefined) return '—'
+  const disc = file.discNumber !== undefined ? `d${file.discNumber} ` : ''
+  return `${disc}t${file.trackNumber}`
 }
 
 /**
@@ -92,11 +93,11 @@ const KEEP_IF_SET: readonly TagKey[] = ['ALBUM', 'DATE', 'GENRE']
  * aren't overwritten unless they tick them).
  *
  * @param files - The folder's files.
- * @returns One cell per file and field, less the albums and dates already set.
+ * @returns One cell per file and field, less the albums, dates and genres already set.
  */
 export function defaultCells(files: AudioFileInfo[]): { file: string; key: TagKey }[] {
-  const byName = new Map(files.map((f) => [f.name, f]))
-  return cellsFor(files.map((f) => f.name)).filter(
+  const byName = new Map(files.map((file) => [file.name, file]))
+  return cellsFor(files.map((file) => file.name)).filter(
     ({ file, key }) =>
       !KEEP_IF_SET.includes(key) || !existingValue(byName.get(file)!.tags, key)?.trim()
   )
@@ -126,10 +127,11 @@ export function writeSummary(
   const files = filesToWrite(paired, isSelected)
   return {
     files,
-    fieldCount: files.reduce((n, w) => n + Object.keys(w.tags).length, 0),
+    fieldCount: files.reduce((count, write) => count + Object.keys(write.tags).length, 0),
     changedCount: paired.reduce(
-      (n, r) =>
-        n + TAG_FIELDS.filter(({ key }) => isSelected(r.file.name, key) && differs(r, key)).length,
+      (count, row) =>
+        count +
+        TAG_FIELDS.filter(({ key }) => isSelected(row.file.name, key) && differs(row, key)).length,
       0
     )
   }
@@ -147,14 +149,14 @@ export function filesToWrite(
   isSelected: (file: string, key: TagKey) => boolean
 ): { file: string; tags: Record<string, string> }[] {
   return paired
-    .map((r) => ({
-      file: r.file.name,
+    .map((row) => ({
+      file: row.file.name,
       tags: Object.fromEntries(
-        TAG_FIELDS.filter(({ key }) => isSelected(r.file.name, key)).map(({ key }) => [
+        TAG_FIELDS.filter(({ key }) => isSelected(row.file.name, key)).map(({ key }) => [
           key,
-          r.newTags[key]
+          row.newTags[key]
         ])
       )
     }))
-    .filter((w) => Object.keys(w.tags).length > 0)
+    .filter((write) => Object.keys(write.tags).length > 0)
 }

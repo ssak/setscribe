@@ -10,7 +10,7 @@ import type { EditableTrack } from '../album'
  * @returns One more than the highest id (1 for an empty list).
  */
 export function nextTrackId(tracks: EditableTrack[]): number {
-  return Math.max(0, ...tracks.map((t) => t.id)) + 1
+  return Math.max(0, ...tracks.map((track) => track.id)) + 1
 }
 
 /**
@@ -85,6 +85,6 @@ export function moveItem<T>(items: T[], from: number, to: number): T[] {
  * @returns The insertion index: before the first row whose middle is below the pointer, or after the last row.
  */
 export function insertionIndex(midpoints: number[], y: number): number {
-  const i = midpoints.findIndex((m) => y < m)
-  return i === -1 ? midpoints.length : i
+  const rowBelow = midpoints.findIndex((midpoint) => y < midpoint)
+  return rowBelow === -1 ? midpoints.length : rowBelow
 }

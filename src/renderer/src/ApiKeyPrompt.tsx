@@ -1,3 +1,5 @@
+// The dialog that asks for a setlist.fm API key, checks it and saves (or removes) it.
+
 import { useState, type FormEvent } from 'react'
 import type { ApiKeyStatus, KeyNeededReason } from '../../shared/types'
 import { cleanError } from '../../shared/errors'
@@ -8,14 +10,17 @@ import { Modal } from './Modal'
 export type KeyPromptReason = KeyNeededReason | 'change'
 
 interface Props {
+  /** Why the dialog is open. */
   reason: KeyPromptReason
   /** Where the key in use comes from, once known. */
   status: ApiKeyStatus | null
   /** Called with the new status once a key is saved or removed. */
   onDone: (status: ApiKeyStatus) => void
+  /** Called when the dialog is closed without a change. */
   onCancel: () => void
 }
 
+/** Where setlist.fm hands out API keys. */
 const API_PAGE = 'https://www.setlist.fm/settings/api'
 
 /**
@@ -97,8 +102,13 @@ export function ApiKeyPrompt({ reason, status, onDone, onCancel }: Props): React
     }
   }
 
-  function submit(e: FormEvent): void {
-    e.preventDefault()
+  /**
+   * Checks and saves the key typed, if any.
+   *
+   * @param event - The form's submit event.
+   */
+  function submit(event: FormEvent): void {
+    event.preventDefault()
     if (value.trim()) void run('save', () => window.api.key.save(value.trim()))
   }
 
@@ -112,7 +122,7 @@ export function ApiKeyPrompt({ reason, status, onDone, onCancel }: Props): React
           autoComplete="off"
           spellCheck={false}
           value={value}
-          onChange={(e) => setValue(e.target.value)}
+          onChange={(event) => setValue(event.target.value)}
           aria-label="API key"
           placeholder="Paste your API key"
           disabled={busy !== null}
