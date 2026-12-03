@@ -378,13 +378,13 @@ export default function App(): React.JSX.Element {
             (!folders.folder || rippingThis) && (
               <section aria-label="Start" className={`panel ${styles.welcome}`}>
                 <h2>
-                  Open a show’s folder to see its tags
+                  Tag a show
                   <HelpTip topic="start" />
                 </h2>
                 <p className="muted">
-                  Use <strong>Choose folder…</strong> at the top. Its files’ tags show straight
-                  away; then fill in new ones from setlist.fm, from a setlist text file kept with
-                  the recording, or by hand, and write them.
+                  <strong>Choose folder</strong> to pick the show. Its files show with the tags they
+                  have now. Then fill in new tags from etree, setlist.fm or a setlist text file, or
+                  type them yourself, and write them to the files.
                 </p>
               </section>
             )

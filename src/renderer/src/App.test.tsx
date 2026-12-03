@@ -11,7 +11,7 @@ describe('App: before a folder is opened', () => {
   it('points to Choose folder, the only way to start', () => {
     start()
     const panel = screen.getByRole('region', { name: 'Start' })
-    expect(panel).toHaveTextContent('Use Choose folder… at the top.')
+    expect(panel).toHaveTextContent('Choose folder to pick the show.')
     // The header's button is the only one that chooses a folder.
     expect(screen.getAllByRole('button', { name: /folder…$/ })).toHaveLength(1)
     // Searching needs a folder to tag.
