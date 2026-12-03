@@ -1,0 +1,194 @@
+<!doctype html>
+<!-- The project page on GitHub Pages: what SetScribe is and where to download it.
+     The download button points at the newest release's Windows installer. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>SetScribe: tag live recordings</title>
+    <meta
+      name="description"
+      content="A desktop app for tagging live recordings from etreedb.org, setlist.fm or a setlist text file. Free, for Windows."
+    />
+    <link rel="icon" href="icon.svg" type="image/svg+xml" />
+    <style>
+      :root {
+        --bg: #0e0f13;
+        --surface: #171922;
+        --text: #e9e7ef;
+        --muted: #9a98a8;
+        --border: #2e3142;
+        --accent: #ffb547;
+        --accent-ink: #1a1206;
+        --hot: #ff4fa3;
+        color-scheme: dark;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font:
+          17px/1.6 system-ui,
+          -apple-system,
+          'Segoe UI',
+          sans-serif;
+      }
+      main {
+        max-width: 46rem;
+        margin: 0 auto;
+        padding: 4rem 1.5rem 3rem;
+      }
+      header {
+        display: flex;
+        align-items: center;
+        gap: 1rem;
+      }
+      header img {
+        width: 64px;
+        height: 64px;
+        border-radius: 14px;
+      }
+      h1 {
+        margin: 0;
+        font-size: 2.4rem;
+        letter-spacing: -0.02em;
+      }
+      .tagline {
+        margin: 0.25rem 0 0;
+        color: var(--muted);
+      }
+      .bar {
+        height: 3px;
+        margin: 2rem 0;
+        background: linear-gradient(90deg, var(--accent), var(--hot));
+        border: 0;
+      }
+      .download {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 1rem 1.5rem;
+        padding: 1.5rem;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+      }
+      .button {
+        display: inline-block;
+        padding: 0.8rem 1.4rem;
+        background: var(--accent);
+        color: var(--accent-ink);
+        font-weight: 600;
+        text-decoration: none;
+        border-radius: 8px;
+      }
+      .button:hover,
+      .button:focus-visible {
+        background: #ffc76e;
+      }
+      .download p {
+        margin: 0;
+        color: var(--muted);
+        font-size: 0.95rem;
+      }
+      a {
+        color: var(--accent);
+      }
+      h2 {
+        margin: 2.5rem 0 0.5rem;
+        font-size: 1.25rem;
+      }
+      ul {
+        padding-left: 1.2rem;
+      }
+      li {
+        margin: 0.35rem 0;
+      }
+      footer {
+        margin-top: 3rem;
+        color: var(--muted);
+        font-size: 0.9rem;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <img src="icon.svg" alt="" />
+        <div>
+          <h1>SetScribe</h1>
+          <p class="tagline">Tag live recordings, track by track.</p>
+        </div>
+      </header>
+
+      <hr class="bar" />
+
+      <p>
+        Open a show’s folder and its files’ tags appear in an editable table. Fill in the new tags
+        from <a href="https://etreedb.org">etreedb.org</a> (no account needed),
+        <a href="https://www.setlist.fm">setlist.fm</a>, a setlist text file kept with the
+        recording, or by typing. Line them up with the files, check every change, then write them.
+      </p>
+
+      <div class="download">
+        <a class="button" id="download" href="https://github.com/ssak/setscribe/releases/latest"
+          >Download for Windows</a
+        >
+        <p id="download-note">
+          Free. The installer isn’t signed, so Windows SmartScreen may warn the first time: choose
+          “More info”, then “Run anyway”.
+        </p>
+      </div>
+
+      <h2>What it does</h2>
+      <ul>
+        <li>
+          Writes tags straight into FLAC, MP3, AAC and M4A files, or exports an Mp3tag import file.
+        </li>
+        <li>Renames files from their new tags.</li>
+        <li>
+          Converts SHN, APE, WavPack, WAV and AIFF to FLAC or MP3, checking that FLAC keeps exactly
+          the same audio.
+        </li>
+        <li>Rips audio CDs in the background while you keep tagging.</li>
+      </ul>
+
+      <h2>More</h2>
+      <ul>
+        <li><a href="https://github.com/ssak/setscribe/releases">All releases</a></li>
+        <li>
+          <a href="https://github.com/ssak/setscribe#readme">Read me</a>: using it, building from
+          source
+        </li>
+        <li>
+          <a href="https://github.com/ssak/setscribe/issues"
+            >Report a problem or ask for a feature</a
+          >
+        </li>
+      </ul>
+
+      <footer>
+        Copyright © 2026 Steve Sak. SetScribe is free software under the
+        <a href="https://github.com/ssak/setscribe/blob/main/LICENSE">GNU GPL v3 or later</a>.
+      </footer>
+    </main>
+
+    <script>
+      /** Points the download button at the newest release's Windows installer, and names its version. */
+      async function linkLatestInstaller() {
+        const res = await fetch('https://api.github.com/repos/ssak/setscribe/releases/latest')
+        if (!res.ok) return
+        const release = await res.json()
+        const exe = release.assets.find((a) => a.name.endsWith('.exe'))
+        if (!exe) return
+        const button = document.getElementById('download')
+        button.href = exe.browser_download_url
+        button.textContent = `Download ${release.tag_name} for Windows`
+      }
+      linkLatestInstaller().catch(() => {})
+    </script>
+  </body>
+</html>

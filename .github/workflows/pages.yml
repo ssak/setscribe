@@ -1,0 +1,42 @@
+# Publishes the project page (site/, plus the app icon) to GitHub Pages when
+# it changes on main. The page finds the newest release's installer itself,
+# so a new release needs no redeploy.
+
+name: Pages
+
+on:
+  push:
+    branches: [main]
+    paths: [site/**, packaging/icon.svg, .github/workflows/pages.yml]
+  workflow_dispatch:
+
+# One deploy at a time; a newer one waits rather than cancelling a live deploy.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - run: cp packaging/icon.svg site/icon.svg
+
+      - uses: actions/configure-pages@v6
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+
+      - id: deployment
+        uses: actions/deploy-pages@v5
