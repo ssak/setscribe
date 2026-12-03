@@ -11,6 +11,18 @@ export const HELP_TOPICS = [
   { id: 'trouble', title: 'Troubleshooting' }
 ] as const
 
+/**
+ * The version line at the top of help: the version number, then the commit it
+ * was built from in brackets, when known.
+ *
+ * @param version - The version number, e.g. `0.4.0`.
+ * @param commit - The commit's short id, or empty when unknown.
+ * @returns e.g. `Version 0.4.0 (b542720)`.
+ */
+export function versionText(version: string, commit: string): string {
+  return commit ? `Version ${version} (${commit})` : `Version ${version}`
+}
+
 /** One of the help dialog's sections. */
 export type HelpTopic = (typeof HELP_TOPICS)[number]['id']
 

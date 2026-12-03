@@ -1,9 +1,11 @@
 import { resolve } from 'node:path'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vitest/config'
+import { buildDefines } from './scripts/build-info.mjs'
 
 export default defineConfig({
   plugins: [react()],
+  define: buildDefines(),
   css: { modules: { localsConvention: 'camelCaseOnly' } },
   resolve: {
     alias: { '@renderer': resolve('src/renderer/src') }

@@ -53,7 +53,7 @@ npm run dev
 
 ## Using it
 
-The header holds the folder (**Choose folder…**, **Recent folders…**, **Reload**) and, on the right, help (**?** or <kbd>F1</kbd>), the API key and a light/dark theme toggle. Help walks through each step and lists common problems; the small ⓘ buttons beside headings open it at the matching section.
+The header holds the folder (**Choose folder…**, **Recent folders…**, **Reload**) and, on the right, help (**?** or <kbd>F1</kbd>), the API key and a light/dark theme toggle. Help starts with the version (and the commit it was built from), license and copyright, then walks through each step and lists common problems; the small ⓘ buttons beside headings open it at the matching section.
 
 1. **Open the show's folder** with **Choose folder…** (it starts beside the last folder you opened), or pick it from **Recent folders…**. The files and their current tags show at once, one row per file. **Reload** reads them again after you've changed them in another program, keeping your edits.
 2. **Pick a tag source.** Under **Tag Source**, above the table:
@@ -170,7 +170,7 @@ A [`Dockerfile`](packaging/docker/Dockerfile) builds and runs the app in contain
 - **X11 on Linux:** allow the container to connect once per session with `xhost +SI:localuser:$(id -un)`. Sound works when PulseAudio (or PipeWire's Pulse server) is running for your user.
 - **Sandbox:** Chromium's own sandbox needs kernel privileges Docker doesn't grant, so the container runs Electron with `--no-sandbox`. The container is the isolation boundary instead. The page still runs with context isolation and a locked-down preload bridge.
 
-Files: [`packaging/docker/Dockerfile`](packaging/docker/Dockerfile), [`packaging/docker/Dockerfile.dockerignore`](packaging/docker/Dockerfile.dockerignore) (keeps `node_modules`, builds, `.git` and any `env.sh`/`.env` files out of the build context; BuildKit reads it because it sits beside the Dockerfile), [`packaging/docker/entrypoint.sh`](packaging/docker/entrypoint.sh), [`scripts/docker-build.sh`](scripts/docker-build.sh), [`scripts/docker-run.sh`](scripts/docker-run.sh).
+Files: [`packaging/docker/Dockerfile`](packaging/docker/Dockerfile), [`packaging/docker/Dockerfile.dockerignore`](packaging/docker/Dockerfile.dockerignore) (keeps `node_modules`, builds, `.git` and any `env.sh`/`.env` files out of the build context, so help shows no commit id in a Docker build; BuildKit reads it because it sits beside the Dockerfile), [`packaging/docker/entrypoint.sh`](packaging/docker/entrypoint.sh), [`scripts/docker-build.sh`](scripts/docker-build.sh), [`scripts/docker-run.sh`](scripts/docker-run.sh).
 
 ---
 

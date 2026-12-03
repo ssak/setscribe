@@ -7,6 +7,24 @@ dialog.help {
   line-height: 1.55;
 }
 
+.about {
+  margin-bottom: 0.75rem;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+.about p {
+  margin: 0.1rem 0;
+}
+
+/* The app's name, first line of the help. */
+.about .name {
+  font-size: 1.15rem;
+  font-weight: 600;
+  font-family: var(--font-display);
+  color: var(--text);
+}
+
 .toc {
   display: flex;
   flex-wrap: wrap;
