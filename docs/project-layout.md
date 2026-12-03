@@ -119,6 +119,7 @@ packaging/                   producing the installable app and the Docker image
     entrypoint.sh            starts the app inside the container
 docs/                        how it works, setlist text files, this layout, troubleshooting
 scripts/                     docker-build.sh, docker-run.sh, install-docker-wsl.sh,
+                             windows-dist.sh (builds the Windows installer from WSL),
                              set-api-key.sh / .ps1 / .cmd (ask for the key and set it),
                              make-icon.mjs (npm run icon: renders icon.svg to icon.png with Electron),
                              build-info.mjs (the version and commit shown in help, set at build time)

@@ -137,7 +137,7 @@ What ends up in the package: the built `out/` folder, `package.json`, and the ru
 
 - **Build on the target OS** where you can. macOS `.dmg` files can only be built (and signed) on macOS.
 - **Windows installer:** a setup wizard. It asks whether to install for just you (no admin rights needed; default folder `%LOCALAPPDATA%\Programs\setscribe`) or for all users (admin; `C:\Program Files\setscribe`), and lets you change the folder. It adds Start menu and desktop shortcuts and an uninstaller. Settings and recent folders are kept separately in `%APPDATA%\setscribe`, and uninstalling leaves them. The options are in the `nsis` key of package.json.
-- **Windows from WSL:** to build the Windows installer from a WSL checkout, run `npm install` and `npm run dist` from a Windows shell in a Windows-side copy of the repo. Cross-building Windows targets on Linux requires Wine.
+- **Windows from WSL:** [`scripts/windows-dist.sh`](scripts/windows-dist.sh) pulls, installs and runs `npm run dist` with Windows’ own git and Node.js in a Windows-side clone (`D:\Projects\setscribe`, or set `SETSCRIBE_WIN_DIR`). It builds what that clone pulls, so push first. Cross-building Windows targets on Linux requires Wine.
 - **App icon:** [`packaging/icon.png`](packaging/icon.png) (1024 px, rendered from [`icon.svg`](packaging/icon.svg) by `npm run icon`); electron-builder makes the Windows and macOS icons from it. `directories.buildResources` points at `packaging/`.
 - **Unsigned builds:** builds are unsigned, so Windows SmartScreen and macOS Gatekeeper will warn. Signing needs a code-signing certificate configured in electron-builder.
 - **Metadata:** `author` and `license` are set in `package.json`; a fuller `description` would help Linux `.deb`/`.rpm` targets.
