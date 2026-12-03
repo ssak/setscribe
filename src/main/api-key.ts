@@ -127,7 +127,7 @@ export class ApiKeyStore {
       await writeFile(temp, JSON.stringify(data), { mode: 0o600 })
       await rename(temp, this.file)
     } catch (err) {
-      throw new Error(`Couldn’t save the API key: ${cleanError(err)}`)
+      throw new Error(`Couldn’t save the API key: ${cleanError(err)}`, { cause: err })
     }
     this.saved = key
     this.savedEncrypted = encrypted
@@ -145,7 +145,9 @@ export class ApiKeyStore {
       await unlink(this.file)
     } catch (err) {
       if ((err as NodeJS.ErrnoException).code !== 'ENOENT') {
-        throw new Error(`Couldn’t remove the saved API key: ${cleanError(err)}`)
+        throw new Error(`Couldn’t remove the saved API key: ${cleanError(err)}`, {
+          cause: err
+        })
       }
     }
     this.saved = null
