@@ -4,7 +4,7 @@
      the Windows, macOS and Linux icons. Regenerate with npm run icon. -->
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="1024" height="1024">
   <defs>
-    <!-- Like the CSS linear-gradient(0deg, var(--accent), var(--hot)): per bar, bottom to top. -->
+    <!-- Like the header’s CSS gradient from the accent (amber) to hot (pink): per bar, bottom to top. -->
     <linearGradient id="level" x1="0" y1="1" x2="0" y2="0">
       <stop offset="0" stop-color="#ffb547"/>
       <stop offset="1" stop-color="#ff4fa3"/>
