@@ -11,6 +11,7 @@ Electron 45 + React 19 + TypeScript 6 (electron-vite), tests in Vitest. Tags liv
 ## Checks
 
 - `npm run typecheck`, `npm run lint`, `npm run coverage` (fails below 95% of lines, functions, statements or branches).
+- Before a PR, also run `npm run build` (CI builds too).
 - While working, run only the affected tests: `npx vitest run <path>`; run the full coverage once at the end.
 - Format with `./node_modules/.bin/prettier --write <paths>`.
 
@@ -25,6 +26,7 @@ Electron 45 + React 19 + TypeScript 6 (electron-vite), tests in Vitest. Tags liv
 
 - Every function has a JSDoc comment; files start with a short comment saying what they're for.
 - UI text is plain and short, with typographic quotes (’ “ ”). Keep the help (`src/renderer/src/HelpDialog.tsx`), README and `docs/` in step with UI changes.
+- Add, move or remove a source file: update `docs/project-layout.md`.
 - Tests sit beside the code. Renderer tests use jsdom and `mockApi()` (`src/renderer/src/test-utils/api-mock.ts`); main-process tests use temp folders (`useTempDir`) and real ffmpeg on generated fixtures (`src/main/test-utils/`).
 - Big suites are split by feature and share setup through harnesses: `src/main/test-utils/ipc-harness.ts` (import it first: it mocks Electron) for `src/main/ipc/*.test.ts`, and `src/renderer/src/test-utils/app-harness.tsx` / `editor-harness.tsx` for `App*.test.tsx` / `TagEditor*.test.tsx`. Add tests to the file for their feature.
 - IPC: contract in `src/shared/ipc.ts`, argument checks (zod) in `src/main/ipc/schemas.ts`, handlers in `src/main/ipc/index.ts`, bridge in `src/preload/index.ts`. A new channel also needs tests in `src/main/ipc/index.test.ts` (channel list) and `src/preload/index.test.ts` (method list).

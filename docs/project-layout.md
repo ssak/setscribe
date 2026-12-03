@@ -73,6 +73,7 @@ src/
       useFolderFlow.ts       opening a folder, a finished rip or a text file; fills in the search
     player/                  PlayerBar and useTrackPlayer
     convert/                 ConvertPanel (output, quality, where the originals go), useConverter
+      convert-options.ts  the conversion choices: labels, defaults, how they become a request
       useBackgroundConversion.ts  rips run in the background: the running one and a notice per finished one
       RipInbox.tsx           the header's inbox: the running rip, a badge counting finished ones, their list with Open
       RipProgress.tsx        the running rip's progress in a dialog, with Cancel and Hide
@@ -87,7 +88,7 @@ src/
       TitlePrompt.tsx        album-title dialog
       useOpenShow.ts         the open show (or the files' own tags), its edits, the title prompt
     ThemeSwitch.tsx          light/dark toggle (theme.ts remembers the choice)
-    useApiKeyPrompt.ts       asks for the setlist.fm key at the start and when it's needed
+    useApiKeyPrompt.ts       asks for the setlist.fm key when a search needs it
     ApiKeyPrompt.tsx         asks for the API key, checks it with setlist.fm and saves it
     HelpDialog.tsx           the help (? button, F1); HelpTip opens it at a section (help.ts, with useHelpDialog)
     Modal.tsx                dialog used by the title prompt, the count warning and the review
@@ -101,6 +102,7 @@ src/
     dates.ts                 the date box, setlist.fm dates, dates from folder names and text files
     album-title.ts           "yyyy-mm-dd Venue - City, State" rules
     mp3tag.ts                Mp3tag rows
+    file-names.ts            renaming files from a pattern; names safe on every system
     audio-match.ts           track numbers from tags and names; title similarity and alignment
     folder-hints.ts          band, date and shnid to search for, from a folder's name, tags and text files
     setlist-text.ts          reading a setlist text file: tracks, date, venue, place
