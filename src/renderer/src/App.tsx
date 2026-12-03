@@ -1,14 +1,6 @@
-import { useEffect, useEffectEvent, useState } from 'react'
-import { commonTag, describeHints, shnidHint, showHints } from '../../shared/folder-hints'
+import { useState } from 'react'
 import { plural } from '../../shared/text'
-import type {
-  AudioFileInfo,
-  AudioFolder,
-  ConvertRequest,
-  ConvertResult,
-  LookupResult
-} from '../../shared/types'
-import { lookupFromFiles, lookupFromText, rankSetlistFiles } from './sources'
+import type { ConvertRequest, ConvertResult } from '../../shared/types'
 import { ApiKeyPrompt } from './ApiKeyPrompt'
 import { ConvertPanel } from './convert/ConvertPanel'
 import { RipInbox } from './convert/RipInbox'
@@ -17,11 +9,11 @@ import { describeFiles, pendingConversions } from './convert/convert-options'
 import convertStyles from './convert/ConvertPanel.module.css'
 import { useBackgroundConversion } from './convert/useBackgroundConversion'
 import { FolderBar, splitPath } from './folder/FolderBar'
+import { useFolderFlow } from './folder/useFolderFlow'
 import { NO_FILES, nextPlayable } from './editor/pairing'
 import { PlayerBar } from './player/PlayerBar'
 import { useAudioFolder } from './folder/useAudioFolder'
 import { useTrackPlayer } from './player/useTrackPlayer'
-import { cleanError } from '../../shared/errors'
 import { FinderDialog } from './finder/FinderDialog'
 import { HelpContext, useHelpDialog } from './help'
 import { HelpDialog } from './HelpDialog'
@@ -36,14 +28,6 @@ import { TitlePrompt } from './finder/TitlePrompt'
 import { useApiKeyPrompt } from './useApiKeyPrompt'
 import { useOpenShow } from './finder/useOpenShow'
 import styles from './App.module.css'
-
-/** How the show finder starts: fresh, or filled in from a folder. */
-interface FinderSetup {
-  /** Changes to restart the finder with these values. */
-  key: number
-  initial?: { band?: string; date?: string; shnid?: number }
-  note?: string
-}
 
 /**
  * The whole app, tagging first: open a folder and its files' tags show at
@@ -62,12 +46,12 @@ export default function App(): React.JSX.Element {
   const files = folders.folder?.files ?? NO_FILES
   const player = useTrackPlayer((name) => nextPlayable(files, name))
   const [writing, setWriting] = useState(false)
-  const [finder, setFinder] = useState<FinderSetup>({ key: 0 })
-  const [finding, setFinding] = useState(false)
   const apiKey = useApiKeyPrompt()
   const help = useHelpDialog()
   // Rips (and conversions from other folders that can't be written to) run in the background.
   const background = useBackgroundConversion()
+  const flow = useFolderFlow({ show, folders, player, background })
+  const { finder, textFiles } = flow
   const ripping = background.running !== null
   const [showingRip, setShowingRip] = useState(false)
   // While the open folder is being ripped, its progress is in the inbox and the start panel shows.
@@ -80,154 +64,15 @@ export default function App(): React.JSX.Element {
   // Files that can't be tagged until they're converted (SHN, APE…).
   const pending = folders.folder ? pendingConversions(folders.folder) : []
   const [converting, setConverting] = useState(false)
-  const textFiles = rankSetlistFiles(folders.folder?.setlists ?? [], files.length)
 
   /**
-   * Opens a show from setlist.fm or a text file. Neither knows the genre, so
-   * the one the folder's files share is kept (an empty genre would remove it).
-   *
-   * @param found - The show.
-   * @param list - The folder's files (when they've just changed).
-   */
-  function openShow(found: LookupResult, list: AudioFileInfo[] = files): void {
-    const genre = found.genre ?? commonTag(list, ['GENRE'])
-    show.open(genre ? { ...found, genre } : found)
-  }
-
-  /**
-   * Shows a folder's own tags, ready to edit (or nothing, without files).
-   *
-   * @param name - The folder's name.
-   * @param list - Its files.
-   */
-  function openOwnTags(name: string, list: AudioFileInfo[]): void {
-    if (list.length > 0) show.open(lookupFromFiles(name, list))
-    else show.close()
-  }
-
-  /**
-   * Opens a folder (from the picker or the recent menu): its files' own tags
-   * show straight away, and the setlist.fm search is filled in from what the
-   * folder suggests (but not run). Nothing happens if the picker is
-   * cancelled; errors are shown (from `folders.error`).
-   *
-   * @param get - Fetches the folder, or null if the user cancelled.
-   * @returns Resolves when the folder is open (or the picker was cancelled).
-   */
-  async function chooseFolder(get: () => Promise<AudioFolder | null>): Promise<void> {
-    const opened = await folders.open(get)
-    if (!opened) return
-    player.stop()
-    const name = splitPath(opened.folder).name
-    fillSearch(name, opened)
-    openOwnTags(name, opened.files)
-  }
-
-  /**
-   * Fills the search in from what the folder suggests (but doesn't run it):
-   * the band and date, and the recording's shnid.
-   *
-   * @param name - The folder's name.
-   * @param folder - The folder as read.
-   */
-  function fillSearch(name: string, folder: AudioFolder): void {
-    const hints = {
-      ...showHints(name, folder.files),
-      shnid: shnidHint(
-        name,
-        (folder.setlists ?? []).map((s) => s.name)
-      )
-    }
-    const known = Boolean(hints.band || hints.date || hints.shnid)
-    setFinder((f) => ({
-      key: f.key + 1,
-      initial: known
-        ? { band: hints.band?.value, date: hints.date?.value, shnid: hints.shnid?.value }
-        : undefined,
-      note: describeHints(hints) ?? undefined
-    }))
-  }
-
-  /**
-   * After converting in place: reads the folder again and shows the new files.
+   * After converting in place: closes the dialog and shows the new files.
    *
    * @param results - What was converted.
    */
-  async function finishConversion(results: ConvertResult[]): Promise<void> {
+  function finishConversion(results: ConvertResult[]): void {
     setConverting(false)
-    const updated = await folders.rescan().catch(() => null)
-    if (updated)
-      showConverted(
-        updated,
-        results.some((r) => r.ok)
-      )
-  }
-
-  /**
-   * Shows a folder's newly converted files. Files converted from SHN and the
-   * like have no tags, so the tags come from a text file in the folder that
-   * lists the tracks (the best fit, as Open text file would select) or,
-   * without one, the setlist.fm search opens, filled in from the folder's
-   * name but not run.
-   *
-   * @param folder - The folder, as read after converting.
-   * @param anyConverted - True if any file converted.
-   */
-  function showConverted(folder: AudioFolder, anyConverted: boolean): void {
-    const name = splitPath(folder.folder).name
-    const [best] = rankSetlistFiles(folder.setlists ?? [], folder.files.length)
-    if (best && folder.files.length > 0) {
-      openShow(lookupFromText(name, folder.files, best), folder.files)
-      return
-    }
-    openOwnTags(name, folder.files)
-    if (anyConverted && folder.files.length > 0) {
-      fillSearch(name, folder)
-      setFinding(true)
-    }
-  }
-
-  /**
-   * Opens the folder a background conversion (a rip) saved its files in,
-   * ready to tag, and removes its notice.
-   *
-   * @param path - The folder's path.
-   */
-  async function openConverted(path: string): Promise<void> {
-    const opened = await folders.open(() => window.api.audio.openRecent(path))
-    if (!opened) return
-    background.dismissFolder(path)
-    player.stop()
-    fillSearch(splitPath(path).name, opened)
-    showConverted(opened, true)
-  }
-
-  // A finished rip's system notification was clicked.
-  const onOpenConverted = useEffectEvent((path: string) => void openConverted(path))
-  useEffect(() => window.api.audio.onOpenConverted(onOpenConverted), [])
-
-  /**
-   * Fills in the tags from a setlist text file: the most likely one in the
-   * folder straight away, or the one chosen in a file picker (with the most
-   * likely one selected) when asked to choose or when there's none.
-   *
-   * @param choose - True to pick the file, even when one is likely.
-   * @returns Why the chosen file can't be used, if it can't.
-   */
-  async function useTextFile(choose = false): Promise<string | undefined> {
-    if (!choose && textFiles[0]) {
-      openShow(lookupFromText(folderName, files, textFiles[0]))
-      return undefined
-    }
-    try {
-      const chosen = await window.api.audio.pickSetlist(textFiles[0]?.name ?? null)
-      if (!chosen) return undefined
-      if (chosen.setlist.tracks.length === 0) return `${chosen.name} doesn’t list a setlist.`
-      openShow(lookupFromText(folderName, files, chosen))
-      return undefined
-    } catch (err) {
-      return cleanError(err)
-    }
+    void flow.afterConversion(results)
   }
 
   const playback = { file: player.file, playing: player.playing, onToggle: player.toggle }
@@ -245,9 +90,17 @@ export default function App(): React.JSX.Element {
     : undefined
   // A folder that can't be written to (a CD) is converted in the background;
   // while that runs, no other conversion can start.
-  const backgroundProps = {
+  const convertible = folders.folder?.convertible
+  const convertProps = {
+    files: pending,
+    about: convertible?.about,
+    deletePermanently: convertible?.deletePermanently,
+    readOnly: convertible?.readOnly,
+    textFiles: textFiles.map((t) => t.name),
+    onBusyChange: setWriting,
+    onFinished: finishConversion,
     blocked: ripping,
-    ...(folders.folder?.convertible?.readOnly
+    ...(convertible?.readOnly
       ? {
           onStart: (request: ConvertRequest) => {
             setConverting(false)
@@ -256,7 +109,7 @@ export default function App(): React.JSX.Element {
         }
       : {})
   }
-  const chooseFromPicker = (): void => void chooseFolder(() => window.api.audio.pickFolder())
+  const chooseFromPicker = (): void => void flow.chooseFolder(() => window.api.audio.pickFolder())
 
   return (
     <HelpContext.Provider value={help.show}>
@@ -282,7 +135,7 @@ export default function App(): React.JSX.Element {
               recent={folders.recent}
               disabled={writing}
               onChoose={chooseFromPicker}
-              onOpenRecent={(f) => void chooseFolder(() => window.api.audio.openRecent(f))}
+              onOpenRecent={(f) => void flow.chooseFolder(() => window.api.audio.openRecent(f))}
               onReload={() => void folders.reload()}
             />
           </section>
@@ -291,7 +144,7 @@ export default function App(): React.JSX.Element {
               running={background.running}
               onShowRunning={() => setShowingRip(true)}
               notices={background.notices}
-              onOpen={(notice) => void openConverted(notice.outcome.savedIn!)}
+              onOpen={(notice) => void flow.openConverted(notice.outcome.savedIn!)}
               onDismiss={background.dismiss}
             />
             <button
@@ -331,15 +184,8 @@ export default function App(): React.JSX.Element {
                 <ConvertPanel
                   key={folders.openId}
                   folder={folders.folder.folder}
-                  files={pending}
-                  about={folders.folder.convertible?.about}
-                  deletePermanently={folders.folder.convertible?.deletePermanently}
-                  readOnly={folders.folder.convertible?.readOnly}
                   audioCd={folders.folder.audioCd}
-                  textFiles={textFiles.map((t) => t.name)}
-                  onBusyChange={setWriting}
-                  onFinished={(results) => void finishConversion(results)}
-                  {...backgroundProps}
+                  {...convertProps}
                 />
               </section>
             ) : (
@@ -369,8 +215,8 @@ export default function App(): React.JSX.Element {
               player={player}
               onRescan={async () => void (await folders.rescan())}
               onWritingChange={setWriting}
-              onSearch={() => setFinding(true)}
-              onText={useTextFile}
+              onSearch={() => flow.setFinding(true)}
+              onText={flow.openTextFile}
               searchHint={searchHint}
               textHint={textHint}
             />
@@ -394,15 +240,15 @@ export default function App(): React.JSX.Element {
         <PlayerBar player={player} />
 
         {/* Kept alive while closed, so reopening it comes back to the same search. */}
-        <FinderDialog open={finding} onClose={() => setFinding(false)}>
+        <FinderDialog open={flow.finding} onClose={() => flow.setFinding(false)}>
           <ShowFinder
             key={finder.key}
             initial={finder.initial}
             note={finder.note}
             hasKey={Boolean(apiKey.status?.source)}
             onOpen={(found) => {
-              openShow(found)
-              setFinding(false)
+              flow.openShow(found)
+              flow.setFinding(false)
             }}
           />
         </FinderDialog>
@@ -435,15 +281,8 @@ export default function App(): React.JSX.Element {
           >
             <ConvertPanel
               folder={folders.folder.folder}
-              files={pending}
-              about={folders.folder.convertible?.about}
-              deletePermanently={folders.folder.convertible?.deletePermanently}
-              readOnly={folders.folder.convertible?.readOnly}
-              textFiles={textFiles.map((t) => t.name)}
-              onBusyChange={setWriting}
-              onFinished={(results) => void finishConversion(results)}
               onClose={() => setConverting(false)}
-              {...backgroundProps}
+              {...convertProps}
             />
           </Modal>
         )}

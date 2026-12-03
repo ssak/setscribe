@@ -70,6 +70,7 @@ src/
       TextExport.tsx         Mp3tag rows: preview, copy, save
       useTagWriter.ts        what will be written, and the write
     folder/                  FolderBar (choose, recent, reload) and useAudioFolder
+      useFolderFlow.ts       opening a folder, a finished rip or a text file; fills in the search
     player/                  PlayerBar and useTrackPlayer
     convert/                 ConvertPanel (output, quality, where the originals go), useConverter
       useBackgroundConversion.ts  rips run in the background: the running one and a notice per finished one
