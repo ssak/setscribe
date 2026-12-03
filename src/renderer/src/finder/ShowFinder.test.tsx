@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+// The finder's form and what it shows; the search itself is tested in useShowSearch.test.ts.
 import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -146,15 +147,6 @@ describe('ShowFinder: choosing the band', () => {
     expect(screen.queryByRole('button', { name: 'More bands…' })).not.toBeInTheDocument()
   })
 
-  it('shows an error from loading more bands', async () => {
-    const { user } = setup()
-    mock.api.setlist.findArtists.mockResolvedValueOnce({ candidates: [GENESIS], nextPage: 2 })
-    await find(user, { band: 'genesis' })
-    mock.api.setlist.findArtists.mockRejectedValueOnce(new Error('offline'))
-    await user.click(screen.getByRole('button', { name: 'More bands…' }))
-    expect(screen.getByRole('alert')).toHaveTextContent('offline')
-  })
-
   it('shows an error when no band matches', async () => {
     const { user } = setup()
     mock.api.setlist.findArtists.mockRejectedValueOnce(
@@ -185,97 +177,6 @@ describe('ShowFinder: dates', () => {
     await find(user, {})
     expect(await screen.findByRole('button', { name: /1977.*60 shows/ })).toBeInTheDocument()
     expect(mock.api.setlist.yearRange).toHaveBeenCalledWith(GD.mbid)
-  })
-
-  it('with a year, lists that year’s shows', async () => {
-    const { user } = setup()
-    mock.api.setlist.findArtists.mockResolvedValueOnce(exact())
-    mock.api.setlist.shows.mockResolvedValueOnce([show('a', '1977-02-26'), show('b', '1977-12-31')])
-    await find(user, { date: '1977' })
-    expect(mock.api.setlist.shows).toHaveBeenCalledWith(GD.mbid, { year: 1977 })
-    expect(
-      screen.getByRole('heading', { name: '2 shows by Grateful Dead in 1977' })
-    ).toBeInTheDocument()
-  })
-
-  it('with a year and month, lists that month’s shows', async () => {
-    const { user } = setup()
-    mock.api.setlist.findArtists.mockResolvedValueOnce(exact())
-    mock.api.setlist.shows.mockResolvedValueOnce([show('a', '1977-05-08'), show('b', '1977-05-09')])
-    await find(user, { date: '1977-5' })
-    expect(mock.api.setlist.shows).toHaveBeenCalledWith(GD.mbid, { year: 1977, month: 5 })
-    expect(
-      screen.getByRole('heading', { name: '2 shows by Grateful Dead in May 1977' })
-    ).toBeInTheDocument()
-  })
-
-  it('opens the only show found straight away, keeping the list behind "Choose another show"', async () => {
-    const { user, onOpen } = setup()
-    mock.api.setlist.findArtists.mockResolvedValueOnce(exact())
-    mock.api.setlist.shows.mockResolvedValueOnce([show('a', '1977-05-08')])
-    mock.api.setlist.open.mockResolvedValueOnce(result)
-    await find(user, { date: '1977-05-08' })
-    expect(mock.api.setlist.shows).toHaveBeenCalledWith(GD.mbid, { date: '1977-05-08' })
-    expect(mock.api.setlist.open).toHaveBeenCalledWith('a', 'Grateful Dead')
-    expect(onOpen).toHaveBeenCalledWith(result)
-
-    await user.click(screen.getByRole('button', { name: 'Choose another show' }))
-    expect(
-      screen.getByRole('heading', { name: '1 show by Grateful Dead on 1977-05-08' })
-    ).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Open 1977-05-08 Venue a' })).toHaveTextContent(
-      'Opened'
-    )
-  })
-
-  it('shows the list with an error when the only show found can’t be opened', async () => {
-    const { user, onOpen } = setup()
-    mock.api.setlist.findArtists.mockResolvedValueOnce(exact())
-    mock.api.setlist.shows.mockResolvedValueOnce([show('a', '1977-05-08')])
-    mock.api.setlist.open.mockRejectedValueOnce(new Error('offline'))
-    await find(user, { date: '1977-05-08' })
-    expect(screen.getByRole('alert')).toHaveTextContent('offline')
-    expect(onOpen).not.toHaveBeenCalled()
-    expect(screen.getByRole('button', { name: 'Open 1977-05-08 Venue a' })).toBeVisible()
-  })
-
-  it('with a date that has two shows, lets the user choose', async () => {
-    const { user, onOpen } = setup()
-    mock.api.setlist.findArtists.mockResolvedValueOnce(exact())
-    mock.api.setlist.shows.mockResolvedValueOnce([
-      show('early', '1970-01-18'),
-      show('late', '1970-01-18')
-    ])
-    await find(user, { date: '1970-01-18' })
-    expect(
-      screen.getByRole('heading', { name: '2 shows by Grateful Dead on 1970-01-18' })
-    ).toBeInTheDocument()
-    expect(onOpen).not.toHaveBeenCalled()
-  })
-
-  it('says when nothing matches the date', async () => {
-    const { user } = setup()
-    mock.api.setlist.findArtists.mockResolvedValueOnce(exact())
-    mock.api.setlist.shows.mockResolvedValueOnce([])
-    await find(user, { date: '1996' })
-    expect(screen.getByRole('alert')).toHaveTextContent('No shows found for Grateful Dead in 1996.')
-  })
-
-  it('shows an error from listing shows', async () => {
-    const { user } = setup()
-    mock.api.setlist.findArtists.mockResolvedValueOnce(exact())
-    mock.api.setlist.shows.mockRejectedValueOnce(new Error('setlist.fm is having problems'))
-    await find(user, { date: '1977' })
-    expect(screen.getByRole('alert')).toHaveTextContent('setlist.fm is having problems')
-  })
-
-  it('shows an error from listing shows after choosing a band', async () => {
-    const { user } = setup()
-    mock.api.setlist.findArtists.mockResolvedValueOnce({ candidates: [GENESIS] })
-    await find(user, { band: 'genesis', date: '1977' })
-    mock.api.setlist.shows.mockRejectedValueOnce(new Error('offline'))
-    await user.click(screen.getByRole('button', { name: 'Genesis' }))
-    expect(screen.getByRole('alert')).toHaveTextContent('offline')
   })
 })
 
@@ -333,89 +234,6 @@ describe('ShowFinder: opening a show', () => {
     mock.api.setlist.open.mockResolvedValueOnce(result)
     await user.click(await screen.findByRole('button', { name: 'Open 1977-05-08 Venue a' }))
     expect(onOpen).toHaveBeenCalledWith(result)
-  })
-
-  it('tells the app a new search started, every time, before anything is found', async () => {
-    const { user, onSearch } = setup()
-    const pending = deferred<ArtistSearch>()
-    mock.api.setlist.findArtists.mockReturnValueOnce(pending.promise)
-    await find(user, { date: '1977-05' })
-    expect(onSearch).toHaveBeenCalledTimes(1)
-    await act(async () => pending.resolve(exact()))
-    mock.api.setlist.findArtists.mockResolvedValueOnce(exact())
-    mock.api.setlist.shows.mockResolvedValueOnce([show('b', '1977-06-09')])
-    await find(user, { date: '1977-06' })
-    expect(onSearch).toHaveBeenCalledTimes(2)
-  })
-
-  it('doesn’t carry the opened show over to a new search with several matches', async () => {
-    const { user, onOpen } = await listed()
-    mock.api.setlist.open.mockResolvedValueOnce(result)
-    await user.click(screen.getByRole('button', { name: 'Open 1977-05-08 Venue a' }))
-    expect(onOpen).toHaveBeenCalledTimes(1)
-
-    mock.api.setlist.findArtists.mockResolvedValueOnce(exact())
-    mock.api.setlist.shows.mockResolvedValueOnce([show('b', '1977-06-09'), show('c', '1977-06-10')])
-    await find(user, { date: '1977-06' })
-    expect(
-      screen.getByRole('heading', { name: '2 shows by Grateful Dead in June 1977' })
-    ).toBeInTheDocument()
-    expect(mock.api.setlist.open).toHaveBeenCalledTimes(1)
-    expect(onOpen).toHaveBeenCalledTimes(1)
-    expect(screen.getByRole('button', { name: 'Open 1977-06-09 Venue b' })).toHaveTextContent(
-      'Open'
-    )
-  })
-
-  it('ignores an older search’s results that arrive after a newer search', async () => {
-    // "More bands…" is still loading when the user starts a new search.
-    const { user } = setup()
-    mock.api.setlist.findArtists.mockResolvedValueOnce({ candidates: [GENESIS], nextPage: 2 })
-    await find(user, { band: 'genesis' })
-    const slow = deferred<ArtistSearch>()
-    mock.api.setlist.findArtists.mockReturnValueOnce(slow.promise)
-    await user.click(screen.getByRole('button', { name: 'More bands…' }))
-    mock.api.setlist.findArtists.mockResolvedValueOnce(exact())
-    mock.api.setlist.shows.mockResolvedValueOnce([show('b', '1978-01-01'), show('c', '1978-01-02')])
-    await find(user, { band: 'Grateful Dead', date: '1978' })
-    expect(
-      await screen.findByRole('heading', { name: '2 shows by Grateful Dead in 1978' })
-    ).toBeInTheDocument()
-    await act(async () => slow.resolve({ candidates: [GENESIS_US] }))
-    expect(
-      screen.getByRole('heading', { name: '2 shows by Grateful Dead in 1978' })
-    ).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Genesis' })).not.toBeInTheDocument()
-  })
-
-  it('doesn’t open a show that finishes loading after a new search started', async () => {
-    const { user, onOpen } = setup()
-    mock.api.setlist.findArtists.mockResolvedValue(exact())
-    mock.api.setlist.shows.mockResolvedValueOnce([show('a', '1977-05-08'), show('x', '1977-05-09')])
-    await find(user, { date: '1977-05' })
-    const slow = deferred<LookupResult>()
-    mock.api.setlist.open.mockReturnValueOnce(slow.promise)
-    await user.click(screen.getByRole('button', { name: 'Open 1977-05-08 Venue a' }))
-    mock.api.setlist.shows.mockResolvedValueOnce([show('b', '1977-06-09'), show('y', '1977-06-10')])
-    await find(user, { date: '1977-06' })
-    await act(async () => slow.resolve(result))
-    expect(onOpen).not.toHaveBeenCalled()
-    expect(screen.getByRole('button', { name: 'Open 1977-06-09 Venue b' })).toHaveTextContent(
-      'Open'
-    )
-  })
-
-  it('starts over on a new search', async () => {
-    const { user } = await listed()
-    mock.api.setlist.open.mockResolvedValueOnce(result)
-    await user.click(screen.getByRole('button', { name: 'Open 1977-05-08 Venue a' }))
-    mock.api.setlist.findArtists.mockResolvedValueOnce(exact())
-    mock.api.setlist.shows.mockResolvedValueOnce([show('c', '1978-01-01'), show('d', '1978-01-02')])
-    await find(user, { date: '1978' })
-    expect(screen.queryByRole('button', { name: 'Choose another show' })).not.toBeInTheDocument()
-    expect(
-      screen.getByRole('heading', { name: '2 shows by Grateful Dead in 1978' }).closest('[hidden]')
-    ).toBeNull()
   })
 })
 
@@ -558,21 +376,6 @@ describe('ShowFinder: where to search', () => {
     expect(screen.getAllByRole('listitem')).toHaveLength(2)
   })
 
-  it('shows the first error when every source fails', async () => {
-    const { user } = fresh(true)
-    mock.api.etree.findArtists.mockRejectedValueOnce(new Error('etree is down'))
-    mock.api.setlist.findArtists.mockRejectedValueOnce(new Error('setlist.fm is down'))
-    await find(user, {})
-    expect(screen.getByRole('alert')).toHaveTextContent('etree is down')
-
-    mock.api.etree.findArtists.mockResolvedValueOnce({ exact: ETREE_GD, candidates: [] })
-    mock.api.setlist.findArtists.mockResolvedValueOnce(exact())
-    mock.api.etree.shows.mockRejectedValueOnce(new Error('etree shows failed'))
-    mock.api.setlist.shows.mockRejectedValueOnce(new Error('setlist.fm shows failed'))
-    await find(user, { date: '1977' })
-    expect(screen.getByRole('alert')).toHaveTextContent('etree shows failed')
-  })
-
   it('lists bands from both sources, each saying where it’s from', async () => {
     const { user } = fresh(true)
     mock.api.etree.findArtists.mockResolvedValueOnce({
@@ -654,29 +457,6 @@ describe('ShowFinder: the exact recording', () => {
     expect(screen.queryByRole('group', { name: 'Exact recording' })).toBeNull()
   })
 
-  it('says why the recording couldn’t be opened', async () => {
-    const { onOpen, user } = withFolder({ shnid: 77 })
-    mock.api.etree.openSource.mockRejectedValueOnce(
-      new Error('etreedb.org has no recording with shnid 77.')
-    )
-    await user.click(screen.getByRole('button', { name: 'Look up shnid' }))
-    expect(screen.getByRole('alert')).toHaveTextContent(
-      'etreedb.org has no recording with shnid 77.'
-    )
-    expect(onOpen).not.toHaveBeenCalled()
-  })
-
-  it('opens the recording first when searching', async () => {
-    const { onOpen, user } = withFolder({ shnid: 2453 })
-    mock.api.etree.openSource.mockResolvedValueOnce(recording)
-    mock.api.setlist.findArtists.mockResolvedValueOnce({ candidates: [GENESIS] })
-    await user.click(screen.getByRole('button', { name: 'Find shows' }))
-    expect(mock.api.etree.openSource).toHaveBeenCalledWith(2453, 'Grateful Dead')
-    expect(onOpen).toHaveBeenCalledWith(recording)
-    // A band list found alongside isn't kept: there's no show list to go back to.
-    expect(screen.queryByText('Which band did you mean?')).toBeNull()
-  })
-
   it('lists the band’s shows too, with the recording’s show first and marked', async () => {
     localStorage.setItem('setscribe.search', JSON.stringify('etree'))
     const { onOpen, user } = withFolder({ shnid: 2453 })
@@ -723,15 +503,6 @@ describe('ShowFinder: the exact recording', () => {
     expect(shows[0]).toHaveTextContent('Your recording · shnid 2453')
   })
 
-  it('searches by band and date when the exact recording isn’t found', async () => {
-    const { user } = withFolder({ shnid: 99 })
-    mock.api.etree.openSource.mockRejectedValueOnce(new Error('not there'))
-    mock.api.setlist.findArtists.mockResolvedValueOnce(exact())
-    mock.api.setlist.shows.mockResolvedValueOnce([show('a', '1977-05-08'), show('b', '1977-05-09')])
-    await find(user, { date: '1977-05' })
-    expect(screen.getAllByRole('listitem')).toHaveLength(2)
-  })
-
   it('needs a band to go on when the exact recording isn’t found', async () => {
     const { user } = withFolder({ band: '', shnid: 99 })
     // With a shnid, the search can start without a band.
@@ -755,20 +526,6 @@ describe('ShowFinder: the exact recording', () => {
     mock.api.setlist.shows.mockResolvedValueOnce([show('a', '1977-05-08'), show('b', '1977-05-09')])
     await find(user, { date: '1977-05' })
     expect(mock.api.etree.openSource).not.toHaveBeenCalled()
-  })
-
-  it('opens a listed etree show with the folder’s shnid', async () => {
-    localStorage.setItem('setscribe.search', JSON.stringify('etree'))
-    localStorage.setItem('setscribe.search.exact-first', 'false')
-    const { user } = withFolder({ shnid: 2453 })
-    const etreeGd = { mbid: '2', name: 'Grateful Dead', source: 'etree' as const }
-    mock.api.etree.findArtists.mockResolvedValueOnce({ exact: etreeGd, candidates: [] })
-    mock.api.etree.shows.mockResolvedValueOnce([
-      { ...show('etree-1009', '1977-05-08'), source: 'etree' }
-    ])
-    mock.api.etree.open.mockResolvedValueOnce(recording)
-    await find(user, { date: '1977-05-08' })
-    expect(mock.api.etree.open).toHaveBeenCalledWith('etree-1009', 'Grateful Dead', 2453)
   })
 })
 
@@ -810,22 +567,6 @@ describe('ShowFinder: searching the other source', () => {
     expect(screen.getAllByRole('listitem')).toHaveLength(2)
   })
 
-  it('searches setlist.fm when etree fails or finds no band, and shows the last reason', async () => {
-    const user = searchingOn('etree')
-    mock.api.etree.findArtists.mockRejectedValueOnce(new Error('etree is down'))
-    mock.api.setlist.findArtists.mockResolvedValueOnce({ candidates: [] })
-    await find(user, { band: 'zz' })
-    expect(
-      screen.getByText('etree: etree is down Searched setlist.fm instead.')
-    ).toBeInTheDocument()
-    expect(screen.getByRole('alert')).toHaveTextContent('No band called “zz” found.')
-
-    mock.api.etree.findArtists.mockResolvedValueOnce({ candidates: [] })
-    mock.api.setlist.findArtists.mockRejectedValueOnce(new Error('setlist.fm is down'))
-    await find(user, { band: 'zz' })
-    expect(screen.getByRole('alert')).toHaveTextContent('setlist.fm is down')
-  })
-
   it('doesn’t search setlist.fm without a key, and says why', async () => {
     const user = searchingOn('etree', false)
     await user.click(screen.getByText('Search options'))
@@ -844,14 +585,5 @@ describe('ShowFinder: searching the other source', () => {
     mock.api.setlist.findArtists.mockResolvedValueOnce({ candidates: [] })
     await find(user, { band: 'zz' })
     expect(mock.api.etree.findArtists).not.toHaveBeenCalled()
-  })
-
-  it('says when a chosen band has no shows on the date', async () => {
-    const user = searchingOn('setlistfm')
-    mock.api.setlist.findArtists.mockResolvedValueOnce({ candidates: [GENESIS] })
-    await find(user, { band: 'Genesis', date: '1977' })
-    mock.api.setlist.shows.mockResolvedValueOnce([])
-    await user.click(screen.getByRole('button', { name: 'Genesis' }))
-    expect(screen.getByRole('alert')).toHaveTextContent('No shows found for Genesis in 1977.')
   })
 })

@@ -1,13 +1,10 @@
 // The setlist.fm HTTP client: API key, pacing, timeout, one retry on 429, and
 // plain-language errors. It holds no other state.
 
-import { net } from 'electron'
+import { fetchWithTimeout, netFetch, readJson, statusError, type FetchLike } from '../http'
 import { Pacer, sleep, type Priority } from './pacing'
 
 export const API_BASE = 'https://api.setlist.fm/rest/1.0'
-
-/** A fetch function, like Electron's net.fetch. */
-export type FetchLike = (url: string, init: RequestInit) => Promise<Response>
 
 export interface ClientOptions {
   /** How to send requests. Default: Electron's net.fetch (Chromium networking: IPv6/IPv4 fallback, system proxies). */
@@ -65,10 +62,7 @@ export function httpError(
       `setlist.fm is limiting how often it can be asked. Wait a minute and try again. ${detail}`
     )
   }
-  if (status >= 500) {
-    return new Error(`setlist.fm is having problems right now. Try again later. ${detail}`)
-  }
-  return new Error(`setlist.fm request failed ${detail}`)
+  return statusError('setlist.fm', status, detail)
 }
 
 /** Sends GET requests to setlist.fm, paced to its rate limit. */
@@ -84,7 +78,7 @@ export class SetlistClient {
    * @param options - How to send requests and how long to wait; every option has a default.
    */
   constructor(options: ClientOptions = {}) {
-    this.fetch = options.fetch ?? ((url, init) => net.fetch(url, init))
+    this.fetch = options.fetch ?? netFetch
     this.apiKey = options.apiKey ?? keyFromEnvironment
     this.keyRejected = options.keyRejected
     this.pacer = new Pacer(options.gapMs ?? 550)
@@ -139,23 +133,13 @@ export class SetlistClient {
     }
 
     await this.pacer.turn(priority)
-    let res: Response
-    try {
-      res = await this.fetch(url.toString(), {
-        headers,
-        signal: AbortSignal.timeout(this.timeoutMs)
-      })
-    } catch (err) {
-      const e = err as Error
-      if (e.name === 'TimeoutError' || e.name === 'AbortError') {
-        throw new Error(
-          `setlist.fm didn’t answer within ${this.timeoutMs / 1000} seconds. Check your internet connection and try again.`
-        )
-      }
-      throw new Error(
-        `Couldn’t reach setlist.fm. Check your internet connection and try again. (${e.message})`
-      )
-    }
+    const res = await fetchWithTimeout(
+      this.fetch,
+      'setlist.fm',
+      url.toString(),
+      { headers },
+      this.timeoutMs
+    )
 
     if (res.status === 404) return null
     if (res.status === 429 && !retried) {
@@ -168,10 +152,6 @@ export class SetlistClient {
       const advice = rejected ? this.keyRejected?.() : undefined
       throw httpError(res.status, res.statusText, url.pathname, advice)
     }
-    try {
-      return (await res.json()) as T
-    } catch {
-      throw new Error(`setlist.fm sent a reply that couldn’t be read (${url.pathname}).`)
-    }
+    return readJson<T>(res, 'setlist.fm', ` (${url.pathname})`)
   }
 }
