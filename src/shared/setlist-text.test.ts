@@ -272,6 +272,15 @@ describe('parseSetlistText: headers', () => {
     })
   })
 
+  it('reads a line with a long run of asterisks quickly (code scanning alert 1)', () => {
+    const start = performance.now()
+    const setlist = parseSetlistText(
+      `Phish\n06/05/90\nChapel Hill, NC ${'*'.repeat(40)}x\n1. A\n2. B`
+    )
+    expect(performance.now() - start).toBeLessThan(1000)
+    expect(setlist).toMatchObject({ artist: 'Phish', date: '1990-06-05' })
+  })
+
   it('keeps brackets that are part of the venue', () => {
     expect(
       parseSetlistText('Grateful Dead\n5/19/77\nFox Theater (Atlanta), Atlanta, GA\n1. A\n2. B')
