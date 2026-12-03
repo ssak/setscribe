@@ -1,3 +1,5 @@
+// The Line up by titles button and its undo.
+
 import { plural } from '../../../shared/text'
 import type { LineUp } from './lineup'
 
@@ -6,8 +8,11 @@ interface Props {
   suggestion: LineUp | null
   /** Whether the last line-up can still be undone. */
   canUndo: boolean
+  /** Locks the buttons (while writing). */
   disabled: boolean
+  /** Applies the suggestion. */
   onLineUp: () => void
+  /** Puts the tracks back as they were. */
   onUndo: () => void
 }
 

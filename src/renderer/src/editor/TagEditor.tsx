@@ -1,3 +1,6 @@
+// The open folder's tag editor: source, shared values, the tag table and
+// the write bar, with the Review & write sheet.
+
 import { useState } from 'react'
 import { plural } from '../../../shared/text'
 import type { AudioFolder, LookupResult } from '../../../shared/types'
@@ -20,10 +23,13 @@ import styles from './TagEditor.module.css'
 interface Props {
   /** The show (or the files' own tags) as it was opened. */
   result: LookupResult
+  /** The album being edited. */
   album: EditableAlbum
+  /** Called with the album as it's edited. */
   onChange: (album: EditableAlbum) => void
   /** The open folder. */
   folder: AudioFolder
+  /** What's playing, and how to play a file. */
   playback: FilePlayback
   /** Stops the player, and makes it fetch files afresh (around writing). */
   player: { stop: () => void; refresh: () => void }
@@ -31,11 +37,11 @@ interface Props {
   onRescan: () => Promise<void>
   /** Told when writing starts and ends. */
   onWritingChange: (writing: boolean) => void
-  /** Opens the setlist.fm search. */
+  /** Opens the show search (etree and setlist.fm). */
   onSearch: () => void
   /** Asks for a setlist text file; resolves with why it can't be used, if it can't. */
   onText: (choose?: boolean) => Promise<string | undefined>
-  /** What a setlist.fm search would start with. */
+  /** What a show search would start with. */
   searchHint?: string
   /** The text file the Open text file card opens. */
   textHint?: string
@@ -56,7 +62,7 @@ interface Props {
  * @param props.player - Stops the player, and refreshes it after writing.
  * @param props.onRescan - Reads the folder again.
  * @param props.onWritingChange - Told when writing starts and ends.
- * @param props.onSearch - Opens the setlist.fm search.
+ * @param props.onSearch - Opens the show search.
  * @param props.onText - Reads a setlist text file (the likely one, or one chosen).
  * @param props.searchHint - What a search would start with.
  * @param props.textHint - The text file the card opens.

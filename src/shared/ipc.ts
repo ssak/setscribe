@@ -50,8 +50,11 @@ export interface IpcChannels {
   'key:remove': () => ApiKeyStatus
 }
 
+/** A request/response channel's name. */
 export type Channel = keyof IpcChannels
+/** The arguments a channel takes. */
 export type ChannelArgs<C extends Channel> = Parameters<IpcChannels[C]>
+/** What a channel returns. */
 export type ChannelResult<C extends Channel> = ReturnType<IpcChannels[C]>
 
 /**
@@ -63,7 +66,9 @@ export type IpcResult<T> = { ok: true; value: T } | { ok: false; message: string
 /** Event channel the main process uses to report progress while writing tags. */
 export const WRITE_PROGRESS = 'audio:progress'
 
+/** How far writing tags has got. */
 export interface WriteProgress {
+  /** Files written so far. */
   done: number
   total: number
 }
@@ -71,6 +76,7 @@ export interface WriteProgress {
 /** Event channel the main process uses to report progress while converting files. */
 export const CONVERT_PROGRESS = 'audio:convert-progress'
 
+/** How far a conversion has got. */
 export interface ConvertProgress {
   /** Files finished. */
   done: number

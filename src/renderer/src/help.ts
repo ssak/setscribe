@@ -1,3 +1,6 @@
+// Help: its sections, the version line, opening it from anywhere (HelpContext),
+// and the dialog's open state with the F1 shortcut (useHelpDialog).
+
 import { createContext, useCallback, useContext, useEffect, useState } from 'react'
 
 /** The help dialog's sections. */
@@ -58,9 +61,9 @@ export function useHelpDialog(): HelpDialogState {
   const [open, setOpen] = useState<{ topic?: HelpTopic } | null>(null)
 
   useEffect(() => {
-    const onKey = (e: KeyboardEvent): void => {
-      if (e.key !== 'F1') return
-      e.preventDefault()
+    const onKey = (event: KeyboardEvent): void => {
+      if (event.key !== 'F1') return
+      event.preventDefault()
       setOpen((current) => current ?? {})
     }
     window.addEventListener('keydown', onKey)

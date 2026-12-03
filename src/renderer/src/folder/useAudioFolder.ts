@@ -1,7 +1,10 @@
+// The open audio folder, the recently opened ones, and errors opening or reading one.
+
 import { useEffect, useState } from 'react'
 import type { AudioFolder } from '../../../shared/types'
 import { cleanError } from '../../../shared/errors'
 
+/** The open folder and what can be done with it. */
 export interface AudioFolderState {
   /** The open folder and its files, or null before one is chosen. */
   folder: AudioFolder | null
@@ -29,7 +32,7 @@ export interface AudioFolderState {
   /**
    * Reads the open folder again, e.g. after writing tags.
    *
-   * @returns Resolves when the folder is updated.
+   * @returns The folder as read, or null if none is open.
    * @throws If reading fails (the caller reports it).
    */
   rescan(): Promise<AudioFolder | null>
@@ -58,12 +61,12 @@ export function useAudioFolder(): AudioFolderState {
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
-    let live = true
+    let mounted = true
     void fetchRecent().then((folders) => {
-      if (live) setRecent(folders)
+      if (mounted) setRecent(folders)
     })
     return () => {
-      live = false
+      mounted = false
     }
   }, [])
 
@@ -95,7 +98,7 @@ export function useAudioFolder(): AudioFolderState {
         if (!opened) return null
         setFolder(opened)
         setError(null)
-        setOpenId((n) => n + 1)
+        setOpenId((previousId) => previousId + 1)
         setRecent(await fetchRecent())
         return opened
       } catch (err) {

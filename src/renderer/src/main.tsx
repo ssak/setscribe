@@ -1,3 +1,5 @@
+// The page's entry point: applies the remembered theme and renders the app.
+
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App'

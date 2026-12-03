@@ -29,8 +29,8 @@ export interface LineUp {
  */
 export function suggestLineUp(files: AudioFileInfo[], tracks: EditableTrack[]): LineUp | null {
   const pairs = alignByTitles(
-    files.map((f) => (f.error ? undefined : f.title)),
-    tracks.map((t) => t.title)
+    files.map((file) => (file.error ? undefined : file.title)),
+    tracks.map((track) => track.title)
   )
   if (pairs.length < 2 || pairs.length < tracks.length / 2) return null
 
@@ -49,29 +49,35 @@ export function suggestLineUp(files: AudioFileInfo[], tracks: EditableTrack[]): 
     result.push({ id: nextId++, title, track: 0, disc, ...(notSong ? { notSong: true } : {}) })
   }
 
-  const bounds: [number, number][] = [[-1, -1], ...pairs, [files.length, tracks.length]]
-  for (let k = 0; k < bounds.length - 1; k++) {
-    const [f0, t0] = bounds[k]
-    const [f1, t1] = bounds[k + 1]
-    const gapFiles = files.slice(f0 + 1, f1)
-    const queue = tracks.slice(t0 + 1, t1)
-    const songFiles = gapFiles.filter((f) => !isNotASongTitle(f.title))
-    const inOrder = songFiles.length === queue.length
+  // Each matched [file index, track index] pair anchors a song beside its file.
+  // Walk the gaps between anchors (with a sentinel before the start and after
+  // the end), placing the gap's files and songs, then the anchor's song.
+  const anchors: [number, number][] = [[-1, -1], ...pairs, [files.length, tracks.length]]
+  for (let gap = 0; gap < anchors.length - 1; gap++) {
+    const [fileBefore, trackBefore] = anchors[gap]
+    const [fileAfter, trackAfter] = anchors[gap + 1]
+    const gapFiles = files.slice(fileBefore + 1, fileAfter)
+    const gapSongs = tracks.slice(trackBefore + 1, trackAfter)
+    const songFiles = gapFiles.filter((file) => !isNotASongTitle(file.title))
+    const inOrder = songFiles.length === gapSongs.length
     for (const file of gapFiles) {
       // A row takes the disc (set) of the song after it, e.g. a split song opening set 2.
-      const disc = tracks[t1]?.disc ?? result.at(-1)?.disc ?? 1
+      const disc = tracks[trackAfter]?.disc ?? result.at(-1)?.disc ?? 1
       if (isNotASongTitle(file.title)) addRow(file, true, disc)
-      else if (inOrder || (!isMeaningfulTitle(file.title) && queue.length > 0)) {
-        result.push(queue.shift()!)
+      else if (inOrder || (!isMeaningfulTitle(file.title) && gapSongs.length > 0)) {
+        result.push(gapSongs.shift()!)
       } else addRow(file, false, disc)
     }
-    leftOver.push(...queue)
-    if (k < pairs.length) result.push(tracks[t1])
+    leftOver.push(...gapSongs)
+    // The last anchor is the end sentinel, which has no song.
+    if (gap < pairs.length) result.push(tracks[trackAfter])
   }
   const suggested = [...result, ...leftOver]
 
   const same =
     suggested.length === tracks.length &&
-    suggested.every((t, i) => t.id === tracks[i].id && !!t.notSong === !!tracks[i].notSong)
+    suggested.every(
+      (track, index) => track.id === tracks[index].id && !!track.notSong === !!tracks[index].notSong
+    )
   return same ? null : { tracks: suggested, matched: pairs.length }
 }

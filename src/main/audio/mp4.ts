@@ -15,10 +15,15 @@ import { Mpeg4BoxType, TagTypes, type Mpeg4AppleTag } from 'node-taglib-sharp'
 import { u32 } from './bytes'
 import { taglibHandler } from './taglib'
 
+/** Where one box is in the file. */
 interface BoxRef {
+  /** Four characters, e.g. "moov". */
   type: string
+  /** Offset of the box's first byte. */
   start: number
+  /** Total size, header included. */
   size: number
+  /** 8, or 16 with a 64-bit size. */
   headerSize: number
 }
 
@@ -29,31 +34,32 @@ const CONTAINERS = new Set(['moov', 'trak', 'mdia', 'minf', 'stbl'])
  * Lists the boxes laid out one after another in a region of an MP4 file,
  * handling 64-bit sizes and size 0 ("runs to the end of its parent").
  *
- * @param buf - The whole file.
+ * @param file - The whole file.
  * @param start - Offset where the first box starts.
  * @param end - Offset where the region ends.
  * @returns Each box's type, offset, total size and header size, in order.
  * @throws If a box's size is smaller than its header or runs past `end`.
  */
-function readBoxes(buf: Buffer, start: number, end: number): BoxRef[] {
+function readBoxes(file: Buffer, start: number, end: number): BoxRef[] {
   const boxes: BoxRef[] = []
-  let pos = start
-  while (pos + 8 <= end) {
-    let size = buf.readUInt32BE(pos)
-    const type = buf.toString('latin1', pos + 4, pos + 8)
+  let position = start
+  while (position + 8 <= end) {
+    let size = file.readUInt32BE(position)
+    const type = file.toString('latin1', position + 4, position + 8)
     let headerSize = 8
     if (size === 1) {
-      if (pos + 16 > end) throw new Error('The MP4 file structure is damaged.')
-      size = Number(buf.readBigUInt64BE(pos + 8))
+      // A 64-bit size follows the type.
+      if (position + 16 > end) throw new Error('The MP4 file structure is damaged.')
+      size = Number(file.readBigUInt64BE(position + 8))
       headerSize = 16
     } else if (size === 0) {
-      size = end - pos // box runs to the end of its parent
+      size = end - position // box runs to the end of its parent
     }
-    if (size < headerSize || pos + size > end) {
+    if (size < headerSize || position + size > end) {
       throw new Error('The MP4 file structure is damaged.')
     }
-    boxes.push({ type, start: pos, size, headerSize })
-    pos += size
+    boxes.push({ type, start: position, size, headerSize })
+    position += size
   }
   return boxes
 }
@@ -62,19 +68,16 @@ function readBoxes(buf: Buffer, start: number, end: number): BoxRef[] {
  * Finds every chunk offset table (stco or co64) under a box, through
  * moov > trak > mdia > minf > stbl.
  *
- * @param buf - The whole file.
+ * @param file - The whole file.
  * @param parent - The box to search, normally moov.
  * @returns The offset tables found, in file order.
  */
-function findOffsetTables(buf: Buffer, parent: BoxRef): BoxRef[] {
+function findOffsetTables(file: Buffer, parent: BoxRef): BoxRef[] {
   const found: BoxRef[] = []
-  for (const child of readBoxes(
-    buf,
-    parent.start + parent.headerSize,
-    parent.start + parent.size
-  )) {
+  const children = readBoxes(file, parent.start + parent.headerSize, parent.start + parent.size)
+  for (const child of children) {
     if (child.type === 'stco' || child.type === 'co64') found.push(child)
-    else if (CONTAINERS.has(child.type)) found.push(...findOffsetTables(buf, child))
+    else if (CONTAINERS.has(child.type)) found.push(...findOffsetTables(file, child))
   }
   return found
 }
@@ -114,53 +117,61 @@ export const EMPTY_USER_DATA = box(
  * is updated, and every chunk offset pointing past the insertion point moves
  * by the same amount so the audio is still found.
  *
- * @param buf - The whole MP4/M4A file.
+ * @param file - The whole MP4/M4A file.
  * @returns A patched copy of the file, or null when it already has user data.
  * @throws If there's no moov box, the box structure or an offset table is damaged, or a 32-bit offset would overflow.
  */
-export function addMp4UserData(buf: Buffer): Buffer | null {
-  const moov = readBoxes(buf, 0, buf.length).find((b) => b.type === 'moov')
+export function addMp4UserData(file: Buffer): Buffer | null {
+  const moov = readBoxes(file, 0, file.length).find((box) => box.type === 'moov')
   if (!moov) throw new Error('No movie header ("moov") found. Is this a complete MP4/M4A file?')
-  const children = readBoxes(buf, moov.start + moov.headerSize, moov.start + moov.size)
-  if (children.some((c) => c.type === 'udta')) return null
+  const children = readBoxes(file, moov.start + moov.headerSize, moov.start + moov.size)
+  if (children.some((child) => child.type === 'udta')) return null
 
   const insertAt = moov.start + moov.size
-  const extra = EMPTY_USER_DATA.length
-  const tables = findOffsetTables(buf, moov) // all inside moov, so before insertAt
-  const out = Buffer.concat([buf.subarray(0, insertAt), EMPTY_USER_DATA, buf.subarray(insertAt)])
+  const addedBytes = EMPTY_USER_DATA.length
+  const tables = findOffsetTables(file, moov) // all inside moov, so before insertAt
+  const patched = Buffer.concat([
+    file.subarray(0, insertAt),
+    EMPTY_USER_DATA,
+    file.subarray(insertAt)
+  ])
 
   if (moov.headerSize === 16) {
-    out.writeBigUInt64BE(BigInt(moov.size + extra), moov.start + 8)
+    patched.writeBigUInt64BE(BigInt(moov.size + addedBytes), moov.start + 8)
   } else {
-    if (moov.size + extra > 0xffffffff) throw new Error('The MP4 movie header is too large.')
-    out.writeUInt32BE(moov.size + extra, moov.start)
+    if (moov.size + addedBytes > 0xffffffff) throw new Error('The MP4 movie header is too large.')
+    patched.writeUInt32BE(moov.size + addedBytes, moov.start)
   }
 
+  // Each table: version + flags (4 bytes), an entry count (4 bytes), then the
+  // offsets (4 bytes each in stco, 8 in co64).
   for (const table of tables) {
-    const entriesAt = table.start + table.headerSize + 4 // skip version + flags
-    const count = out.readUInt32BE(entriesAt)
-    const width = table.type === 'stco' ? 4 : 8
-    if (entriesAt + 4 + count * width > table.start + table.size) {
+    const countAt = table.start + table.headerSize + 4
+    const entryCount = patched.readUInt32BE(countAt)
+    const entrySize = table.type === 'stco' ? 4 : 8
+    const firstEntryAt = countAt + 4
+    if (firstEntryAt + entryCount * entrySize > table.start + table.size) {
       throw new Error('The MP4 chunk offset table is damaged.')
     }
-    for (let i = 0; i < count; i++) {
-      const at = entriesAt + 4 + i * width
-      if (width === 4) {
-        const offset = out.readUInt32BE(at)
+    for (let entry = 0; entry < entryCount; entry++) {
+      const entryAt = firstEntryAt + entry * entrySize
+      if (entrySize === 4) {
+        const offset = patched.readUInt32BE(entryAt)
         if (offset < insertAt) continue
-        if (offset + extra > 0xffffffff) {
+        if (offset + addedBytes > 0xffffffff) {
           throw new Error(
             'The file is too large to add tags to without rewriting its offset table.'
           )
         }
-        out.writeUInt32BE(offset + extra, at)
+        patched.writeUInt32BE(offset + addedBytes, entryAt)
       } else {
-        const offset = out.readBigUInt64BE(at)
-        if (offset >= BigInt(insertAt)) out.writeBigUInt64BE(offset + BigInt(extra), at)
+        const offset = patched.readBigUInt64BE(entryAt)
+        if (offset >= BigInt(insertAt))
+          patched.writeBigUInt64BE(offset + BigInt(addedBytes), entryAt)
       }
     }
   }
-  return out
+  return patched
 }
 
 // ---------------------------------------------------------------------------
@@ -177,8 +188,10 @@ export const mp4 = taglibHandler({
    * @returns "ALAC (M4A)" or "AAC (M4A)".
    */
   codec(file) {
-    const desc = (file.properties?.codecs ?? []).map((c) => c?.description ?? '').join(' ')
-    return /alac/i.test(desc) ? 'ALAC (M4A)' : 'AAC (M4A)'
+    const descriptions = (file.properties?.codecs ?? [])
+      .map((codec) => codec?.description ?? '')
+      .join(' ')
+    return /alac/i.test(descriptions) ? 'ALAC (M4A)' : 'AAC (M4A)'
   },
   /**
    * Reads the full date from the ©day atom (the generic tag only gives a year).
@@ -214,12 +227,12 @@ export const mp4 = taglibHandler({
   /**
    * Adds user data to the temp copy if it has none (see {@link addMp4UserData}).
    *
-   * @param tmp - Path of the temp copy.
+   * @param tempPath - Path of the temp copy.
    * @returns Resolves once the copy is ready for the library.
    * @throws If the MP4 structure is damaged.
    */
-  async prepareCopy(tmp) {
-    const patched = addMp4UserData(await readFile(tmp))
-    if (patched) await writeFile(tmp, patched)
+  async prepareCopy(tempPath) {
+    const patched = addMp4UserData(await readFile(tempPath))
+    if (patched) await writeFile(tempPath, patched)
   }
 })

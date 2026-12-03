@@ -34,16 +34,25 @@ export function parseChecksumFile(
   const file: [string, string][] = []
   const pcm: [string, string][] = []
   const baseName = (path: string): string => path.trim().split(/[\\/]/).pop()!
-  for (const raw of text.split(/\r?\n/)) {
-    const line = raw.trim()
-    let m = /^([0-9a-f]{32})\s+\[shntool\]\s+(.+)$/i.exec(line)
-    if (m) {
-      pcm.push([baseName(m[2]), m[1].toLowerCase()])
+  for (const rawLine of text.split(/\r?\n/)) {
+    const line = rawLine.trim()
+
+    // "<md5>  [shntool]  <name>": always an audio MD5.
+    const shntool = /^([0-9a-f]{32})\s+\[shntool\]\s+(.+)$/i.exec(line)
+    if (shntool) {
+      const [, md5, name] = shntool
+      pcm.push([baseName(name), md5.toLowerCase()])
       continue
     }
-    m = /^([0-9a-f]{32}) [ *](.+)$/i.exec(line) ?? /^MD5 \((.+)\) = ([0-9a-f]{32})$/i.exec(line)
-    if (!m) continue
-    const [md5, name] = /^[0-9a-f]{32}$/i.test(m[1]) ? [m[1], m[2]] : [m[2], m[1]]
+
+    // "<md5>  <name>" or "<md5> *<name>" (md5sum), or "MD5 (<name>) = <md5>" (BSD).
+    const md5sumStyle = /^([0-9a-f]{32}) [ *](.+)$/i.exec(line)
+    const bsdStyle = /^MD5 \((.+)\) = ([0-9a-f]{32})$/i.exec(line)
+    let entry: [name: string, md5: string]
+    if (md5sumStyle) entry = [md5sumStyle[2], md5sumStyle[1]]
+    else if (bsdStyle) entry = [bsdStyle[1], bsdStyle[2]]
+    else continue
+    const [name, md5] = entry
     ;(audioOnly ? pcm : file).push([baseName(name), md5.toLowerCase()])
   }
   return { file, pcm }
@@ -61,24 +70,25 @@ export async function readChecksums(
   folder: string,
   read = (path: string): Promise<string> => readFile(path, 'latin1')
 ): Promise<Checksums> {
-  const sums: Checksums = { file: new Map(), pcm: new Map() }
-  const names = (await readdir(folder, { withFileTypes: true }))
-    .filter((e) => e.isFile() && CHECKSUM_EXTENSIONS.has(extname(e.name).toLowerCase()))
-    .map((e) => e.name)
+  const checksums: Checksums = { file: new Map(), pcm: new Map() }
+  const checksumFiles = (await readdir(folder, { withFileTypes: true }))
+    .filter((entry) => entry.isFile() && CHECKSUM_EXTENSIONS.has(extname(entry.name).toLowerCase()))
+    .map((entry) => entry.name)
     .sort()
-  for (const from of names) {
+  for (const from of checksumFiles) {
     const text = await read(join(folder, from)).catch(() => '')
     const parsed = parseChecksumFile(text, extname(from).toLowerCase() === '.st5')
-    for (const [kind, list] of [
+    for (const [kind, entries] of [
       ['file', parsed.file],
       ['pcm', parsed.pcm]
     ] as const) {
-      for (const [name, md5] of list) {
-        if (!sums[kind].has(name.toLowerCase())) sums[kind].set(name.toLowerCase(), { md5, from })
+      for (const [name, md5] of entries) {
+        const key = name.toLowerCase()
+        if (!checksums[kind].has(key)) checksums[kind].set(key, { md5, from })
       }
     }
   }
-  return sums
+  return checksums
 }
 
 /**

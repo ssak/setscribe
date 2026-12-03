@@ -1,9 +1,13 @@
+// A checkbox that can also show as partly ticked.
+
 interface Props {
+  /** Accessible name. */
   label: string
   checked: boolean
   /** Show as partly ticked (only when not checked). */
   indeterminate?: boolean
   disabled?: boolean
+  /** Called with the new ticked state. */
   onChange: (checked: boolean) => void
 }
 
@@ -15,7 +19,7 @@ interface Props {
  * @param props.label - Accessible name.
  * @param props.checked - Whether it's ticked.
  * @param props.indeterminate - Show as partly ticked (only when not checked).
- * @param props.disabled - Whether it can be changed.
+ * @param props.disabled - Whether it's locked.
  * @param props.onChange - Called with the new ticked state.
  * @returns The checkbox.
  */
@@ -32,10 +36,11 @@ export function TriStateCheckbox({
       aria-label={label}
       checked={checked}
       disabled={disabled}
-      ref={(el) => {
-        if (el) el.indeterminate = !!indeterminate && !checked
+      // The partly-ticked state can only be set on the element, not as an attribute.
+      ref={(input) => {
+        if (input) input.indeterminate = !!indeterminate && !checked
       }}
-      onChange={(e) => onChange(e.target.checked)}
+      onChange={(event) => onChange(event.target.checked)}
     />
   )
 }

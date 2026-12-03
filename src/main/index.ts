@@ -1,3 +1,7 @@
+// The main process's entry point: creates the window, the services behind the
+// IPC channels, and the player's file protocol, and asks before closing while
+// files are being converted.
+
 import { dirname, join } from 'node:path'
 import { app, BrowserWindow, dialog, protocol, safeStorage, screen, session, shell } from 'electron'
 import icon from '../../packaging/icon.png?asset'
@@ -60,7 +64,8 @@ export function initialWindowSize(workArea: { width: number; height: number }): 
  * smaller (minimum 640×480), context-isolated, with
  * the preload bridge. It's shown once ready; links open in the system browser
  * (web links only); in development it loads the Vite dev server, otherwise the
- * built page. Closing it while a CD is being ripped asks first.
+ * built page. Closing it while files are being converted (or a CD ripped)
+ * asks first.
  *
  * @param folders - The folder session, to know whether a rip is running.
  */
@@ -156,12 +161,12 @@ async function installDevTools(): Promise<void> {
     const { downloadChromeExtension } =
       await import('electron-devtools-installer/dist/downloadChromeExtension')
     const { extensions } = session.defaultSession
-    const ext =
-      extensions.getAllExtensions().find((e) => e.id === REACT_DEVELOPER_TOOLS.id) ??
+    const extension =
+      extensions.getAllExtensions().find((loaded) => loaded.id === REACT_DEVELOPER_TOOLS.id) ??
       (await extensions.loadExtension(await downloadChromeExtension(REACT_DEVELOPER_TOOLS.id), {
         allowFileAccess: true
       }))
-    console.log(`Loaded DevTools extension: ${ext.name}`)
+    console.log(`Loaded DevTools extension: ${extension.name}`)
   } catch (err) {
     console.warn('Could not load React DevTools:', err)
   }

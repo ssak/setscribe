@@ -54,13 +54,13 @@ export function ShowFinder({
 }: Props): React.JSX.Element {
   const [band, setBand] = useState<string>(initial?.band ?? '')
   const [dateText, setDateText] = useState(initial?.date ?? '')
-  const [stored, setChoice] = useStoredState<string>('setscribe.search', '')
+  const [storedChoice, setChoice] = useStoredState<string>('setscribe.search', '')
   const [exactFirst, setExactFirst] = useStoredState<boolean>('setscribe.search.exact-first', true)
   const [fallback, setFallback] = useStoredState<boolean>('setscribe.search.fallback', true)
   // Until one is chosen: both with a setlist.fm key, else etree (which needs none).
   const choice: SearchChoice =
-    stored === 'etree' || stored === 'setlistfm' || stored === 'both'
-      ? stored
+    storedChoice === 'etree' || storedChoice === 'setlistfm' || storedChoice === 'both'
+      ? storedChoice
       : hasKey
         ? 'both'
         : 'etree'
@@ -83,15 +83,15 @@ export function ShowFinder({
       {note && <p className="notice">{note}</p>}
       <fieldset className={`plain ${styles.sources}`}>
         <legend>Search on</legend>
-        {(['etree', 'setlistfm', 'both'] as const).map((c) => (
-          <label key={c} className="checkbox">
+        {(['etree', 'setlistfm', 'both'] as const).map((option) => (
+          <label key={option} className="checkbox">
             <input
               type="radio"
               name="search-source"
-              checked={choice === c}
-              onChange={() => setChoice(c)}
+              checked={choice === option}
+              onChange={() => setChoice(option)}
             />
-            {c === 'both' ? 'Both' : SOURCE_NAMES[c]}
+            {option === 'both' ? 'Both' : SOURCE_NAMES[option]}
           </label>
         ))}
         {!hasKey && choice !== 'etree' && (
@@ -108,7 +108,7 @@ export function ShowFinder({
           <input
             type="checkbox"
             checked={exactFirst}
-            onChange={(e) => setExactFirst(e.target.checked)}
+            onChange={(event) => setExactFirst(event.target.checked)}
           />
           Look for the exact recording on etree first, when the folder gives its shnid
         </label>
@@ -116,7 +116,7 @@ export function ShowFinder({
           <input
             type="checkbox"
             checked={fallback}
-            onChange={(e) => setFallback(e.target.checked)}
+            onChange={(event) => setFallback(event.target.checked)}
           />
           If nothing is found, search the other source
           {choice === 'etree' && !hasKey && (
@@ -125,21 +125,25 @@ export function ShowFinder({
         </label>
       </details>
       <form
-        onSubmit={(e: FormEvent) => {
-          e.preventDefault()
+        onSubmit={(event: FormEvent) => {
+          event.preventDefault()
           if (query) void finder.search({ name: band.trim(), query, choice, exactFirst, fallback })
         }}
         className={styles.lookup}
       >
         <label>
           Band
-          <input value={band} onChange={(e) => setBand(e.target.value)} placeholder="e.g. Phish" />
+          <input
+            value={band}
+            onChange={(event) => setBand(event.target.value)}
+            placeholder="e.g. Phish"
+          />
         </label>
         <label>
           Date (optional)
           <input
             value={dateText}
-            onChange={(e) => setDateText(e.target.value)}
+            onChange={(event) => setDateText(event.target.value)}
             placeholder="yyyy-mm-dd"
             className={query ? '' : 'invalid'}
             aria-invalid={!query}
@@ -195,14 +199,19 @@ export function ShowFinder({
         <div className={styles.artistPicker}>
           <h2>Which band did you mean?</h2>
           <ul>
-            {stage.candidates.map((a) => (
-              <li key={`${sourceOf(a)}:${a.mbid}`}>
-                <button type="button" onClick={() => void finder.pickArtist(a, stage.query)}>
-                  {a.name}
+            {stage.candidates.map((candidate) => (
+              <li key={`${sourceOf(candidate)}:${candidate.mbid}`}>
+                <button
+                  type="button"
+                  onClick={() => void finder.pickArtist(candidate, stage.query)}
+                >
+                  {candidate.name}
                 </button>
-                {a.disambiguation && <span className="muted small"> {a.disambiguation}</span>}
+                {candidate.disambiguation && (
+                  <span className="muted small"> {candidate.disambiguation}</span>
+                )}
                 {mixedArtists && (
-                  <span className="muted small"> · {SOURCE_NAMES[sourceOf(a)]}</span>
+                  <span className="muted small"> · {SOURCE_NAMES[sourceOf(candidate)]}</span>
                 )}
               </li>
             ))}
@@ -236,7 +245,7 @@ export function ShowFinder({
             artist={stage.artist}
             exact={exact}
             {...listProps}
-            onOpen={(s) => void finder.open(s, stage.artist)}
+            onOpen={(show) => void finder.open(show, stage.artist)}
           />
         )}
         {stage.kind === 'list' && (
@@ -247,7 +256,7 @@ export function ShowFinder({
               showSource={new Set(stage.shows.map(sourceOf)).size > 1}
               exact={exact}
               {...listProps}
-              onOpen={(s) => void finder.open(s, stage.artist)}
+              onOpen={(show) => void finder.open(show, stage.artist)}
             />
           </>
         )}

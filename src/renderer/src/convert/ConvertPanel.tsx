@@ -1,3 +1,5 @@
+// The conversion choices (output, quality, where the originals go), then progress and results.
+
 import { useEffect, useState } from 'react'
 import { isSafeFileName } from '../../../shared/file-names'
 import { plural } from '../../../shared/text'
@@ -55,7 +57,8 @@ interface Props {
   blocked?: boolean
 }
 
-const LEVELS = Array.from({ length: 9 }, (_, n) => n)
+/** FLAC's compression levels, 0–8. */
+const LEVELS = Array.from({ length: 9 }, (_, level) => level)
 
 /**
  * Converts the folder's SHN, APE, WavPack, WAV and AIFF files to FLAC or MP3
@@ -109,15 +112,15 @@ export function ConvertPanel({
 
   useEffect(() => {
     if (!readOnly) return
-    let live = true
+    let mounted = true
     window.api.audio
       .outputFolder()
       .catch(() => null)
       .then((path) => {
-        if (live) setOutput(path)
+        if (mounted) setOutput(path)
       })
     return () => {
-      live = false
+      mounted = false
     }
   }, [readOnly])
 
@@ -133,6 +136,7 @@ export function ConvertPanel({
   }
 
   const ripsToWav = audioCd && readOnly
+  // The stored choices are plain strings; anything unexpected falls back to the default.
   const choices: ConvertChoices = {
     format: format === 'mp3' ? 'mp3' : format === 'wav' && ripsToWav ? 'wav' : 'flac',
     level: parseLevel(level),
@@ -151,7 +155,7 @@ export function ConvertPanel({
   const busy = state.kind === 'converting'
   const finished = state.kind === 'done'
   const unit = audioCd ? 'track' : 'file'
-  const fromDisc = files.some((f) => f.format === 'cda')
+  const fromDisc = files.some((file) => file.format === 'cda')
 
   return (
     <div className={styles.convert}>
@@ -186,10 +190,14 @@ export function ConvertPanel({
           {choices.format === 'flac' && (
             <label className={styles.option}>
               Compression
-              <select value={choices.level} onChange={(e) => setLevel(e.target.value)}>
-                {LEVELS.map((n) => (
-                  <option key={n} value={n}>
-                    {n === 0 ? '0 (fastest)' : n === 8 ? '8 (smallest)' : n}
+              <select value={choices.level} onChange={(event) => setLevel(event.target.value)}>
+                {LEVELS.map((levelOption) => (
+                  <option key={levelOption} value={levelOption}>
+                    {levelOption === 0
+                      ? '0 (fastest)'
+                      : levelOption === 8
+                        ? '8 (smallest)'
+                        : levelOption}
                   </option>
                 ))}
               </select>
@@ -214,7 +222,7 @@ export function ConvertPanel({
           {choices.format === 'mp3' && (
             <label className={styles.option}>
               Quality
-              <select value={choices.mp3} onChange={(e) => setMp3(e.target.value)}>
+              <select value={choices.mp3} onChange={(event) => setMp3(event.target.value)}>
                 {MP3_QUALITIES.map((q) => (
                   <option key={q.id} value={q.id}>
                     {q.label}
@@ -274,7 +282,7 @@ export function ConvertPanel({
                 value={saveAs}
                 spellCheck={false}
                 className={badName ? 'invalid' : undefined}
-                onChange={(e) => setSaveAs(e.target.value)}
+                onChange={(event) => setSaveAs(event.target.value)}
               />
             </label>
           </div>
@@ -306,7 +314,7 @@ export function ConvertPanel({
                   value={subfolder}
                   spellCheck={false}
                   className={badName ? 'invalid' : undefined}
-                  onChange={(e) => setSubfolder(e.target.value)}
+                  onChange={(event) => setSubfolder(event.target.value)}
                 />
               </label>
             )}
@@ -366,7 +374,10 @@ export function ConvertPanel({
       {state.kind === 'error' && <p className="error">{state.message}</p>}
       {state.kind === 'done' && (
         <div className={styles.results}>
-          <p role="status" className={state.results.every((r) => r.ok) ? 'notice' : 'error'}>
+          <p
+            role="status"
+            className={state.results.every((result) => result.ok) ? 'notice' : 'error'}
+          >
             {summary(
               state.results,
               choices.originals === 'subfolder' ? subfolder.trim() : null,
@@ -376,13 +387,13 @@ export function ConvertPanel({
               unit
             )}
           </p>
-          {state.results.some((r) => !r.ok) && (
+          {state.results.some((result) => !result.ok) && (
             <ul aria-label="Files not converted" className={styles.failed}>
               {state.results
-                .filter((r) => !r.ok)
-                .map((r) => (
-                  <li key={r.file}>
-                    <strong>{r.file}</strong>: {r.error}
+                .filter((result) => !result.ok)
+                .map((result) => (
+                  <li key={result.file}>
+                    <strong>{result.file}</strong>: {result.error}
                   </li>
                 ))}
             </ul>
@@ -396,7 +407,7 @@ export function ConvertPanel({
       <div className="actions">
         {state.kind === 'done' ? (
           <button type="button" className="primary" onClick={() => onFinished(state.results)}>
-            {state.results.some((r) => r.ok) ? 'Show the converted files' : 'Close'}
+            {state.results.some((result) => result.ok) ? 'Show the converted files' : 'Close'}
           </button>
         ) : busy ? (
           <button type="button" disabled={converter.cancelling} onClick={converter.cancel}>

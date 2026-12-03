@@ -1,3 +1,6 @@
+// Where the new tags come from: find the show or open a text file, or which
+// show or file is in use.
+
 import { describePlace } from '../../../shared/album-title'
 import type { LookupResult } from '../../../shared/types'
 import { describeTrackCount, type EditableAlbum } from '../album'
@@ -21,12 +24,15 @@ export function sourceOf(result: LookupResult): TagSource {
 }
 
 interface Props {
+  /** The show, as it was opened. */
   result: LookupResult
+  /** The album being edited. */
   album: EditableAlbum
   /** What a search would start with, e.g. "Grateful Dead · 1977-05-08". */
   searchHint?: string
   /** The text file the card opens, e.g. "Opens gd77-05-08.txt, which lists 20 tracks." */
   textHint?: string
+  /** Opens the show search (etree and setlist.fm). */
   onSearch: () => void
   /** Reads a text file: the likely one, or (with `choose`) one picked in a file chooser. */
   onText: (choose: boolean) => void
@@ -34,14 +40,15 @@ interface Props {
   lineUp?: React.ReactNode
   /** Why the last choice couldn't be used. */
   warning?: string
+  /** Blocks the choices (while writing). */
   disabled?: boolean
 }
 
 /**
  * Where the new tags come from. While they're the files' own (which can be
- * typed over), two choices: find the show (on etree or setlist.fm), or open a text file. Once a
- * show or text file is used, one line says which, with Line up by titles and
- * a menu to change the source.
+ * typed over), two choices: find the show (on etree or setlist.fm), or open a
+ * text file. Once a show or text file is used, one line says which, with Line
+ * up by titles and a menu to change the source.
  *
  * @param props - The component's props.
  * @param props.result - The show, as it was opened.
@@ -128,7 +135,7 @@ export function SourceBar({
         </span>
         <span className={styles.about}>
           <strong>
-            {[album.artist, album.date].filter((s) => s.trim()).join(' · ') || 'Unknown show'}
+            {[album.artist, album.date].filter((part) => part.trim()).join(' · ') || 'Unknown show'}
           </strong>
           <span className="muted small">
             {[

@@ -1,3 +1,5 @@
+// The setlist.fm API key's status, and when to ask for a key.
+
 import { useEffect, useState } from 'react'
 import type { ApiKeyStatus } from '../../shared/types'
 import type { KeyPromptReason } from './ApiKeyPrompt'
@@ -29,16 +31,18 @@ export function useApiKeyPrompt(): ApiKeyPromptState {
   const [prompt, setPrompt] = useState<KeyPromptReason | null>(null)
 
   useEffect(() => {
-    let live = true
-    void window.api.key.status().then((s) => {
-      if (!live) return
+    let mounted = true
+    void window.api.key.status().then((keyStatus) => {
+      if (!mounted) return
       // No prompt at the start: etree needs no key, so it's asked for only when
       // a setlist.fm search needs one (the main process says so).
-      setStatus(s)
+      setStatus(keyStatus)
     })
-    const unsubscribe = window.api.key.onNeeded((reason) => setPrompt((open) => open ?? reason))
+    const unsubscribe = window.api.key.onNeeded((reason) =>
+      setPrompt((openReason) => openReason ?? reason)
+    )
     return () => {
-      live = false
+      mounted = false
       unsubscribe()
     }
   }, [])
@@ -47,8 +51,8 @@ export function useApiKeyPrompt(): ApiKeyPromptState {
     status,
     prompt,
     ask: setPrompt,
-    done(s) {
-      setStatus(s)
+    done(newStatus) {
+      setStatus(newStatus)
       setPrompt(null)
     },
     cancel: () => setPrompt(null)

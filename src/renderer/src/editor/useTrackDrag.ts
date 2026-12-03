@@ -1,14 +1,19 @@
+// Reordering table rows by dragging a handle or with the arrow keys.
+
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
 import { insertionIndex, movesItem } from './track-list'
 
 /** A drag in progress: the row being dragged and where it would land. */
 export interface DragState {
+  /** The dragged row's position. */
   from: number
-  /** Insertion index (0…n). */
+  /** Where it would be inserted (0…number of rows). */
   to: number
 }
 
+/** A table's drag-to-reorder state, and what to attach to its rows and handles. */
 export interface TrackDrag {
+  /** The drag in progress, or null. */
   drag: DragState | null
   /** What the last move did, for a screen-reader live region. */
   message: string
@@ -38,8 +43,8 @@ export interface TrackDrag {
     index: number,
     id: number
   ): {
-    onPointerDown(e: React.PointerEvent): void
-    onKeyDown(e: React.KeyboardEvent): void
+    onPointerDown(event: React.PointerEvent): void
+    onKeyDown(event: React.KeyboardEvent): void
   }
 }
 
@@ -73,7 +78,9 @@ export function dropMarks(drag: DragState | null, index: number, count: number):
 }
 
 /** How close to the window's top or bottom edge (px) a drag scrolls the page. */
-const EDGE = 48
+const SCROLL_EDGE = 48
+/** How far (px) the page scrolls for each pointer move near an edge. */
+const SCROLL_STEP = 12
 
 /**
  * Lets rows be reordered by dragging a handle (mouse, touch or pen) or with
@@ -88,10 +95,11 @@ export function useTrackDrag(count: number, onMove: (from: number, to: number) =
   /** Row elements by position, and handles by id; only read in event handlers. */
   const rows = useRef(new Map<number, HTMLElement>())
   const handles = useRef(new Map<number, HTMLElement>())
-  /** A handle to focus after a keyboard move (moving a row's element blurs it). */
+  /** The id of a handle to focus after a keyboard move (moving a row's element blurs it). */
   const pendingFocus = useRef<number | null>(null)
   const [message, setMessage] = useState('')
 
+  // After each render, give focus back to the handle of a row just moved by key.
   useLayoutEffect(() => {
     if (pendingFocus.current === null) return
     handles.current.get(pendingFocus.current)?.focus()
@@ -108,6 +116,7 @@ export function useTrackDrag(count: number, onMove: (from: number, to: number) =
   const commit = (from: number, to: number): boolean => {
     if (to < 0 || to > count || !movesItem(from, to)) return false
     onMove(from, to)
+    // `to` counts the row itself while it's still in place, so moving down lands one less.
     const position = to > from ? to : to + 1
     setMessage(`Moved track ${from + 1} to position ${position} of ${count}.`)
     return true
@@ -120,23 +129,23 @@ export function useTrackDrag(count: number, onMove: (from: number, to: number) =
    * @returns The insertion index.
    */
   const targetAt = (y: number): number => {
-    const mids = Array.from({ length: count }, (_, i) => {
-      const r = rows.current.get(i)?.getBoundingClientRect()
-      return r ? r.top + r.height / 2 : Infinity
+    const midpoints = Array.from({ length: count }, (_, index) => {
+      const box = rows.current.get(index)?.getBoundingClientRect()
+      return box ? box.top + box.height / 2 : Infinity
     })
-    return insertionIndex(mids, y)
+    return insertionIndex(midpoints, y)
   }
 
   /**
    * Updates the drop point, scrolling when near the window's edge.
    *
-   * @param e - The pointer event.
+   * @param event - The pointer event.
    */
-  const onPointerMove = useEffectEvent((e: PointerEvent): void => {
+  const onPointerMove = useEffectEvent((event: PointerEvent): void => {
     if (!drag) return
-    if (e.clientY < EDGE) window.scrollBy(0, -12)
-    else if (e.clientY > window.innerHeight - EDGE) window.scrollBy(0, 12)
-    const to = targetAt(e.clientY)
+    if (event.clientY < SCROLL_EDGE) window.scrollBy(0, -SCROLL_STEP)
+    else if (event.clientY > window.innerHeight - SCROLL_EDGE) window.scrollBy(0, SCROLL_STEP)
+    const to = targetAt(event.clientY)
     if (to !== drag.to) setDrag({ ...drag, to })
   })
 
@@ -160,20 +169,20 @@ export function useTrackDrag(count: number, onMove: (from: number, to: number) =
     /**
      * Cancels the drag on Escape.
      *
-     * @param e - The key event.
+     * @param event - The key event.
      */
-    const onKey = (e: KeyboardEvent): void => {
-      if (e.key !== 'Escape') return
-      e.preventDefault()
+    const onKey = (event: KeyboardEvent): void => {
+      if (event.key !== 'Escape') return
+      event.preventDefault()
       cancel()
     }
     /**
      * Passes pointer moves to the latest handler.
      *
-     * @param e - The pointer event.
+     * @param event - The pointer event.
      */
-    const move = (e: PointerEvent): void => {
-      onPointerMove(e)
+    const move = (event: PointerEvent): void => {
+      onPointerMove(event)
     }
     /**
      * Passes the release to the latest handler.
@@ -229,23 +238,26 @@ export function useTrackDrag(count: number, onMove: (from: number, to: number) =
       /**
        * Starts a drag with the main button.
        *
-       * @param e - The pointer event.
+       * @param event - The pointer event.
        */
-      onPointerDown(e) {
-        if (e.button !== 0) return
-        e.preventDefault()
+      onPointerDown(event) {
+        if (event.button !== 0) return
+        event.preventDefault()
         setDrag({ from: index, to: index })
       },
       /**
        * Moves the row one place with ↑/↓ (not during a pointer drag).
        *
-       * @param e - The key event.
+       * @param event - The key event.
        */
-      onKeyDown(e) {
-        if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return
-        e.preventDefault()
+      onKeyDown(event) {
+        if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return
+        event.preventDefault()
         if (drag) return
-        if (commit(index, e.key === 'ArrowUp' ? index - 1 : index + 2)) pendingFocus.current = id
+        // Insertion indexes: one place up is before the row above; one place
+        // down is after the row below, which is two past this one.
+        const to = event.key === 'ArrowUp' ? index - 1 : index + 2
+        if (commit(index, to)) pendingFocus.current = id
       }
     })
   }

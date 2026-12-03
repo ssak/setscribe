@@ -3,6 +3,7 @@
 
 import { useState } from 'react'
 
+/** The two colour themes. */
 export type Theme = 'dark' | 'light'
 
 /** The local storage key that holds the chosen theme. */

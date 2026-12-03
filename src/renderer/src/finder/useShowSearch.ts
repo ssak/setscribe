@@ -31,7 +31,7 @@ import type { ExactShow } from './ShowList'
  * @param query - A year, year and month, or full date.
  * @returns e.g. "in 1977", "in May 1977" or "on 1977-05-08".
  */
-function describe(query: Exclude<DateQuery, { kind: 'any' }>): string {
+function describeDateQuery(query: Exclude<DateQuery, { kind: 'any' }>): string {
   switch (query.kind) {
     case 'day':
       return `on ${query.date}`
@@ -42,6 +42,7 @@ function describe(query: Exclude<DateQuery, { kind: 'any' }>): string {
   }
 }
 
+/** What the search needs from the finder. */
 interface Options {
   /** Called with the chosen show's details once it's open. */
   onOpen: (result: LookupResult) => void
@@ -57,7 +58,9 @@ interface Options {
 export interface SearchRequest {
   /** The band typed (trimmed). */
   name: string
+  /** The date typed. */
   query: DateQuery
+  /** Which sources to search. */
   choice: SearchChoice
   /** Look for the exact recording (by shnid) first. */
   exactFirst: boolean
@@ -67,14 +70,20 @@ export interface SearchRequest {
 
 /** The search's state, and what can be done with it. */
 export interface ShowSearch {
+  /** What the finder shows. */
   state: FinderState
   /** The show holding the folder's recording, once found by its shnid: listed first. */
   exact: ExactShow | undefined
+  /** Starts a new search. */
   search: (request: SearchRequest) => Promise<void>
+  /** Opens the folder's recording by its shnid, as a new search. */
   lookUpExact: (name: string) => Promise<void>
+  /** Opens a listed show. */
   open: (show: Pick<ShowSummary, 'id' | 'artist' | 'source'>, artist: ArtistMatch) => Promise<void>
+  /** Adds the next page of bands to the band list. */
   moreArtists: () => Promise<void>
-  pickArtist: (artist: ArtistMatch, q: DateQuery) => Promise<void>
+  /** Carries on the search with the band chosen from the list. */
+  pickArtist: (artist: ArtistMatch, dateQuery: DateQuery) => Promise<void>
   /** Shows the list again after a show was opened. */
   showList: () => void
 }
@@ -133,7 +142,7 @@ export function useShowSearch({ onOpen, onSearch, shnid, hasKey }: Options): Sho
    *
    * @param searchId - The search this belongs to.
    * @param artists - The band, as found on each source (the first one names it).
-   * @param q - The date query.
+   * @param dateQuery - The date query.
    * @param autoOpen - Whether to open the only show found.
    * @returns Null when listed (or opened), else why nothing was found.
    * @throws The first source's error if no source could list shows.
@@ -141,31 +150,37 @@ export function useShowSearch({ onOpen, onSearch, shnid, hasKey }: Options): Sho
   async function browse(
     searchId: number,
     artists: ArtistMatch[],
-    q: DateQuery,
+    dateQuery: DateQuery,
     autoOpen = true
   ): Promise<string | null> {
     const [artist] = artists
-    if (q.kind === 'any') {
+    if (dateQuery.kind === 'any') {
       dispatch({ type: 'years', searchId, artist })
       return null
     }
     dispatch({ type: 'searching', searchId })
-    const query =
-      q.kind === 'day'
-        ? { date: q.date }
-        : { year: q.year, ...(q.kind === 'month' ? { month: q.month } : {}) }
+    const showQuery =
+      dateQuery.kind === 'day'
+        ? { date: dateQuery.date }
+        : {
+            year: dateQuery.year,
+            ...(dateQuery.kind === 'month' ? { month: dateQuery.month } : {})
+          }
     const settled = await Promise.allSettled(
-      artists.map((a) => catalog(sourceOf(a)).shows(a.mbid, query))
+      artists.map((band) => catalog(sourceOf(band)).shows(band.mbid, showQuery))
     )
-    const listed = settled.filter((r) => r.status === 'fulfilled')
+    const listed = settled.filter((outcome) => outcome.status === 'fulfilled')
     if (listed.length === 0) throw (settled[0] as PromiseRejectedResult).reason
-    const shows = listed.flatMap((r) => r.value).sort((a, b) => a.date.localeCompare(b.date))
-    if (shows.length === 0) return `No shows found for ${artist.name} ${describe(q)}.`
+    const shows = listed
+      .flatMap((outcome) => outcome.value)
+      .sort((a, b) => a.date.localeCompare(b.date))
+    if (shows.length === 0)
+      return `No shows found for ${artist.name} ${describeDateQuery(dateQuery)}.`
     dispatch({
       type: 'listed',
       searchId,
       artist,
-      heading: `${plural(shows.length, 'show')} by ${artist.name} ${describe(q)}`,
+      heading: `${plural(shows.length, 'show')} by ${artist.name} ${describeDateQuery(dateQuery)}`,
       shows
     })
     // Only one show matches, so there's nothing to choose: open it.
@@ -180,7 +195,7 @@ export function useShowSearch({ onOpen, onSearch, shnid, hasKey }: Options): Sho
    * @param searchId - The search this belongs to.
    * @param sources - Where to search.
    * @param name - The band typed.
-   * @param q - The date query.
+   * @param dateQuery - The date query.
    * @param autoOpen - Whether to open the only show found.
    * @returns Null when something is shown, else why nothing was found.
    * @throws The first source's error if no source could be searched.
@@ -189,15 +204,19 @@ export function useShowSearch({ onOpen, onSearch, shnid, hasKey }: Options): Sho
     searchId: number,
     sources: ShowSource[],
     name: string,
-    q: DateQuery,
+    dateQuery: DateQuery,
     autoOpen = true
   ): Promise<string | null> {
-    const settled = await Promise.allSettled(sources.map((src) => catalog(src).findArtists(name)))
-    const found = settled.filter((r) => r.status === 'fulfilled').map((r) => r.value)
+    const settled = await Promise.allSettled(
+      sources.map((source) => catalog(source).findArtists(name))
+    )
+    const found = settled
+      .filter((outcome) => outcome.status === 'fulfilled')
+      .map((outcome) => outcome.value)
     if (found.length === 0) throw (settled[0] as PromiseRejectedResult).reason
-    const exactBands = found.flatMap((f) => (f.exact ? [f.exact] : []))
-    if (exactBands.length > 0) return browse(searchId, exactBands, q, autoOpen)
-    const candidates = found.flatMap((f) => f.candidates)
+    const exactBands = found.flatMap((bands) => (bands.exact ? [bands.exact] : []))
+    if (exactBands.length > 0) return browse(searchId, exactBands, dateQuery, autoOpen)
+    const candidates = found.flatMap((bands) => bands.candidates)
     if (candidates.length === 0) return `No band called “${name}” found.`
     dispatch({
       type: 'pick-artist',
@@ -206,7 +225,7 @@ export function useShowSearch({ onOpen, onSearch, shnid, hasKey }: Options): Sho
       candidates,
       // More bands can be asked for from setlist.fm alone.
       nextPage: sources.length === 1 ? found[0].nextPage : undefined,
-      query: q
+      query: dateQuery
     })
     return null
   }
@@ -254,7 +273,8 @@ export function useShowSearch({ onOpen, onSearch, shnid, hasKey }: Options): Sho
    * @returns The new search's id.
    */
   function startSearch(): number {
-    const searchId = ++latestSearch.current
+    latestSearch.current += 1
+    const searchId = latestSearch.current
     onSearch?.()
     dispatch({ type: 'search', searchId })
     return searchId
@@ -306,21 +326,21 @@ export function useShowSearch({ onOpen, onSearch, shnid, hasKey }: Options): Sho
       }
       dispatch({ type: 'searching', searchId })
     }
-    const other = fallback && choice !== 'both' ? otherSource(choice, hasKey) : undefined
+    const fallbackSource = fallback && choice !== 'both' ? otherSource(choice, hasKey) : undefined
     let outcome: string | null
     try {
       outcome = await searchOn(searchId, sourcesFor(choice, hasKey), name, query)
     } catch (err) {
       outcome = cleanError(err)
     }
-    if (outcome !== null && other) {
+    if (outcome !== null && fallbackSource) {
       dispatch({
         type: 'fell-back',
         searchId,
-        message: `${SOURCE_NAMES[choice as ShowSource]}: ${outcome} Searched ${SOURCE_NAMES[other]} instead.`
+        message: `${SOURCE_NAMES[choice as ShowSource]}: ${outcome} Searched ${SOURCE_NAMES[fallbackSource]} instead.`
       })
       try {
-        outcome = await searchOn(searchId, [other], name, query)
+        outcome = await searchOn(searchId, [fallbackSource], name, query)
       } catch (err) {
         outcome = cleanError(err)
       }
@@ -354,13 +374,13 @@ export function useShowSearch({ onOpen, onSearch, shnid, hasKey }: Options): Sho
    * Continues the search with the band the user chose.
    *
    * @param artist - The chosen band.
-   * @param q - The date search.
+   * @param dateQuery - The date search.
    * @returns Resolves when results (or an error) are shown.
    */
-  async function pickArtist(artist: ArtistMatch, q: DateQuery): Promise<void> {
+  async function pickArtist(artist: ArtistMatch, dateQuery: DateQuery): Promise<void> {
     const searchId = latestSearch.current
     try {
-      const outcome = await browse(searchId, [artist], q)
+      const outcome = await browse(searchId, [artist], dateQuery)
       if (outcome !== null) dispatch({ type: 'failed', searchId, message: outcome })
     } catch (err) {
       dispatch({ type: 'failed', searchId, message: cleanError(err) })

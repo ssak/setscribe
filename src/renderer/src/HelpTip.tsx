@@ -1,3 +1,5 @@
+// The small (i) button that opens help at a section.
+
 import { HELP_TOPICS, useHelp, type HelpTopic } from './help'
 import { InfoIcon } from './icons'
 
@@ -11,16 +13,16 @@ import { InfoIcon } from './icons'
  */
 export function HelpTip({ topic }: { topic: HelpTopic }): React.JSX.Element {
   const openHelp = useHelp()
-  const title = HELP_TOPICS.find((t) => t.id === topic)!.title
+  const title = HELP_TOPICS.find((helpTopic) => helpTopic.id === topic)!.title
   return (
     <button
       type="button"
       className="help-tip"
       aria-label={`Help: ${title}`}
       title={`Help: ${title}`}
-      onClick={(e) => {
-        e.preventDefault()
-        e.stopPropagation()
+      onClick={(event) => {
+        event.preventDefault()
+        event.stopPropagation()
         openHelp(topic)
       }}
     >

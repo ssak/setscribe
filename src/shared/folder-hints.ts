@@ -1,4 +1,4 @@
-// Guessing which show a folder holds, to fill in the setlist.fm search: the
+// Guessing which show a folder holds, to fill in the show search: the
 // band from the files' artist tags or the folder name, and the date from the
 // files' date tags or the folder name (e.g. "gd85-09-03.sbd.miller…"), and
 // the recording's etree id (shnid) from the folder's or its text files' names.
@@ -44,13 +44,13 @@ export const BAND_ABBREVIATIONS: Readonly<Record<string, string>> = {
  * "Grateful Dead 1985.09.03").
  *
  * @param name - The folder's name (not its path).
- * @param now - The current year (for tests).
+ * @param currentYear - The current year (for tests).
  * @returns The date as yyyy-mm-dd, or undefined if there's no real date in it.
  */
-export function dateFromFolderName(name: string, now?: number): string | undefined {
-  const re = /(?<!\d)(\d{4}|\d{2})[-._](\d{1,2})[-._](\d{1,2})(?!\d)/g
-  for (const m of name.matchAll(re)) {
-    const date = dateFromParts(m[1], Number(m[2]), Number(m[3]), now)
+export function dateFromFolderName(name: string, currentYear?: number): string | undefined {
+  const datePattern = /(?<!\d)(\d{4}|\d{2})[-._](\d{1,2})[-._](\d{1,2})(?!\d)/g
+  for (const [, year, month, day] of name.matchAll(datePattern)) {
+    const date = dateFromParts(year, Number(month), Number(day), currentYear)
     if (date) return date
   }
   return undefined
@@ -67,9 +67,9 @@ export function dateFromFolderName(name: string, now?: number): string | undefin
 export function shnidFromName(name: string): number | undefined {
   const date = /(?<!\d)(?:\d{4}|\d{2})[-._]\d{1,2}[-._]\d{1,2}(?!\d)/.exec(name)
   if (!date) return undefined
-  const after = name.slice(date.index + date[0].length)
-  const m = /(?:^|\.)(\d{3,7})(?=\.|$)/.exec(after)
-  return m ? Number(m[1]) : undefined
+  const afterDate = name.slice(date.index + date[0].length)
+  const shnid = /(?:^|\.)(\d{3,7})(?=\.|$)/.exec(afterDate)
+  return shnid ? Number(shnid[1]) : undefined
 }
 
 /**
@@ -80,8 +80,8 @@ export function shnidFromName(name: string): number | undefined {
  * @returns The shnid and where it came from, or undefined.
  */
 export function shnidHint(folderName: string, textNames: string[] = []): ShowHints['shnid'] {
-  const own = shnidFromName(folderName)
-  if (own !== undefined) return { value: own, from: 'folder name' }
+  const fromFolderName = shnidFromName(folderName)
+  if (fromFolderName !== undefined) return { value: fromFolderName, from: 'folder name' }
   for (const name of textNames) {
     const value = shnidFromName(name)
     if (value !== undefined) return { value, from: 'text file' }
@@ -97,12 +97,13 @@ export function shnidHint(folderName: string, textNames: string[] = []): ShowHin
  * @returns The band's name, or undefined if the name doesn't give one.
  */
 export function bandFromFolderName(name: string): string | undefined {
-  const before = /^(.*?)(?:\d{4}|\d{2})[-._]\d{1,2}[-._]\d{1,2}(?!\d)/.exec(name)?.[1]
-  if (before === undefined) return undefined
-  const words = before.replace(/[-_.]+/g, ' ').trim()
-  const abbreviation = BAND_ABBREVIATIONS[words.toLowerCase()]
-  if (abbreviation) return abbreviation
-  // A written-out name has a space or is long enough not to be an abbreviation.
+  const beforeDate = /^(.*?)(?:\d{4}|\d{2})[-._]\d{1,2}[-._]\d{1,2}(?!\d)/.exec(name)?.[1]
+  if (beforeDate === undefined) return undefined
+  const words = beforeDate.replace(/[-_.]+/g, ' ').trim()
+  const abbreviatedBand = BAND_ABBREVIATIONS[words.toLowerCase()]
+  if (abbreviatedBand) return abbreviatedBand
+  // A written-out name has a space or is long enough (over 5 letters) not to
+  // be an unknown abbreviation.
   return /\s/.test(words) || words.length > 5 ? words : undefined
 }
 
@@ -115,14 +116,20 @@ export function bandFromFolderName(name: string): string | undefined {
  */
 export function commonTag(files: AudioFileInfo[], keys: string[]): string | undefined {
   for (const key of keys) {
-    const counts = new Map<string, number>()
-    for (const f of files) {
-      const value = f.tags?.[key]?.[0]?.trim()
-      if (value) counts.set(value, (counts.get(value) ?? 0) + 1)
+    const filesPerValue = new Map<string, number>()
+    for (const file of files) {
+      const value = file.tags?.[key]?.[0]?.trim()
+      if (value) filesPerValue.set(value, (filesPerValue.get(value) ?? 0) + 1)
     }
-    let best: string | undefined
-    for (const [value, n] of counts) if (!best || n > counts.get(best)!) best = value
-    if (best) return best
+    let mostCommon: string | undefined
+    let mostCommonCount = 0
+    for (const [value, count] of filesPerValue) {
+      if (count > mostCommonCount) {
+        mostCommon = value
+        mostCommonCount = count
+      }
+    }
+    if (mostCommon) return mostCommon
   }
   return undefined
 }
@@ -135,24 +142,29 @@ export function commonTag(files: AudioFileInfo[], keys: string[]): string | unde
  */
 export function dateFromTag(value: string | undefined): string | undefined {
   const text = value?.trim().replace(/[/.]/g, '-').slice(0, 10) ?? ''
-  const q = parseDateQuery(text)
-  if (!q || q.kind === 'any') return undefined
-  if (q.kind === 'day') return q.date
-  if (q.kind === 'month') return `${q.year}-${String(q.month).padStart(2, '0')}`
-  return String(q.year)
+  const query = parseDateQuery(text)
+  if (!query || query.kind === 'any') return undefined
+  if (query.kind === 'day') return query.date
+  if (query.kind === 'month') return `${query.year}-${String(query.month).padStart(2, '0')}`
+  return String(query.year)
 }
 
 /**
- * Suggests what to search setlist.fm for, from a folder's name and its files'
- * tags. The files' tags win for the band; for the date, the more specific of
- * the tags and the folder name wins (tags on a tie).
+ * Suggests what to search for, from a folder's name and its files' tags. The
+ * files' tags win for the band; for the date, the more specific of the tags
+ * and the folder name wins (tags on a tie). The shnid isn't looked for here
+ * (see {@link shnidHint}).
  *
  * @param folderName - The folder's name (not its path).
  * @param files - Its files.
- * @param now - The current year (for tests).
+ * @param currentYear - The current year (for tests).
  * @returns The band and date to search for, where they can be told.
  */
-export function showHints(folderName: string, files: AudioFileInfo[], now?: number): ShowHints {
+export function showHints(
+  folderName: string,
+  files: AudioFileInfo[],
+  currentYear?: number
+): ShowHints {
   const hints: ShowHints = {}
   const tagBand = commonTag(files, ['ARTIST', 'ALBUMARTIST'])
   const nameBand = bandFromFolderName(folderName)
@@ -160,7 +172,7 @@ export function showHints(folderName: string, files: AudioFileInfo[], now?: numb
   else if (nameBand) hints.band = { value: nameBand, from: 'folder name' }
 
   const tagDate = dateFromTag(commonTag(files, ['DATE']))
-  const nameDate = dateFromFolderName(folderName, now)
+  const nameDate = dateFromFolderName(folderName, currentYear)
   if (tagDate && (!nameDate || tagDate.length >= nameDate.length)) {
     hints.date = { value: tagDate, from: 'tags' }
   } else if (nameDate) hints.date = { value: nameDate, from: 'folder name' }
@@ -178,19 +190,19 @@ export function describeHints(hints: ShowHints): string | null {
   /**
    * Describes one hint's source.
    *
-   * @param what - "band" or "date".
+   * @param what - "band", "date" or "shnid".
    * @param from - Where it came from.
    * @returns e.g. "the band from its files’ tags".
    */
-  const part = (what: string, from: HintSource): string =>
+  const describeOne = (what: string, from: HintSource): string =>
     `the ${what} from ${from === 'tags' ? 'its files’ tags' : 'its name'}`
-  const parts = [
-    hints.band && part('band', hints.band.from),
-    hints.date && part('date', hints.date.from),
+  const descriptions = [
+    hints.band && describeOne('band', hints.band.from),
+    hints.date && describeOne('date', hints.date.from),
     hints.shnid &&
       (hints.shnid.from === 'text file'
         ? 'the shnid from a text file’s name'
-        : part('shnid', 'folder name'))
+        : describeOne('shnid', 'folder name'))
   ].filter(Boolean)
-  return parts.length > 0 ? `Filled in from your folder: ${parts.join(', ')}.` : null
+  return descriptions.length > 0 ? `Filled in from your folder: ${descriptions.join(', ')}.` : null
 }

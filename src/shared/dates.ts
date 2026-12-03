@@ -27,17 +27,20 @@ export const MONTH_NAMES = [
 export function parseDateQuery(input: string): DateQuery | null {
   const text = input.trim()
   if (text === '') return { kind: 'any' }
-  let m = /^(\d{4})$/.exec(text)
-  if (m) return { kind: 'year', year: Number(m[1]) }
-  m = /^(\d{4})-(\d{1,2})$/.exec(text)
-  if (m) {
-    const month = Number(m[2])
-    return month >= 1 && month <= 12 ? { kind: 'month', year: Number(m[1]), month } : null
+
+  const yearOnly = /^(\d{4})$/.exec(text)
+  if (yearOnly) return { kind: 'year', year: Number(yearOnly[1]) }
+
+  const yearMonth = /^(\d{4})-(\d{1,2})$/.exec(text)
+  if (yearMonth) {
+    const month = Number(yearMonth[2])
+    return month >= 1 && month <= 12 ? { kind: 'month', year: Number(yearMonth[1]), month } : null
   }
-  m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(text)
-  if (m) {
-    const [y, mo, d] = [m[1], m[2].padStart(2, '0'), m[3].padStart(2, '0')]
-    const iso = toIsoDate(`${d}-${mo}-${y}`)
+
+  const fullDate = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(text)
+  if (fullDate) {
+    const [, year, month, day] = fullDate
+    const iso = dateFromParts(year, Number(month), Number(day))
     return iso ? { kind: 'day', date: iso } : null
   }
   return null
@@ -50,25 +53,27 @@ export function parseDateQuery(input: string): DateQuery | null {
  * @returns "yyyy-mm-dd", or null if it isn't that format or isn't a real date.
  */
 export function toIsoDate(eventDate: string): string | null {
-  const m = /^(\d{2})-(\d{2})-(\d{4})$/.exec(eventDate.trim())
-  if (!m) return null
-  const [, d, mo, y] = m
-  const check = new Date(Date.UTC(+y, +mo - 1, +d))
-  if (check.getUTCMonth() !== +mo - 1 || check.getUTCDate() !== +d) return null
-  return `${y}-${mo}-${d}`
+  const match = /^(\d{2})-(\d{2})-(\d{4})$/.exec(eventDate.trim())
+  if (!match) return null
+  const [, day, month, year] = match
+  // Date.UTC rolls an impossible day over (31 April → 1 May), so a changed
+  // month or day means the date doesn't exist.
+  const parsed = new Date(Date.UTC(Number(year), Number(month) - 1, Number(day)))
+  if (parsed.getUTCMonth() !== Number(month) - 1 || parsed.getUTCDate() !== Number(day)) return null
+  return `${year}-${month}-${day}`
 }
 
 /**
  * Turns a two-digit year into four: up to this year's two digits means 20xx,
  * otherwise 19xx ("85" → 1985, "07" → 2007).
  *
- * @param yy - Two digits.
- * @param now - The current year (for tests).
+ * @param twoDigitYear - Two digits.
+ * @param currentYear - The current year (for tests).
  * @returns The four-digit year.
  */
-export function fullYear(yy: string, now = new Date().getFullYear()): number {
-  const n = Number(yy)
-  return n <= now % 100 ? 2000 + n : 1900 + n
+export function fullYear(twoDigitYear: string, currentYear = new Date().getFullYear()): number {
+  const yearInCentury = Number(twoDigitYear)
+  return yearInCentury <= currentYear % 100 ? 2000 + yearInCentury : 1900 + yearInCentury
 }
 
 /**
@@ -78,18 +83,18 @@ export function fullYear(yy: string, now = new Date().getFullYear()): number {
  * @param year - Four digits, or two (see fullYear).
  * @param month - 1–12.
  * @param day - 1–31.
- * @param now - The current year (for tests).
+ * @param currentYear - The current year (for tests).
  * @returns The date, or undefined if the parts don't make a real date.
  */
 export function dateFromParts(
   year: string,
   month: number,
   day: number,
-  now?: number
+  currentYear?: number
 ): string | undefined {
-  const y = year.length === 2 ? String(fullYear(year, now)) : year
-  const pad = (n: number): string => String(n).padStart(2, '0')
-  return toIsoDate(`${pad(day)}-${pad(month)}-${y}`) ?? undefined
+  const fourDigitYear = year.length === 2 ? String(fullYear(year, currentYear)) : year
+  const twoDigits = (value: number): string => String(value).padStart(2, '0')
+  return toIsoDate(`${twoDigits(day)}-${twoDigits(month)}-${fourDigitYear}`) ?? undefined
 }
 
 /**

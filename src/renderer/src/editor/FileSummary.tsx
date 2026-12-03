@@ -1,3 +1,5 @@
+// A folder file in the tag table: play button, name, current title and details.
+
 import type { AudioFileInfo } from '../../../shared/types'
 import { PlayIcon } from '../icons'
 import { FileDetails } from './FileDetails'
@@ -5,13 +7,18 @@ import styles from './FileSummary.module.css'
 
 /** The file loaded in the player, whether it's playing, and how to play another. */
 export interface FilePlayback {
+  /** The file loaded in the player, if any. */
   file: string | null
+  /** Whether that file is playing. */
   playing: boolean
+  /** Plays a file, or pauses it if it's the one playing. */
   onToggle: (file: string) => void
 }
 
 interface Props {
+  /** The folder file. */
   file: AudioFileInfo
+  /** What's playing, and how to play this file. */
   playback: FilePlayback
 }
 

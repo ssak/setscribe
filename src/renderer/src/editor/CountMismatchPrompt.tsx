@@ -1,3 +1,5 @@
+// The dialog that asks before writing when the numbers of tracks and files differ.
+
 import { plural } from '../../../shared/text'
 import { Modal } from '../Modal'
 
@@ -6,7 +8,9 @@ interface Props {
   trackCount: number
   /** Audio files in the folder. */
   fileCount: number
+  /** Called on “Write anyway”. */
   onConfirm: () => void
+  /** Called on Go back or Escape. */
   onCancel: () => void
 }
 
@@ -19,7 +23,7 @@ interface Props {
  * @param props.trackCount - Tracks in the setlist.
  * @param props.fileCount - Audio files in the folder.
  * @param props.onConfirm - Called on "Write anyway".
- * @param props.onCancel - Called on Cancel or Escape.
+ * @param props.onCancel - Called on Go back or Escape.
  * @returns The dialog.
  */
 export function CountMismatchPrompt({

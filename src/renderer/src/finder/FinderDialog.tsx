@@ -1,10 +1,14 @@
+// The dialog the show search sits in; it stays mounted while closed.
+
 import { useEffect, useRef } from 'react'
 import { HelpTip } from '../HelpTip'
 import { SearchIcon } from '../icons'
 import styles from './FinderDialog.module.css'
 
 interface Props {
+  /** Whether the dialog is showing. */
   open: boolean
+  /** Called on Close or Escape. */
   onClose: () => void
   /** The finder, which stays mounted (and keeps its search) while the dialog is closed. */
   children: React.ReactNode
@@ -21,21 +25,21 @@ interface Props {
  * @returns The dialog.
  */
 export function FinderDialog({ open, onClose, children }: Props): React.JSX.Element {
-  const ref = useRef<HTMLDialogElement>(null)
+  const dialogRef = useRef<HTMLDialogElement>(null)
 
   useEffect(() => {
-    const dialog = ref.current!
+    const dialog = dialogRef.current!
     if (open && !dialog.open) dialog.showModal()
     if (!open && dialog.open) dialog.close()
   }, [open])
 
   return (
     <dialog
-      ref={ref}
+      ref={dialogRef}
       className={styles.dialog}
       aria-label="Find the show"
-      onCancel={(e) => {
-        e.preventDefault()
+      onCancel={(event) => {
+        event.preventDefault()
         onClose()
       }}
     >

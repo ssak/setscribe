@@ -1,9 +1,13 @@
+// The help dialog: about SetScribe, contents, and one section per topic.
+
 import { useEffect, useRef } from 'react'
 import { HELP_TOPICS, versionText, type HelpTopic } from './help'
 import { Modal } from './Modal'
 import styles from './HelpDialog.module.css'
 
+/** Where setlist.fm hands out API keys. */
 const API_PAGE = 'https://www.setlist.fm/settings/api'
+/** The GPL's text. */
 const LICENSE_PAGE = 'https://www.gnu.org/licenses/gpl-3.0.html'
 
 /** Each section's content. */
@@ -359,6 +363,7 @@ const CONTENT: Record<HelpTopic, React.JSX.Element> = {
 interface Props {
   /** The section to show first; the top when not given. */
   topic?: HelpTopic
+  /** Called on Close or Escape. */
   onClose: () => void
 }
 
@@ -404,23 +409,23 @@ export function HelpDialog({ topic, onClose }: Props): React.JSX.Element {
         <p>Copyright © 2026 Steve Sak. SetScribe is free software and comes with no warranty.</p>
       </header>
       <nav aria-label="Help topics" className={styles.toc}>
-        {HELP_TOPICS.map((t) => (
-          <button key={t.id} type="button" className={styles.tocLink} onClick={() => show(t.id)}>
-            {t.title}
+        {HELP_TOPICS.map(({ id, title }) => (
+          <button key={id} type="button" className={styles.tocLink} onClick={() => show(id)}>
+            {title}
           </button>
         ))}
       </nav>
-      {HELP_TOPICS.map((t) => (
+      {HELP_TOPICS.map(({ id, title }) => (
         <section
-          key={t.id}
-          aria-labelledby={`help-${t.id}`}
-          ref={(el) => {
-            if (el) sections.current.set(t.id, el)
+          key={id}
+          aria-labelledby={`help-${id}`}
+          ref={(element) => {
+            if (element) sections.current.set(id, element)
           }}
-          className={`${styles.section} ${t.id === topic ? styles.current : ''}`}
+          className={`${styles.section} ${id === topic ? styles.current : ''}`}
         >
-          <h3 id={`help-${t.id}`}>{t.title}</h3>
-          {CONTENT[t.id]}
+          <h3 id={`help-${id}`}>{title}</h3>
+          {CONTENT[id]}
         </section>
       ))}
       <div className={`actions end ${styles.footer}`}>

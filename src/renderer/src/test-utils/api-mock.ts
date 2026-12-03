@@ -1,3 +1,6 @@
+// Test helpers for renderer tests: a mock of the preload bridge (window.api)
+// and a promise the test settles by hand.
+
 import { vi } from 'vitest'
 import type { ConvertProgress } from '../../../shared/ipc'
 import type { KeyNeededReason } from '../../../shared/types'

@@ -24,6 +24,7 @@ export interface EtreePerformance {
 /** The performance fields every query asks for. */
 export const PERFORMANCE_FIELDS = 'id date year venue city state set1 set2 set3 artist { name }'
 
+/** The named HTML entities seen in etree's text, and the characters they stand for. */
 const ENTITIES: Readonly<Record<string, string>> = {
   amp: '&',
   lt: '<',
@@ -58,8 +59,10 @@ export function decodeEntities(text: string): string {
  * @returns yyyy-mm-dd, or just the year if the day isn't known.
  */
 export function etreeDate(date: string, year: number): string {
-  const m = /^(\d{1,2})\/(\d{1,2})\/\d{2,4}$/.exec(date.trim())
-  return (m && dateFromParts(String(year), Number(m[1]), Number(m[2]))) || String(year)
+  const monthDay = /^(\d{1,2})\/(\d{1,2})\/\d{2,4}$/.exec(date.trim())
+  if (!monthDay) return String(year)
+  const [, month, day] = monthDay
+  return dateFromParts(String(year), Number(month), Number(day)) ?? String(year)
 }
 
 /**
@@ -69,8 +72,8 @@ export function etreeDate(date: string, year: number): string {
  * @returns The "mm/dd/yy" date and the year.
  */
 export function toEtreeDate(iso: string): { date: string; year: number } {
-  const [y, m, d] = iso.split('-')
-  return { date: `${m}/${d}/${y.slice(2)}`, year: Number(y) }
+  const [year, month, day] = iso.split('-')
+  return { date: `${month}/${day}/${year.slice(2)}`, year: Number(year) }
 }
 
 /**
@@ -81,47 +84,57 @@ export function toEtreeDate(iso: string): { date: string; year: number } {
  */
 export function splitSet(text: string | null | undefined): string[] {
   const decoded = decodeEntities(text ?? '')
-  const lines = decoded.split(/\r?\n/).filter((l) => l.trim())
+  const lines = decoded.split(/\r?\n/).filter((line) => line.trim())
+  // One song per line; a single line lists them separated by commas.
   const items = lines.length > 1 ? lines : decoded.split(',')
-  return items
-    .flatMap((item) => item.split(/-?>/))
-    .map((t) =>
-      t
-        .trim()
-        .replace(/^(?:e\d*|encore)\s*:\s*/i, '')
-        .replace(/[\s*#^%@$]+$/, '')
-        .trim()
-    )
-    .filter((t) => t && !/^(?:set\s*\w+|encore)\s*:?$/i.test(t))
+  return (
+    items
+      .flatMap((item) => item.split(/-?>/))
+      .map((title) =>
+        title
+          .trim()
+          .replace(/^(?:e\d*|encore)\s*:\s*/i, '')
+          .replace(/[\s*#^%@$]+$/, '')
+          .trim()
+      )
+      // Drop empty items and headings such as "Set 2:" or "Encore".
+      .filter((title) => title && !/^(?:set\s*\w+|encore)\s*:?$/i.test(title))
+  )
 }
 
 /**
  * The songs of a performance, numbered in order, each set on its own disc.
  *
- * @param p - The performance.
+ * @param performance - The performance.
  * @returns The tracks; empty if no set list is known.
  */
-export function toTracks(p: EtreePerformance): Track[] {
-  const sets = [p.set1, p.set2, p.set3].map(splitSet).filter((s) => s.length > 0)
-  return sets
-    .flatMap((titles, i) => titles.map((title) => ({ title, track: 0, disc: i + 1 })))
-    .map((t, i) => ({ ...t, track: i + 1 }))
+export function toTracks(performance: EtreePerformance): Track[] {
+  const sets = [performance.set1, performance.set2, performance.set3]
+    .map(splitSet)
+    .filter((titles) => titles.length > 0)
+  const tracks: Track[] = []
+  sets.forEach((titles, setIndex) => {
+    for (const title of titles) {
+      tracks.push({ title, track: tracks.length + 1, disc: setIndex + 1 })
+    }
+  })
+  return tracks
 }
 
 /**
  * The show's details.
  *
- * @param p - The performance.
+ * @param performance - The performance.
  * @param fallbackArtist - The band's name, if the performance doesn't say.
  * @returns The artist, date, venue and place.
  */
-export function toShowInfo(p: EtreePerformance, fallbackArtist = ''): ShowInfo {
-  const state = decodeEntities(p.state ?? '').trim()
+export function toShowInfo(performance: EtreePerformance, fallbackArtist = ''): ShowInfo {
+  const state = decodeEntities(performance.state ?? '').trim()
   return {
-    artist: p.artist?.name ?? fallbackArtist,
-    date: etreeDate(p.date, p.year),
-    venue: decodeEntities(p.venue ?? '').trim(),
-    city: decodeEntities(p.city ?? '').trim(),
+    artist: performance.artist?.name ?? fallbackArtist,
+    date: etreeDate(performance.date, performance.year),
+    venue: decodeEntities(performance.venue ?? '').trim(),
+    city: decodeEntities(performance.city ?? '').trim(),
     ...(state ? { state } : {})
   }
 }
@@ -129,14 +142,14 @@ export function toShowInfo(p: EtreePerformance, fallbackArtist = ''): ShowInfo {
 /**
  * A performance as a row in a list of shows.
  *
- * @param p - The performance.
+ * @param performance - The performance.
  * @returns Its summary, with the id "etree-<performance id>".
  */
-export function toShowSummary(p: EtreePerformance): ShowSummary {
+export function toShowSummary(performance: EtreePerformance): ShowSummary {
   return {
-    id: `etree-${p.id}`,
+    id: `etree-${performance.id}`,
     source: 'etree',
-    ...toShowInfo(p),
-    songCount: toTracks(p).length
+    ...toShowInfo(performance),
+    songCount: toTracks(performance).length
   }
 }

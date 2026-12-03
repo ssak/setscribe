@@ -1,3 +1,5 @@
+// A list of shows in date order, each with an Open button.
+
 import { describePlace } from '../../../shared/album-title'
 import type { ShowSummary } from '../../../shared/types'
 import { SOURCE_NAMES, sourceOf } from './catalog'
@@ -8,15 +10,18 @@ import styles from './ShowList.module.css'
 export interface ExactShow {
   /** The show's id, "etree-<performance id>". */
   id: string
+  /** The recording's id on etree. */
   shnid: number
 }
 
 interface Props {
+  /** The shows, oldest first. */
   shows: ShowSummary[]
   /** The show currently loaded, if it's in this list. */
   openedId?: string
   /** The show being loaded right now. */
   openingId?: string
+  /** Called with the show the user chose. */
   onOpen: (show: ShowSummary) => void
   /** Labels each show with where it was found (when the list mixes sources). */
   showSource?: boolean
@@ -47,35 +52,39 @@ export function ShowList({
   showSource = false,
   exact
 }: Props): React.JSX.Element {
-  const isExact = (s: ShowSummary): boolean => sourceOf(s) === 'etree' && s.id === exact?.id
-  const ordered = [...shows.filter(isExact), ...shows.filter((s) => !isExact(s))]
+  const isExact = (show: ShowSummary): boolean =>
+    sourceOf(show) === 'etree' && show.id === exact?.id
+  const ordered = [...shows.filter(isExact), ...shows.filter((show) => !isExact(show))]
   return (
     <ul className={styles.showList}>
-      {ordered.map((s) => {
-        const empty = s.songCount === 0
-        const where = describePlace(s)
+      {ordered.map((show) => {
+        const empty = show.songCount === 0
+        const place = describePlace(show)
         return (
-          <li key={`${sourceOf(s)}:${s.id}`} className={s.id === openedId ? styles.opened : ''}>
-            <span className={styles.showDate}>{s.date}</span>
+          <li
+            key={`${sourceOf(show)}:${show.id}`}
+            className={show.id === openedId ? styles.opened : ''}
+          >
+            <span className={styles.showDate}>{show.date}</span>
             <span className={styles.showWhere}>
-              {s.venue || 'Unknown venue'}
-              {where && <span className="muted"> · {where}</span>}
-              {s.tour && <span className="muted small"> · {s.tour}</span>}
-              {showSource && <span className={styles.source}>{SOURCE_NAMES[sourceOf(s)]}</span>}
-              {isExact(s) && (
+              {show.venue || 'Unknown venue'}
+              {place && <span className="muted"> · {place}</span>}
+              {show.tour && <span className="muted small"> · {show.tour}</span>}
+              {showSource && <span className={styles.source}>{SOURCE_NAMES[sourceOf(show)]}</span>}
+              {isExact(show) && (
                 <span className={styles.exact}>Your recording · shnid {exact!.shnid}</span>
               )}
             </span>
             <span className={`muted small ${styles.showSongs}`}>
-              {empty ? 'no songs listed' : plural(s.songCount, 'song')}
+              {empty ? 'no songs listed' : plural(show.songCount, 'song')}
             </span>
             <button
               type="button"
               disabled={empty || openingId !== undefined}
-              aria-label={`Open ${s.date} ${s.venue}`}
-              onClick={() => onOpen(s)}
+              aria-label={`Open ${show.date} ${show.venue}`}
+              onClick={() => onOpen(show)}
             >
-              {openingId === s.id ? 'Opening…' : s.id === openedId ? 'Opened' : 'Open'}
+              {openingId === show.id ? 'Opening…' : show.id === openedId ? 'Opened' : 'Open'}
             </button>
           </li>
         )

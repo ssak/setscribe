@@ -1,13 +1,19 @@
+// The Rename files option: the name pattern and a preview of the new names.
+
 import { NAME_FIELDS } from '../../../shared/file-names'
 import type { RenamePlan } from './renaming'
 import styles from './RenameOptions.module.css'
 
 interface Props {
+  /** Whether files are renamed when writing. */
   on: boolean
   onToggle: (on: boolean) => void
+  /** The name pattern, e.g. "<track number> <track name>". */
   pattern: string
   onPattern: (pattern: string) => void
+  /** The new names and any problem with them. */
   plan: RenamePlan
+  /** Locks the option (while writing). */
   disabled: boolean
 }
 
@@ -39,7 +45,7 @@ export function RenameOptions({
           type="checkbox"
           checked={on}
           disabled={disabled}
-          onChange={(e) => onToggle(e.target.checked)}
+          onChange={(event) => onToggle(event.target.checked)}
         />
         Rename files when writing
       </label>
@@ -52,13 +58,13 @@ export function RenameOptions({
               disabled={disabled}
               spellCheck={false}
               className={plan.problem ? 'invalid' : undefined}
-              onChange={(e) => onPattern(e.target.value)}
+              onChange={(event) => onPattern(event.target.value)}
             />
           </label>
           <p className="hint small">
-            Fields: {NAME_FIELDS.map((f) => `<${f.name}>`).join(', ')}. Each is replaced by the
-            file’s new value (the brackets aren’t kept); the extension stays. Track numbers get two
-            digits, and characters file systems don’t allow are left out.
+            Fields: {NAME_FIELDS.map((field) => `<${field.name}>`).join(', ')}. Each is replaced by
+            the file’s new value (the brackets aren’t kept); the extension stays. Track numbers get
+            two digits, and characters file systems don’t allow are left out.
           </p>
           {plan.problem && <p className="error">{plan.problem}</p>}
           {plan.preview.length > 0 && (

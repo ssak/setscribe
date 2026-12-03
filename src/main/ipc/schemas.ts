@@ -6,6 +6,7 @@ import { parseDateQuery } from '../../shared/dates'
 import type { Channel } from '../../shared/ipc'
 import { TAG_KEYS } from '../../shared/tag-fields'
 
+/** A setlist.fm artist id (a MusicBrainz id). */
 const mbid = z
   .string()
   .regex(/^[0-9a-f-]{36}$/i, { error: 'That isn’t a valid setlist.fm artist id.' })
@@ -26,9 +27,10 @@ const year = intInRange(1000, 9999, 'That isn’t a valid year.')
 
 const month = intInRange(1, 12, 'That isn’t a valid month.')
 
+/** A real date written exactly as yyyy-mm-dd. */
 const isoDate = z
   .string()
-  .refine((s) => parseDateQuery(s)?.kind === 'day' && /^\d{4}-\d{2}-\d{2}$/.test(s), {
+  .refine((text) => parseDateQuery(text)?.kind === 'day' && /^\d{4}-\d{2}-\d{2}$/.test(text), {
     error: 'Use a real date in yyyy-mm-dd form.'
   })
 
@@ -46,10 +48,12 @@ const showQuery = z.unknown().transform((value, ctx) => {
   return z.NEVER
 })
 
+/** etree's artist id: digits. */
 const etreeArtist = z
   .string()
   .regex(/^\d{1,9}$/, { error: 'That isn’t a valid etreedb.org artist id.' })
 
+/** A listed etree show's id: "etree-<performance id>". */
 const etreeShow = z
   .string()
   .regex(/^etree-\d{1,9}$/, { error: 'That isn’t a valid etreedb.org show id.' })
@@ -57,10 +61,12 @@ const etreeShow = z
 /** An etreedb.org source (recording) id. */
 const shnid = z.number().int().min(1).max(999_999_999)
 
+/** setlist.fm's setlist id: letters and digits. */
 const setlistId = z
   .string()
   .regex(/^[0-9a-z]+$/i, { error: 'That isn’t a valid setlist.fm setlist id.' })
 
+/** One track of an album (see the Track type). */
 const track = z.object({
   title: z.string(),
   track: z.number().int().min(1),
@@ -78,33 +84,41 @@ const track = z.object({
     .optional()
 })
 
+/** An album to export as Mp3tag rows. */
 const album = z.object({
-  albumTitle: z.string().refine((s) => s.trim() !== '', { error: 'An album title is required.' }),
+  albumTitle: z
+    .string()
+    .refine((title) => title.trim() !== '', { error: 'An album title is required.' }),
   artist: z.string(),
   albumArtist: z.string(),
   date: z.string(),
   tracks: z.array(track).min(1, { error: 'There are no songs to export.' })
 })
 
+/** One file's tags to write: at least one, and only fields the app writes. */
 const fileTags = z
   .object({
     file: z.string().min(1),
     tags: z.record(z.string(), z.string())
   })
-  .superRefine((f, ctx) => {
-    const keys = Object.keys(f.tags)
+  .superRefine((fileRequest, ctx) => {
+    const keys = Object.keys(fileRequest.tags)
     if (keys.length === 0) {
-      ctx.addIssue({ code: 'custom', message: `No fields are selected for "${f.file}".` })
+      ctx.addIssue({ code: 'custom', message: `No fields are selected for "${fileRequest.file}".` })
     }
-    const bad = keys.find((k) => !TAG_KEYS.has(k))
-    if (bad) ctx.addIssue({ code: 'custom', message: `"${bad}" isn’t a field this app writes.` })
+    const unknownKey = keys.find((key) => !TAG_KEYS.has(key))
+    if (unknownKey) {
+      ctx.addIssue({ code: 'custom', message: `"${unknownKey}" isn’t a field this app writes.` })
+    }
   })
 
+/** See AudioWriteRequest. */
 const writeRequest = z.object({
   folder: z.string().min(1),
   files: z.array(fileTags).min(1, { error: 'Nothing is selected to write.' })
 })
 
+/** See AudioRenameRequest. */
 const renameRequest = z.object({
   folder: z.string().min(1),
   files: z
@@ -112,6 +126,7 @@ const renameRequest = z.object({
     .min(1, { error: 'There are no files to rename.' })
 })
 
+/** See ConvertRequest. */
 const convertRequest = z.object({
   folder: z.string().min(1),
   files: z.array(z.string().min(1).max(255)).min(1, { error: 'There are no files to convert.' }),

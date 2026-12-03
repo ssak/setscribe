@@ -1,3 +1,5 @@
+// The app's modal dialog, used by the title prompt, the count warning and the review.
+
 import { useEffect, useId, useRef } from 'react'
 import styles from './Modal.module.css'
 
@@ -24,21 +26,21 @@ interface Props {
  * @returns The dialog.
  */
 export function Modal({ title, onCancel, className, children }: Props): React.JSX.Element {
-  const ref = useRef<HTMLDialogElement>(null)
+  const dialogRef = useRef<HTMLDialogElement>(null)
   const titleId = useId()
 
   useEffect(() => {
-    const dialog = ref.current
+    const dialog = dialogRef.current
     if (dialog && !dialog.open) dialog.showModal()
   }, [])
 
   return (
     <dialog
-      ref={ref}
+      ref={dialogRef}
       className={className ? `${styles.modal} ${className}` : styles.modal}
       aria-labelledby={titleId}
-      onCancel={(e) => {
-        e.preventDefault()
+      onCancel={(event) => {
+        event.preventDefault()
         onCancel()
       }}
     >

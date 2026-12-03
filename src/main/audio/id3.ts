@@ -6,8 +6,9 @@
 //   library writes TDAT as MMDD. We write and read these frames ourselves.
 //   Files already tagged ID3v2.4 get the full date in TDRC.
 // - "/" in names. ID3v2.3 uses "/" to separate multiple values, so the
-//   library splits "AC/DC" into two artists. We read and write the artist,
-//   album artist and composer frames as whole strings.
+//   library splits "AC/DC" into two artists. We read the artist, album artist
+//   and composer frames, and write the artist and album artist frames, as
+//   whole strings.
 
 import {
   Id3v2FrameClassType,
@@ -40,12 +41,12 @@ const id3Of = (file: TagFile): Id3v2Tag | undefined =>
  * @returns The frame's text, or undefined if the frame is missing or empty.
  */
 export function id3Text(id3: Id3v2Tag, frame: Id3v2FrameIdentifier): string | undefined {
-  const [f] = id3.getFramesByIdentifier<Id3v2TextInformationFrame>(
+  const [textFrame] = id3.getFramesByIdentifier<Id3v2TextInformationFrame>(
     Id3v2FrameClassType.TextInformationFrame,
     frame
   )
-  if (!f || f.text.length === 0) return undefined
-  return f.text.join(id3.version <= 3 ? '/' : '; ')
+  if (!textFrame || textFrame.text.length === 0) return undefined
+  return textFrame.text.join(id3.version <= 3 ? '/' : '; ')
 }
 
 /**
@@ -73,8 +74,10 @@ export function readId3Date(id3: Id3v2Tag): string | undefined {
   const year = id3.getTextAsString(Id3v2FrameIdentifiers.TYER)
   if (!year) return undefined
   const tdat = id3.getTextAsString(Id3v2FrameIdentifiers.TDAT)
-  const m = tdat ? /^(\d{2})(\d{2})$/.exec(tdat) : null
-  return m ? `${year}-${m[2]}-${m[1]}` : year
+  const dayMonth = tdat ? /^(\d{2})(\d{2})$/.exec(tdat) : null
+  if (!dayMonth) return year
+  const [, day, month] = dayMonth
+  return `${year}-${month}-${day}`
 }
 
 /**
@@ -87,24 +90,25 @@ export function readId3Date(id3: Id3v2Tag): string | undefined {
  * @throws If the value doesn't start with a 4-digit year.
  */
 export function setId3Date(id3: Id3v2Tag, value: string): void {
-  for (const id of [
+  for (const dateFrame of [
     Id3v2FrameIdentifiers.TDRC,
     Id3v2FrameIdentifiers.TYER,
     Id3v2FrameIdentifiers.TDAT,
     Id3v2FrameIdentifiers.TIME
   ]) {
-    id3.removeFrames(id)
+    id3.removeFrames(dateFrame)
   }
   if (value === '') return
-  const m = /^(\d{4})(?:-(\d{2})(?:-(\d{2}))?)?/.exec(value)
-  if (!m) {
+  const dateParts = /^(\d{4})(?:-(\d{2})(?:-(\d{2}))?)?/.exec(value)
+  if (!dateParts) {
     throw new Error(`The date must start with a 4-digit year for MP3/AAC files, got "${value}".`)
   }
+  const [, year, month, day] = dateParts
   if (id3.version === 4) {
     id3.setTextFrame(Id3v2FrameIdentifiers.TDRC, value)
   } else {
-    id3.setTextFrame(Id3v2FrameIdentifiers.TYER, m[1])
-    if (m[2] && m[3]) id3.setTextFrame(Id3v2FrameIdentifiers.TDAT, `${m[3]}${m[2]}`)
+    id3.setTextFrame(Id3v2FrameIdentifiers.TYER, year)
+    if (month && day) id3.setTextFrame(Id3v2FrameIdentifiers.TDAT, `${day}${month}`)
   }
 }
 
@@ -116,6 +120,7 @@ export function setId3Date(id3: Id3v2Tag, value: string): void {
  * @returns Hooks for {@link taglibHandler}.
  */
 function id3Format(mime: string, codec: string): TaglibFormat {
+  /** Whether each file being written had an ID3v1 tag before. */
   const hadId3v1 = new WeakMap<TagFile, boolean>()
   return {
     mime,
@@ -174,7 +179,6 @@ function id3Format(mime: string, codec: string): TaglibFormat {
       // Don't add an ID3v1 tag to a file that didn't have one.
       if (!hadId3v1.get(file)) file.removeTags(TagTypes.Id3v1)
     },
-    // ID3v2.3 has no way to store just year + month, so "1977-05" keeps the year.
     /**
      * Says what a written value may read back as. ID3v2.3 can't store a year and
      * month without a day, so "1977-05" reads back as "1977".

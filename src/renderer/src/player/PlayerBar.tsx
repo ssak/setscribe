@@ -1,3 +1,5 @@
+// The player docked at the bottom of the window, and the <audio> element it drives.
+
 import { useRef, useState } from 'react'
 import { NextIcon, PlayIcon, StopIcon } from '../icons'
 import styles from './PlayerBar.module.css'
@@ -16,11 +18,13 @@ interface Props {
  */
 export function formatTime(seconds: number): string {
   if (!Number.isFinite(seconds) || seconds < 0) return '–:––'
-  const s = Math.floor(seconds)
-  const h = Math.floor(s / 3600)
-  const m = Math.floor((s % 3600) / 60)
-  const ss = String(s % 60).padStart(2, '0')
-  return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${ss}` : `${m}:${ss}`
+  const wholeSeconds = Math.floor(seconds)
+  const hours = Math.floor(wholeSeconds / 3600)
+  const minutes = Math.floor((wholeSeconds % 3600) / 60)
+  const secondsText = String(wholeSeconds % 60).padStart(2, '0')
+  return hours > 0
+    ? `${hours}:${String(minutes).padStart(2, '0')}:${secondsText}`
+    : `${minutes}:${secondsText}`
 }
 
 /**
@@ -40,8 +44,8 @@ export function PlayerBar({ player }: Props): React.JSX.Element {
   const audio = useRef<HTMLAudioElement | null>(null)
   const [time, setTime] = useState(0)
   const [duration, setDuration] = useState(NaN)
-  const known = Number.isFinite(duration) && duration > 0
-  const progress = known ? Math.min(100, (time / duration) * 100) : 0
+  const durationKnown = Number.isFinite(duration) && duration > 0
+  const progressPercent = durationKnown ? Math.min(100, (time / duration) * 100) : 0
 
   return (
     <div
@@ -50,14 +54,14 @@ export function PlayerBar({ player }: Props): React.JSX.Element {
       aria-label="Player"
     >
       <audio
-        ref={(el) => {
-          bindAudio(el)
-          audio.current = el
+        ref={(element) => {
+          bindAudio(element)
+          audio.current = element
         }}
         preload="metadata"
         {...events}
-        onTimeUpdate={(e) => setTime(e.currentTarget.currentTime)}
-        onDurationChange={(e) => setDuration(e.currentTarget.duration)}
+        onTimeUpdate={(event) => setTime(event.currentTarget.currentTime)}
+        onDurationChange={(event) => setDuration(event.currentTarget.duration)}
         onEmptied={() => {
           setTime(0)
           setDuration(NaN)
@@ -92,18 +96,18 @@ export function PlayerBar({ player }: Props): React.JSX.Element {
             type="range"
             aria-label="Position"
             min={0}
-            max={known ? duration : 0}
+            max={durationKnown ? duration : 0}
             step="any"
-            value={known ? Math.min(time, duration) : 0}
-            disabled={!known}
-            style={{ '--progress': `${progress}%` } as React.CSSProperties}
-            onChange={(e) => {
-              const to = Number(e.target.value)
-              if (audio.current) audio.current.currentTime = to
-              setTime(to)
+            value={durationKnown ? Math.min(time, duration) : 0}
+            disabled={!durationKnown}
+            style={{ '--progress': `${progressPercent}%` } as React.CSSProperties}
+            onChange={(event) => {
+              const position = Number(event.target.value)
+              if (audio.current) audio.current.currentTime = position
+              setTime(position)
             }}
           />
-          <span className={styles.time}>{formatTime(known ? duration : NaN)}</span>
+          <span className={styles.time}>{formatTime(durationKnown ? duration : NaN)}</span>
         </div>
       </div>
 
@@ -134,7 +138,7 @@ export function PlayerBar({ player }: Props): React.JSX.Element {
           <input
             type="checkbox"
             checked={autoNext}
-            onChange={(e) => player.setAutoNext(e.target.checked)}
+            onChange={(event) => player.setAutoNext(event.target.checked)}
           />
           Play next file automatically
         </label>

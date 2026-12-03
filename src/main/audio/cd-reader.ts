@@ -74,24 +74,24 @@ export function canReadAudioCds(platform: string = process.platform): boolean {
 /**
  * Builds the header of a WAV file holding CD audio.
  *
- * @param bytes - The size of the audio.
+ * @param audioBytes - The size of the audio.
  * @returns The 44-byte header.
  */
-export function wavHeader(bytes: number): Buffer {
-  const h = Buffer.alloc(44)
-  h.write('RIFF', 0, 'latin1')
-  h.writeUInt32LE(36 + bytes, 4)
-  h.write('WAVEfmt ', 8, 'latin1')
-  h.writeUInt32LE(16, 16)
-  h.writeUInt16LE(1, 20) // PCM
-  h.writeUInt16LE(2, 22) // stereo
-  h.writeUInt32LE(44100, 24)
-  h.writeUInt32LE(44100 * 4, 28)
-  h.writeUInt16LE(4, 32)
-  h.writeUInt16LE(16, 34)
-  h.write('data', 36, 'latin1')
-  h.writeUInt32LE(bytes, 40)
-  return h
+export function wavHeader(audioBytes: number): Buffer {
+  const header = Buffer.alloc(44)
+  header.write('RIFF', 0, 'latin1')
+  header.writeUInt32LE(36 + audioBytes, 4) // the rest of the file
+  header.write('WAVEfmt ', 8, 'latin1')
+  header.writeUInt32LE(16, 16) // fmt chunk size
+  header.writeUInt16LE(1, 20) // PCM
+  header.writeUInt16LE(2, 22) // stereo
+  header.writeUInt32LE(44100, 24) // samples per second
+  header.writeUInt32LE(44100 * 4, 28) // bytes per second
+  header.writeUInt16LE(4, 32) // bytes per sample frame (2 channels × 16 bits)
+  header.writeUInt16LE(16, 34) // bits per sample
+  header.write('data', 36, 'latin1')
+  header.writeUInt32LE(audioBytes, 40)
+  return header
 }
 
 /**
@@ -103,6 +103,7 @@ export function wavHeader(bytes: number): Buffer {
  * @param start - The first sector.
  * @param count - How many sectors.
  * @returns The script.
+ * @throws If the drive isn't a single letter and colon, or the range isn't whole numbers.
  */
 export function readScript(drive: string, start: number, count: number): string {
   if (!/^[A-Z]:$/.test(drive) || !Number.isSafeInteger(start) || !Number.isSafeInteger(count)) {
@@ -127,17 +128,17 @@ public static class SetScribeCd {
       System.IO.Stream output = Console.OpenStandardOutput();
       byte[] buffer = new byte[20 * ${SECTOR_BYTES}];
       for (long sector = start; sector < start + count; ) {
-        int n = (int)Math.Min(20, start + count - sector);
-        RawReadInfo info = new RawReadInfo { DiskOffset = sector * 2048, SectorCount = (uint)n, TrackMode = 2 };
-        int got = 0, error = 0;
+        int sectors = (int)Math.Min(20, start + count - sector);
+        RawReadInfo info = new RawReadInfo { DiskOffset = sector * 2048, SectorCount = (uint)sectors, TrackMode = 2 };
+        int bytesRead = 0, error = 0;
         bool ok = false;
         for (int attempt = 0; attempt < 5 && !ok; attempt++) {
-          ok = DeviceIoControl(device, 0x2403E, ref info, Marshal.SizeOf(info), buffer, n * ${SECTOR_BYTES}, out got, IntPtr.Zero) && got == n * ${SECTOR_BYTES};
+          ok = DeviceIoControl(device, 0x2403E, ref info, Marshal.SizeOf(info), buffer, sectors * ${SECTOR_BYTES}, out bytesRead, IntPtr.Zero) && bytesRead == sectors * ${SECTOR_BYTES};
           if (!ok) error = Marshal.GetLastWin32Error();
         }
         if (!ok) { Console.Error.WriteLine("read " + sector + " " + error); return 3; }
-        output.Write(buffer, 0, got);
-        sector += n;
+        output.Write(buffer, 0, bytesRead);
+        sector += sectors;
       }
       output.Flush();
       return 0;
@@ -157,19 +158,20 @@ exit [SetScribeCd]::Read('${drive}', ${start}, ${count})
  * @returns The message.
  */
 export function readError(drive: string, stderr: string): string {
-  const open = /open (\d+)/.exec(stderr)
-  if (open) {
-    const code = Number(open[1])
-    if (code === 21) return `There’s no disc in ${drive}.`
-    if (code === 2 || code === 3) return `There’s no drive ${drive}.`
+  const openFailed = /open (\d+)/.exec(stderr)
+  if (openFailed) {
+    const code = Number(openFailed[1])
+    if (code === 21) return `There’s no disc in ${drive}.` // ERROR_NOT_READY
+    if (code === 2 || code === 3) return `There’s no drive ${drive}.` // file or path not found
     return `The CD in ${drive} can’t be opened (Windows error ${code}).`
   }
-  const read = /read (\d+) (\d+)/.exec(stderr)
-  if (read) {
-    return `The disc couldn’t be read at sector ${read[1]} (Windows error ${read[2]}); it may be scratched or dirty.`
+  const readFailed = /read (\d+) (\d+)/.exec(stderr)
+  if (readFailed) {
+    const [, sector, code] = readFailed
+    return `The disc couldn’t be read at sector ${sector} (Windows error ${code}); it may be scratched or dirty.`
   }
-  const last = stderr.trim().split(/\r?\n/).pop()
-  return last ? `The CD couldn’t be read: ${last}` : 'The CD couldn’t be read.'
+  const lastLine = stderr.trim().split(/\r?\n/).pop()
+  return lastLine ? `The CD couldn’t be read: ${lastLine}` : 'The CD couldn’t be read.'
 }
 
 /**
@@ -227,7 +229,7 @@ export function readSectors(
     }
     signal.addEventListener('abort', abort, { once: true })
     child.stdout.on('data', sink)
-    child.stderr.on('data', (d: Buffer) => (stderr += d.toString()))
+    child.stderr.on('data', (chunk: Buffer) => (stderr += chunk.toString()))
     child.on('error', (err: NodeJS.ErrnoException) => {
       signal.removeEventListener('abort', abort)
       reject(
@@ -248,13 +250,13 @@ export function readSectors(
 /**
  * Waits for a file being written to be closed.
  *
- * @param out - The file.
+ * @param stream - The file.
  * @returns When it's closed.
  */
-function close(out: WriteStream): Promise<void> {
+function close(stream: WriteStream): Promise<void> {
   return new Promise((resolve, reject) => {
-    out.on('error', reject)
-    out.end(resolve)
+    stream.on('error', reject)
+    stream.end(resolve)
   })
 }
 
@@ -285,27 +287,29 @@ export class CdReader {
     dest: string | null,
     signal: AbortSignal
   ): Promise<string> {
-    const bytes = track.length * SECTOR_BYTES
+    const expectedBytes = track.length * SECTOR_BYTES
     const hash = createHash('md5')
-    const out = dest ? createWriteStream(dest, { flags: 'wx' }) : null
-    out?.write(wavHeader(bytes))
-    let got = 0
+    const wavFile = dest ? createWriteStream(dest, { flags: 'wx' }) : null
+    wavFile?.write(wavHeader(expectedBytes))
+    let receivedBytes = 0
     try {
       await this.read(
         drive,
         track.start,
         track.length,
         (chunk) => {
-          got += chunk.length
+          receivedBytes += chunk.length
           hash.update(chunk)
-          out?.write(chunk)
+          wavFile?.write(chunk)
         },
         signal
       )
     } finally {
-      if (out) await close(out)
+      if (wavFile) await close(wavFile)
     }
-    if (got !== bytes) throw new Error('The CD stopped sending audio partway through the track.')
+    if (receivedBytes !== expectedBytes) {
+      throw new Error('The CD stopped sending audio partway through the track.')
+    }
     return hash.digest('hex')
   }
 
@@ -322,15 +326,16 @@ export class CdReader {
   async rip(cda: string, dest: string, signal: AbortSignal): Promise<string> {
     const drive = this.drive(cda)
     const track = parseCda(await readFile(cda))
-    const again = `${dest}.again`
+    // The third read is saved separately, in case it matches the second rather than the first.
+    const thirdReadPath = `${dest}.again`
     try {
       const first = await this.readOnce(drive, track, dest, signal)
       const second = await this.readOnce(drive, track, null, signal)
       if (first === second) return first
-      const third = await this.readOnce(drive, track, again, signal)
+      const third = await this.readOnce(drive, track, thirdReadPath, signal)
       if (third === first) return first
       if (third === second) {
-        await rename(again, dest)
+        await rename(thirdReadPath, dest)
         return third
       }
       throw new Error(
@@ -340,7 +345,7 @@ export class CdReader {
       await rm(dest, { force: true })
       throw err
     } finally {
-      await rm(again, { force: true })
+      await rm(thirdReadPath, { force: true })
     }
   }
 }

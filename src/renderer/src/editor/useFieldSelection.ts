@@ -1,3 +1,5 @@
+// Which fields will be written to which files (the ticks in Review & write).
+
 import { useState } from 'react'
 import type { TagKey } from '../../../shared/tag-fields'
 
@@ -7,6 +9,7 @@ export interface Cell {
   key: TagKey
 }
 
+/** Which fields are ticked in which files, and ways to change that. */
 export interface FieldSelection {
   /**
    * Checks whether a cell is ticked.
@@ -45,9 +48,13 @@ export interface FieldSelection {
  * @returns file name → ticked fields.
  */
 function toMap(cells: Cell[]): Map<string, Set<TagKey>> {
-  const map = new Map<string, Set<TagKey>>()
-  for (const { file, key } of cells) map.set(file, new Set(map.get(file)).add(key))
-  return map
+  const keysByFile = new Map<string, Set<TagKey>>()
+  for (const { file, key } of cells) {
+    const keys = keysByFile.get(file) ?? new Set<TagKey>()
+    keys.add(key)
+    keysByFile.set(file, keys)
+  }
+  return keysByFile
 }
 
 /**
@@ -63,15 +70,16 @@ export function useFieldSelection(defaults: Cell[] = []): FieldSelection {
   /** file name → ticked fields */
   const [selected, setSelected] = useState(() => toMap(defaults))
   /** Files whose defaults have been applied. */
-  const [seen, setSeen] = useState(() => new Set(defaults.map((c) => c.file)))
-  const fresh = defaults.filter((c) => !seen.has(c.file))
+  const [seen, setSeen] = useState(() => new Set(defaults.map((cell) => cell.file)))
+  const fresh = defaults.filter((cell) => !seen.has(cell.file))
   if (fresh.length > 0) {
     // Adjusting state while rendering, as React recommends for derived state.
-    setSeen(new Set([...seen, ...fresh.map((c) => c.file)]))
-    setSelected((prev) => {
-      const next = new Map(prev)
-      for (const [file, keys] of toMap(fresh))
-        next.set(file, new Set([...(prev.get(file) ?? []), ...keys]))
+    setSeen(new Set([...seen, ...fresh.map((cell) => cell.file)]))
+    setSelected((previous) => {
+      const next = new Map(previous)
+      for (const [file, keys] of toMap(fresh)) {
+        next.set(file, new Set([...(previous.get(file) ?? []), ...keys]))
+      }
       return next
     })
   }
@@ -92,8 +100,8 @@ export function useFieldSelection(defaults: Cell[] = []): FieldSelection {
      * @param on - True to tick, false to untick.
      */
     set(cells, on) {
-      setSelected((prev) => {
-        const next = new Map(prev)
+      setSelected((previous) => {
+        const next = new Map(previous)
         for (const { file, key } of cells) {
           const keys = new Set(next.get(file))
           if (on) keys.add(key)
@@ -118,7 +126,7 @@ export function useFieldSelection(defaults: Cell[] = []): FieldSelection {
      * @returns How many are ticked.
      */
     count(cells) {
-      return cells.filter((c) => isSelected(c.file, c.key)).length
+      return cells.filter((cell) => isSelected(cell.file, cell.key)).length
     }
   }
 }

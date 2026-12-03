@@ -9,6 +9,7 @@ import { dirname } from 'node:path'
  * can't be written to. With no file it's only remembered while the app runs.
  */
 export class OutputFolderStore {
+  /** The remembered folder: undefined until the file has been read, null if there's none. */
   private folder: string | null | undefined = undefined
 
   /**
@@ -36,7 +37,7 @@ export class OutputFolderStore {
     }
     if (!this.folder) return null
     const isFolder = await stat(this.folder).then(
-      (s) => s.isDirectory(),
+      (stats) => stats.isDirectory(),
       () => false
     )
     return isFolder ? this.folder : null

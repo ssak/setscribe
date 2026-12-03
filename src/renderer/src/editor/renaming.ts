@@ -40,23 +40,26 @@ export function planRenames(
     }
     preview.push({ from: row.file.name, to })
   }
-  const renames = preview.filter((r) => r.to !== r.from)
+  const renames = preview.filter((rename) => rename.to !== rename.from)
   const plan = { preview, renames }
 
-  const seen = new Set<string>()
+  const newNamesSeen = new Set<string>()
   for (const { to } of preview) {
-    const key = to.toLowerCase()
-    if (seen.has(key)) {
+    const caseless = to.toLowerCase()
+    if (newNamesSeen.has(caseless)) {
       return {
         ...plan,
         problem: `Two files would be named “${to}”. Add a field such as <track number>.`
       }
     }
-    seen.add(key)
+    newNamesSeen.add(caseless)
   }
-  const moving = new Set(renames.map((r) => r.from))
+  // Files that keep their name, keyed by their name in lower case.
+  const moving = new Set(renames.map((rename) => rename.from))
   const staying = new Map(
-    files.filter((f) => !moving.has(f.name)).map((f) => [f.name.toLowerCase(), f.name])
+    files
+      .filter((file) => !moving.has(file.name))
+      .map((file) => [file.name.toLowerCase(), file.name])
   )
   for (const { from, to } of renames) {
     const other = staying.get(to.toLowerCase())

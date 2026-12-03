@@ -6,8 +6,8 @@ import { basename } from 'node:path'
 import { Notification, type BrowserWindow } from 'electron'
 import { CONVERTED_OPEN } from '../shared/ipc'
 
-/** Notifications still showing; kept so a click is still heard after garbage collection. */
-const showing = new Set<Notification>()
+/** Notifications still showing; referenced here so they aren't garbage-collected before a click. */
+const openNotifications = new Set<Notification>()
 
 /**
  * Tells the user the files saved in a folder are ready to tag. Nothing is
@@ -23,18 +23,18 @@ export function notifyConverted(win: BrowserWindow | null, folder: string): void
   if (!win || win.isDestroyed() || win.isFocused()) return
   win.flashFrame(true)
   if (!Notification.isSupported()) return
-  const note = new Notification({
+  const notification = new Notification({
     title: 'SetScribe',
     body: `“${basename(folder)}” is ready to tag.`
   })
-  showing.add(note)
-  note.on('click', () => {
-    showing.delete(note)
+  openNotifications.add(notification)
+  notification.on('click', () => {
+    openNotifications.delete(notification)
     if (win.isDestroyed()) return
     if (win.isMinimized()) win.restore()
     win.focus()
     win.webContents.send(CONVERTED_OPEN, folder)
   })
-  note.on('close', () => showing.delete(note))
-  note.show()
+  notification.on('close', () => openNotifications.delete(notification))
+  notification.show()
 }

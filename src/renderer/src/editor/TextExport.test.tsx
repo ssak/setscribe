@@ -6,7 +6,7 @@ import type { Album } from '../../../shared/types'
 import { TextExport } from './TextExport'
 import { mockApi } from '../test-utils/api-mock'
 
-const request: Album = {
+const album: Album = {
   albumTitle: 'Album',
   artist: 'Grateful Dead',
   albumArtist: 'Grateful Dead',
@@ -24,17 +24,15 @@ beforeEach(() => {
 
 describe('TextExport', () => {
   it('previews exactly the rows that will be saved', () => {
-    render(<TextExport request={request} />)
+    render(<TextExport album={album} />)
     expect(screen.getByLabelText('Preview').textContent).toBe(
       '1977-05-08|Album|Minglewood|1|1\n1977-05-08|Album|Scarlet Begonias|2|2'
     )
   })
 
   it('updates the preview when the album is edited', () => {
-    const { rerender } = render(<TextExport request={request} />)
-    rerender(
-      <TextExport request={{ ...request, albumTitle: 'Edited', tracks: [request.tracks[1]] }} />
-    )
+    const { rerender } = render(<TextExport album={album} />)
+    rerender(<TextExport album={{ ...album, albumTitle: 'Edited', tracks: [album.tracks[1]] }} />)
     expect(screen.getByLabelText('Preview').textContent).toBe(
       '1977-05-08|Edited|Scarlet Begonias|2|2'
     )
@@ -42,7 +40,7 @@ describe('TextExport', () => {
 
   it('copies the Mp3tag rows to the clipboard', async () => {
     const user = userEvent.setup()
-    render(<TextExport request={request} />)
+    render(<TextExport album={album} />)
     await user.click(screen.getByRole('button', { name: 'Copy rows' }))
     expect(await navigator.clipboard.readText()).toBe(
       '1977-05-08|Album|Minglewood|1|1\n1977-05-08|Album|Scarlet Begonias|2|2'
@@ -53,7 +51,7 @@ describe('TextExport', () => {
   it('says when copying fails', async () => {
     const user = userEvent.setup()
     vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValueOnce(new Error('Not allowed'))
-    render(<TextExport request={request} />)
+    render(<TextExport album={album} />)
     await user.click(screen.getByRole('button', { name: 'Copy rows' }))
     expect(screen.getByText('Couldn’t copy: Not allowed')).toBeInTheDocument()
   })
@@ -61,16 +59,16 @@ describe('TextExport', () => {
   it('saves through the main process and shows where', async () => {
     const user = userEvent.setup()
     mock.api.setlist.saveText.mockResolvedValueOnce('/home/me/Documents/Album.txt')
-    render(<TextExport request={request} />)
+    render(<TextExport album={album} />)
     await user.click(screen.getByRole('button', { name: 'Save as .txt…' }))
-    expect(mock.api.setlist.saveText).toHaveBeenCalledWith(request)
+    expect(mock.api.setlist.saveText).toHaveBeenCalledWith(album)
     expect(screen.getByText('Saved to /home/me/Documents/Album.txt')).toBeInTheDocument()
   })
 
   it('shows nothing when the save dialog is cancelled', async () => {
     const user = userEvent.setup()
     mock.api.setlist.saveText.mockResolvedValueOnce(null)
-    render(<TextExport request={request} />)
+    render(<TextExport album={album} />)
     await user.click(screen.getByRole('button', { name: 'Save as .txt…' }))
     expect(screen.queryByText(/Saved to/)).not.toBeInTheDocument()
   })
@@ -78,7 +76,7 @@ describe('TextExport', () => {
   it('says when saving fails, without the IPC wrapper text', async () => {
     const user = userEvent.setup()
     mock.api.setlist.saveText.mockRejectedValueOnce(new Error('EACCES: permission denied'))
-    render(<TextExport request={request} />)
+    render(<TextExport album={album} />)
     await user.click(screen.getByRole('button', { name: 'Save as .txt…' }))
     expect(screen.getByText('Couldn’t save: EACCES: permission denied')).toBeInTheDocument()
   })

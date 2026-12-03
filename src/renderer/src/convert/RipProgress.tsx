@@ -6,6 +6,7 @@ import type { RunningConversion } from './useBackgroundConversion'
 import styles from './ConvertPanel.module.css'
 
 interface Props {
+  /** The conversion running. */
   running: RunningConversion
   /** Stops the rip after the track being read (which is discarded). */
   onCancel: () => void
@@ -22,8 +23,8 @@ interface Props {
 export function describeProgress(running: RunningConversion): string {
   if (running.cancelling) return `Cancelling ${running.label}…`
   const unit = running.audioCd ? 'track' : 'file'
-  const at = Math.min(running.done + 1, running.total)
-  return `${running.audioCd ? 'Ripping' : 'Converting'} ${running.label}: ${unit} ${at} of ${running.total}…`
+  const current = Math.min(running.done + 1, running.total)
+  return `${running.audioCd ? 'Ripping' : 'Converting'} ${running.label}: ${unit} ${current} of ${running.total}…`
 }
 
 /**

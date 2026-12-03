@@ -3,6 +3,7 @@
 
 import type { Album, ExistingTags, SharedKey, Track } from './types'
 
+/** Every field the app writes, with its label, in the order they're shown. */
 export const TAG_FIELDS = [
   { key: 'TITLE', label: 'Title' },
   { key: 'TRACKNUMBER', label: 'Track' },
@@ -59,9 +60,11 @@ export function trackValue(album: Album, track: Track, key: SharedKey): string {
   return track.fields?.[key] ?? albumValue(album, key)
 }
 
+/** The key of a field the app writes, e.g. "TITLE". */
 export type TagKey = (typeof TAG_FIELDS)[number]['key']
 
-export const TAG_KEYS: ReadonlySet<string> = new Set(TAG_FIELDS.map((f) => f.key))
+/** The keys of the fields the app writes, for quick lookup. */
+export const TAG_KEYS: ReadonlySet<string> = new Set(TAG_FIELDS.map((field) => field.key))
 
 /**
  * Groups "KEY=value" comments by key. Keys are upper-cased; repeated keys
@@ -72,11 +75,11 @@ export const TAG_KEYS: ReadonlySet<string> = new Set(TAG_FIELDS.map((f) => f.key
  */
 export function groupComments(comments: string[]): ExistingTags {
   const tags: ExistingTags = {}
-  for (const c of comments) {
-    const eq = c.indexOf('=')
-    if (eq <= 0) continue
-    const key = c.slice(0, eq).toUpperCase()
-    ;(tags[key] ??= []).push(c.slice(eq + 1))
+  for (const comment of comments) {
+    const equalsAt = comment.indexOf('=')
+    if (equalsAt <= 0) continue
+    const key = comment.slice(0, equalsAt).toUpperCase()
+    ;(tags[key] ??= []).push(comment.slice(equalsAt + 1))
   }
   return tags
 }
@@ -101,7 +104,7 @@ export function existingValue(tags: ExistingTags | undefined, key: string): stri
  * @returns Every field, trimmed (the track's own values for shared fields, else the album's); track and disc totals are computed from the album. An empty value means "remove this tag".
  */
 export function tagsForTrack(album: Album, track: Track): Record<TagKey, string> {
-  const discTotal = Math.max(0, ...album.tracks.map((t) => t.disc))
+  const discTotal = Math.max(0, ...album.tracks.map((albumTrack) => albumTrack.disc))
   return {
     TITLE: track.title.trim(),
     TRACKNUMBER: String(track.track),
@@ -123,5 +126,8 @@ export function tagsForTrack(album: Album, track: Track): Record<TagKey, string>
  * @returns A new array; tracks whose number didn't change are the same objects.
  */
 export function renumber<T extends Track>(tracks: T[]): T[] {
-  return tracks.map((t, i) => (t.track === i + 1 ? t : { ...t, track: i + 1 }))
+  return tracks.map((track, index) => {
+    const trackNumber = index + 1
+    return track.track === trackNumber ? track : { ...track, track: trackNumber }
+  })
 }

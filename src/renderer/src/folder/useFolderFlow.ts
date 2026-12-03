@@ -24,10 +24,13 @@ import type { AudioFolderState } from './useAudioFolder'
 export interface FinderSetup {
   /** Changes to restart the finder with these values. */
   key: number
+  /** What to fill the search in with. */
   initial?: { band?: string; date?: string; shnid?: number }
+  /** Where those values came from, shown above the search. */
   note?: string
 }
 
+/** What the folder steps use. */
 interface Deps {
   show: OpenShow
   folders: AudioFolderState
@@ -41,13 +44,19 @@ export interface FolderFlow {
   finder: FinderSetup
   /** Whether the finder dialog is open. */
   finding: boolean
+  /** Opens or closes the finder dialog. */
   setFinding: (open: boolean) => void
   /** The open folder's setlist text files, most likely first. */
   textFiles: SetlistFile[]
+  /** Opens a folder from the picker or the recent menu. */
   chooseFolder: (get: () => Promise<AudioFolder | null>) => Promise<void>
+  /** Opens the folder a rip saved its files in. */
   openConverted: (path: string) => Promise<void>
+  /** Shows the new files after converting in place. */
   afterConversion: (results: ConvertResult[]) => Promise<void>
+  /** Opens a show found by the search. */
   openShow: (found: LookupResult) => void
+  /** Fills the tags in from a setlist text file; returns why it can't, if it can't. */
   openTextFile: (choose?: boolean) => Promise<string | undefined>
 }
 
@@ -71,7 +80,7 @@ export function useFolderFlow({ show, folders, player, background }: Deps): Fold
   const textFiles = rankSetlistFiles(folders.folder?.setlists ?? [], files.length)
 
   /**
-   * Opens a show from setlist.fm or a text file. Neither knows the genre, so
+   * Opens a show from the search or a text file. Neither knows the genre, so
    * the one the folder's files share is kept (an empty genre would remove it).
    *
    * @param found - The show.
@@ -105,13 +114,13 @@ export function useFolderFlow({ show, folders, player, background }: Deps): Fold
       ...showHints(name, folder.files),
       shnid: shnidHint(
         name,
-        (folder.setlists ?? []).map((s) => s.name)
+        (folder.setlists ?? []).map((setlistFile) => setlistFile.name)
       )
     }
-    const known = Boolean(hints.band || hints.date || hints.shnid)
-    setFinder((f) => ({
-      key: f.key + 1,
-      initial: known
+    const anyHint = Boolean(hints.band || hints.date || hints.shnid)
+    setFinder((previous) => ({
+      key: previous.key + 1,
+      initial: anyHint
         ? { band: hints.band?.value, date: hints.date?.value, shnid: hints.shnid?.value }
         : undefined,
       note: describeHints(hints) ?? undefined
@@ -167,11 +176,11 @@ export function useFolderFlow({ show, folders, player, background }: Deps): Fold
    */
   async function afterConversion(results: ConvertResult[]): Promise<void> {
     const updated = await folders.rescan().catch(() => null)
-    if (updated)
-      showConverted(
-        updated,
-        results.some((r) => r.ok)
-      )
+    if (!updated) return
+    showConverted(
+      updated,
+      results.some((result) => result.ok)
+    )
   }
 
   /**

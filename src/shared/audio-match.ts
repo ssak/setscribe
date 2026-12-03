@@ -8,9 +8,9 @@
  * @returns The leading number (3), or undefined if there isn't one or it's 0.
  */
 export function parseNumberTag(value: string | undefined): number | undefined {
-  const m = value ? /^\s*0*(\d+)/.exec(value) : null
-  const n = m ? Number(m[1]) : NaN
-  return Number.isInteger(n) && n > 0 ? n : undefined
+  const leadingDigits = value ? /^\s*0*(\d+)/.exec(value) : null
+  const number = leadingDigits ? Number(leadingDigits[1]) : NaN
+  return Number.isInteger(number) && number > 0 ? number : undefined
 }
 
 /**
@@ -43,14 +43,22 @@ export function parseTrackTags(
  */
 export function parseNumbersFromName(name: string): { track?: number; disc?: number } {
   const stem = name.replace(/\.(flac|mp3|aac|m4a|mp4|alac)$/i, '')
-  let m = /d(\d{1,2})[\s._-]*t(\d{1,3})(?!\d)/i.exec(stem)
-  if (m) return { disc: Number(m[1]), track: Number(m[2]) }
-  m = /^(\d)-(\d{2,3})(?!\d)/.exec(stem)
-  if (m) return { disc: Number(m[1]), track: Number(m[2]) }
-  m = /(?:^|[\s._-])t(\d{1,3})(?!\d)/i.exec(stem)
-  if (m) return { track: Number(m[1]) }
-  m = /^(\d{1,3})(?!\d)/.exec(stem)
-  if (m) return { track: Number(m[1]) }
+
+  // "d1t03", "d2 t01"
+  const discAndTrack = /d(\d{1,2})[\s._-]*t(\d{1,3})(?!\d)/i.exec(stem)
+  if (discAndTrack) return { disc: Number(discAndTrack[1]), track: Number(discAndTrack[2]) }
+
+  // "1-03 Song"
+  const discDashTrack = /^(\d)-(\d{2,3})(?!\d)/.exec(stem)
+  if (discDashTrack) return { disc: Number(discDashTrack[1]), track: Number(discDashTrack[2]) }
+
+  // "t03", "gd77-05-08.t03"
+  const trackOnly = /(?:^|[\s._-])t(\d{1,3})(?!\d)/i.exec(stem)
+  if (trackOnly) return { track: Number(trackOnly[1]) }
+
+  // "03 Song"
+  const leadingNumber = /^(\d{1,3})(?!\d)/.exec(stem)
+  if (leadingNumber) return { track: Number(leadingNumber[1]) }
   return {}
 }
 
@@ -58,6 +66,7 @@ export function parseNumbersFromName(name: string): { track?: number; disc?: num
 // Comparing titles
 // ---------------------------------------------------------------------------
 
+/** Words too common to tell titles apart. */
 const FILLER_WORDS = new Set(['the', 'a', 'an', 'and', 'of', 'to'])
 
 /**
@@ -74,7 +83,7 @@ export function titleWords(title: string | undefined): string[] {
     .replace(/[\u0300-\u036f]/g, '')
     .replace(/['’]/g, '')
     .split(/[^a-z0-9]+/)
-    .filter((w) => w && !FILLER_WORDS.has(w))
+    .filter((word) => word && !FILLER_WORDS.has(word))
   return [...new Set(words)]
 }
 
@@ -89,25 +98,30 @@ export function titleWords(title: string | undefined): string[] {
 function sameWord(a: string, b: string): boolean {
   if (a === b) return true
   if (Math.min(a.length, b.length) < 5 || Math.abs(a.length - b.length) > 1) return false
-  // At most one insertion, deletion or substitution.
-  let i = 0
-  let j = 0
+  // Walk both words together. At a mismatch, count one edit and skip the
+  // extra letter in the longer word (an insertion or deletion), or a letter in
+  // each when they're the same length (a substitution).
+  let positionInA = 0
+  let positionInB = 0
   let edits = 0
-  while (i < a.length && j < b.length) {
-    if (a[i] === b[j]) {
-      i++
-      j++
+  while (positionInA < a.length && positionInB < b.length) {
+    if (a[positionInA] === b[positionInB]) {
+      positionInA++
+      positionInB++
       continue
     }
-    if (++edits > 1) return false
-    if (a.length > b.length) i++
-    else if (b.length > a.length) j++
+    edits++
+    if (edits > 1) return false
+    if (a.length > b.length) positionInA++
+    else if (b.length > a.length) positionInB++
     else {
-      i++
-      j++
+      positionInA++
+      positionInB++
     }
   }
-  return edits + (a.length - i) + (b.length - j) <= 1
+  // A letter left over at the end of either word is one more edit.
+  const lettersLeft = a.length - positionInA + (b.length - positionInB)
+  return edits + lettersLeft <= 1
 }
 
 /**
@@ -120,12 +134,12 @@ function sameWord(a: string, b: string): boolean {
  * @returns 0 (nothing in common, or a title missing) to 1 (all of the shorter title's words match).
  */
 export function titleSimilarity(a: string | undefined, b: string | undefined): number {
-  const A = titleWords(a)
-  const B = titleWords(b)
-  if (A.length === 0 || B.length === 0) return 0
-  const [short, long] = A.length <= B.length ? [A, B] : [B, A]
-  const found = short.filter((w) => long.some((v) => sameWord(w, v))).length
-  return found / short.length
+  const wordsA = titleWords(a)
+  const wordsB = titleWords(b)
+  if (wordsA.length === 0 || wordsB.length === 0) return 0
+  const [shorter, longer] = wordsA.length <= wordsB.length ? [wordsA, wordsB] : [wordsB, wordsA]
+  const found = shorter.filter((word) => longer.some((other) => sameWord(word, other))).length
+  return found / shorter.length
 }
 
 /** Titles less similar than this are treated as different songs. */
@@ -171,30 +185,41 @@ export function alignByTitles(
   fileTitles: (string | undefined)[],
   songTitles: string[]
 ): [number, number][] {
-  const F = fileTitles.length
-  const T = songTitles.length
-  const sim = fileTitles.map((f) =>
-    songTitles.map((t) => {
-      const s = titleSimilarity(f, t)
-      return s >= TITLE_MATCH_THRESHOLD ? s : 0
+  const fileCount = fileTitles.length
+  const songCount = songTitles.length
+  // similarity[file][song], with pairs below the threshold counted as 0.
+  const similarity = fileTitles.map((fileTitle) =>
+    songTitles.map((songTitle) => {
+      const score = titleSimilarity(fileTitle, songTitle)
+      return score >= TITLE_MATCH_THRESHOLD ? score : 0
     })
   )
-  // best[i][j]: best total similarity using the first i files and j songs.
-  const best = Array.from({ length: F + 1 }, () => new Array<number>(T + 1).fill(0))
-  for (let i = 1; i <= F; i++) {
-    for (let j = 1; j <= T; j++) {
-      const pair = sim[i - 1][j - 1] > 0 ? best[i - 1][j - 1] + sim[i - 1][j - 1] : -Infinity
-      best[i][j] = Math.max(pair, best[i - 1][j], best[i][j - 1])
+
+  // best[files][songs]: the best total similarity from lining up only the
+  // first `files` files with the first `songs` songs.
+  const best = Array.from({ length: fileCount + 1 }, () => new Array<number>(songCount + 1).fill(0))
+  for (let files = 1; files <= fileCount; files++) {
+    for (let songs = 1; songs <= songCount; songs++) {
+      const pairScore = similarity[files - 1][songs - 1]
+      const withPair = pairScore > 0 ? best[files - 1][songs - 1] + pairScore : -Infinity
+      const skipFile = best[files - 1][songs]
+      const skipSong = best[files][songs - 1]
+      best[files][songs] = Math.max(withPair, skipFile, skipSong)
     }
   }
+
+  // Walk back from the full lists, collecting the pairs that gave each best total.
   const pairs: [number, number][] = []
-  for (let i = F, j = T; i > 0 && j > 0;) {
-    if (sim[i - 1][j - 1] > 0 && best[i][j] === best[i - 1][j - 1] + sim[i - 1][j - 1]) {
-      pairs.unshift([i - 1, j - 1])
-      i--
-      j--
-    } else if (best[i][j] === best[i - 1][j]) i--
-    else j--
+  let files = fileCount
+  let songs = songCount
+  while (files > 0 && songs > 0) {
+    const pairScore = similarity[files - 1][songs - 1]
+    if (pairScore > 0 && best[files][songs] === best[files - 1][songs - 1] + pairScore) {
+      pairs.unshift([files - 1, songs - 1])
+      files--
+      songs--
+    } else if (best[files][songs] === best[files - 1][songs]) files--
+    else songs--
   }
   return pairs
 }

@@ -3,8 +3,10 @@
 
 import { fetchWithTimeout, netFetch, readJson, statusError, type FetchLike } from '../http'
 
+/** Where etreedb.org's GraphQL API answers. */
 export const ETREE_URL = 'https://graphql.etreedb.org/'
 
+/** How an {@link EtreeClient} sends requests. */
 export interface EtreeClientOptions {
   /** How requests are sent (Electron's net.fetch by default; tests pass a fake). */
   fetch?: FetchLike
@@ -12,8 +14,10 @@ export interface EtreeClientOptions {
   timeoutMs?: number
 }
 
+/** Sends GraphQL queries to etreedb.org. */
 export class EtreeClient {
   private readonly fetch: FetchLike
+  /** How long to wait for an answer (15 seconds by default). */
   readonly timeoutMs: number
 
   /**
@@ -33,7 +37,7 @@ export class EtreeClient {
    * @throws With a message fit to show the user if etreedb.org can't be reached, times out, fails or rejects the query.
    */
   async query<T>(query: string, variables: Record<string, unknown> = {}): Promise<T> {
-    const res = await fetchWithTimeout(
+    const response = await fetchWithTimeout(
       this.fetch,
       'etreedb.org',
       ETREE_URL,
@@ -44,8 +48,17 @@ export class EtreeClient {
       },
       this.timeoutMs
     )
-    if (!res.ok) throw statusError('etreedb.org', res.status, `(${res.status} ${res.statusText})`)
-    const body = await readJson<{ data?: T; errors?: { message: string }[] }>(res, 'etreedb.org')
+    if (!response.ok) {
+      throw statusError(
+        'etreedb.org',
+        response.status,
+        `(${response.status} ${response.statusText})`
+      )
+    }
+    const body = await readJson<{ data?: T; errors?: { message: string }[] }>(
+      response,
+      'etreedb.org'
+    )
     if (body.errors?.length) {
       throw new Error(`etreedb.org couldn’t answer: ${body.errors[0].message}`)
     }

@@ -1,12 +1,17 @@
+// The shared player's state and controls: one file at a time from the open folder.
+
 import { useState } from 'react'
 import { trackUrl } from '../../../shared/track-url'
 
+/** The shared player: what's loaded, and its controls. */
 export interface TrackPlayer {
   /** Callback ref for the shared <audio> element; render it once (see PlayerBar). */
   bindAudio: (element: HTMLAudioElement | null) => void
   /** The file loaded in the player, if any. */
   file: string | null
+  /** Whether the loaded file is playing (not paused). */
   playing: boolean
+  /** Why the loaded file couldn't be played, or null. */
   error: string | null
   /**
    * Plays a file, or pauses/resumes it if it's the one already loaded.
@@ -93,9 +98,10 @@ export function useTrackPlayer(next: (file: string) => string | null = () => nul
   const [file, setFile] = useState<string | null>(null)
   const [playing, setPlaying] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // Bumped after tags are written, so the next play fetches the file again.
   const [version, setVersion] = useState(0)
   const [autoNext, setAutoNext] = useState(true)
-  const following = file ? next(file) : null
+  const nextFile = file ? next(file) : null
 
   /**
    * Loads a file and starts playing it.
@@ -146,12 +152,12 @@ export function useTrackPlayer(next: (file: string) => string | null = () => nul
     },
     autoNext,
     setAutoNext,
-    hasNext: following !== null,
+    hasNext: nextFile !== null,
     /**
      * Plays the file after the loaded one, if there is one.
      */
     playNext() {
-      if (following) load(following)
+      if (nextFile) load(nextFile)
     },
     /**
      * Jumps forward or back in the loaded file.
@@ -177,7 +183,7 @@ export function useTrackPlayer(next: (file: string) => string | null = () => nul
      * Makes the next play fetch files afresh (after tags are written).
      */
     refresh() {
-      setVersion((v) => v + 1)
+      setVersion((previous) => previous + 1)
     },
     events: {
       /**
@@ -198,7 +204,7 @@ export function useTrackPlayer(next: (file: string) => string | null = () => nul
        */
       onEnded: () => {
         setPlaying(false)
-        if (autoNext && following) load(following)
+        if (autoNext && nextFile) load(nextFile)
       },
       /**
        * Shows why the file couldn't be played.
