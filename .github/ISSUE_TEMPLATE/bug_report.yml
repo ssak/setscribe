@@ -24,7 +24,7 @@ body:
     id: version
     attributes:
       label: SetScribe version
-      description: Shown at the top of Help (F1), for example “Version 0.5.0 (abc1234)”.
+      description: Shown at the top of Help (F1), for example “Version 0.5.1 (abc1234)”.
     validations:
       required: true
   - type: dropdown
