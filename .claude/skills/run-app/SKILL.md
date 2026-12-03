@@ -19,7 +19,7 @@ Uses WSLg's display (DISPLAY=:0) and Chrome DevTools over Node's built-in WebSoc
 4. Drive it with `node .claude/skills/run-app/cdp.mjs`:
    - `eval "<js>"` runs JS in the page (returns JSON);
    - `shot <file.png>` saves a screenshot.
-     The temp profile has no API key: first click "Not now". To open the folder,
+     To open the folder,
      set the "Recent folders" select to option 1 and dispatch `change`; then wait
      for `table[aria-label=Tracks]`.
 5. Read the screenshot. Then close the app with
