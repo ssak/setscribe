@@ -323,7 +323,9 @@ export default function App(): React.JSX.Element {
             (rippingThis ? null : pending.length > 0 ? (
               <section aria-label="Convert files" className={`panel ${styles.welcome}`}>
                 <h2>
-                  {folders.folder.audioCd ? 'Rip the CD to FLAC or MP3' : 'Convert to FLAC or MP3'}
+                  {folders.folder.audioCd
+                    ? 'Rip the CD to FLAC, MP3 or WAV'
+                    : 'Convert to FLAC or MP3'}
                   <HelpTip topic="convert" />
                 </h2>
                 <ConvertPanel

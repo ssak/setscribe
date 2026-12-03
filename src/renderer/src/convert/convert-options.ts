@@ -32,7 +32,8 @@ export const MP3_QUALITIES: readonly { id: Mp3Quality; label: string }[] = [
 
 /** The choices as the panel holds them. */
 export interface ConvertChoices {
-  format: 'flac' | 'mp3'
+  /** "wav" only when ripping a CD. */
+  format: 'flac' | 'mp3' | 'wav'
   /** FLAC compression level, 0–8. */
   level: number
   mp3: Mp3Quality
@@ -164,7 +165,9 @@ export function toRequest(
     output:
       choices.format === 'flac'
         ? { format: 'flac', level: choices.level }
-        : { format: 'mp3', quality: choices.mp3 },
+        : choices.format === 'mp3'
+          ? { format: 'mp3', quality: choices.mp3 }
+          : { format: 'wav' },
     originals:
       choices.originals === 'subfolder'
         ? { mode: 'subfolder', name: choices.subfolder.trim() }

@@ -419,6 +419,33 @@ describe('ConvertPanel: an audio CD', () => {
     )
   })
 
+  it('can rip to WAV, and remembers the choice', async () => {
+    mock.api.audio.outputFolder.mockResolvedValue('/music')
+    mock.api.audio.convert.mockReturnValue(new Promise(() => undefined))
+    const { user } = open({ folder: 'F:\\', files: tracks, readOnly: true, audioCd: true })
+    expect(screen.queryByText(/can’t tag WAV files/)).toBeNull()
+    await user.click(screen.getByRole('radio', { name: 'WAV (uncompressed)' }))
+    expect(screen.getByText(/can’t tag WAV files/)).toBeInTheDocument()
+    expect(screen.getByText(/once they’re ripped to FLAC or MP3/)).toBeInTheDocument()
+    expect(screen.queryByRole('combobox', { name: 'Compression' })).toBeNull()
+    await screen.findByText('/music')
+    await user.click(screen.getByRole('button', { name: 'Rip 2 tracks' }))
+    expect(mock.api.audio.convert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        output: { format: 'wav' },
+        originals: { mode: 'copy', name: 'CD' }
+      })
+    )
+    expect(localStorage.getItem('setscribe.convert.format')).toBe('"wav"')
+  })
+
+  it('offers WAV only when ripping a CD, falling back to FLAC otherwise', () => {
+    localStorage.setItem('setscribe.convert.format', '"wav"')
+    open()
+    expect(screen.queryByRole('radio', { name: 'WAV (uncompressed)' })).toBeNull()
+    expect(screen.getByRole('radio', { name: 'FLAC (lossless)' })).toBeChecked()
+  })
+
   it('doesn’t mention reading twice for a CD’s WAV or AIFF tracks', () => {
     open({ readOnly: true, audioCd: true })
     expect(screen.getByRole('button', { name: 'Rip 2 tracks' })).toBeInTheDocument()

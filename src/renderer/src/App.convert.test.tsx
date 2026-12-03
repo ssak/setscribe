@@ -131,7 +131,7 @@ describe('App: converting SHN and other formats', () => {
     })
     const panel = screen.getByRole('region', { name: 'Convert files' })
     expect(
-      within(panel).getByRole('heading', { name: /Rip the CD to FLAC or MP3/ })
+      within(panel).getByRole('heading', { name: /Rip the CD to FLAC, MP3 or WAV/ })
     ).toBeInTheDocument()
     expect(within(panel).getByRole('button', { name: 'Rip 1 track' })).toBeInTheDocument()
   })

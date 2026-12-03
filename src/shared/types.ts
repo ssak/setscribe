@@ -161,8 +161,9 @@ export interface AudioProbe {
 /** MP3 quality: VBR presets or a constant bitrate. */
 export type Mp3Quality = 'v0' | 'v2' | '320' | '256' | '192'
 
+/** FLAC, MP3, or (only when ripping a CD into another folder) uncompressed WAV. */
 export type ConvertOutput =
-  { format: 'flac'; level: number } | { format: 'mp3'; quality: Mp3Quality }
+  { format: 'flac'; level: number } | { format: 'mp3'; quality: Mp3Quality } | { format: 'wav' }
 
 /**
  * Where the original files go once converted: left in place, a subfolder, or

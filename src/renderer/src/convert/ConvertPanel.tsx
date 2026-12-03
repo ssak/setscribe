@@ -58,10 +58,10 @@ interface Props {
 const LEVELS = Array.from({ length: 9 }, (_, n) => n)
 
 /**
- * Converts the folder's SHN, APE, WavPack, WAV and AIFF files to FLAC or MP3,
- * so they can be played and tagged: the output and its quality, where the
- * originals go (or, for a CD, where the new files are saved), then progress
- * and each file's result.
+ * Converts the folder's SHN, APE, WavPack, WAV and AIFF files to FLAC or MP3
+ * (an audio CD can be ripped to WAV too), so they can be played and tagged:
+ * the output and its quality, where the originals go (or, for a CD, where the
+ * new files are saved), then progress and each file's result.
  *
  * @param props - The component's props.
  * @param props.folder - The chosen folder.
@@ -132,8 +132,9 @@ export function ConvertPanel({
     }
   }
 
+  const ripsToWav = audioCd && readOnly
   const choices: ConvertChoices = {
-    format: format === 'mp3' ? 'mp3' : 'flac',
+    format: format === 'mp3' ? 'mp3' : format === 'wav' && ripsToWav ? 'wav' : 'flac',
     level: parseLevel(level),
     mp3: parseMp3(mp3),
     originals: readOnly
@@ -159,7 +160,8 @@ export function ConvertPanel({
         {about && <span className="muted"> · {describeProbe(about)}</span>}
         <span className="muted">
           {' '}
-          — SetScribe can play and tag them once they’re {audioCd ? 'ripped' : 'converted'}.
+          — SetScribe can play and tag them once they’re {audioCd ? 'ripped' : 'converted'}
+          {choices.format === 'wav' ? ' to FLAC or MP3' : ''}.
         </span>
       </p>
       {fromDisc && (
@@ -222,6 +224,25 @@ export function ConvertPanel({
             </label>
           )}
         </div>
+        {ripsToWav && (
+          <>
+            <label className="checkbox">
+              <input
+                type="radio"
+                name="convert-format"
+                checked={choices.format === 'wav'}
+                onChange={() => setFormat('wav')}
+              />
+              WAV (uncompressed)
+            </label>
+            {choices.format === 'wav' && (
+              <p className="hint small">
+                Exactly as read from the disc, but about twice the size of FLAC. SetScribe can’t tag
+                WAV files; it can convert them to FLAC later.
+              </p>
+            )}
+          </>
+        )}
       </fieldset>
 
       {readOnly ? (

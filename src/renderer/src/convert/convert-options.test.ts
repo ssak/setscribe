@@ -107,6 +107,12 @@ describe('toRequest', () => {
       name: 'gd77-05-08'
     })
   })
+
+  it('asks for WAV when ripping a CD to it', () => {
+    expect(
+      toRequest('/f', [shn('a.shn')], { ...choices, format: 'wav', originals: 'copy' }).output
+    ).toEqual({ format: 'wav' })
+  })
 })
 
 describe('defaultSaveAs', () => {
