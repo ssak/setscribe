@@ -79,6 +79,7 @@ src/
       catalog.ts             routes each band and show to etree or setlist.fm
       FinderDialog.tsx       the search in a dialog that keeps its state while closed
       ShowFinder.tsx         search form and options, exact recording, band picker, browsing
+      useShowSearch.ts       runs the search: sources, fallback, exact recording, opening a show
                              (state in finder-state.ts)
       YearBrowser.tsx        years with show counts, expandable
       ShowList.tsx           shows in date order with Open buttons
