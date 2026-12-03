@@ -22,6 +22,7 @@ src/
                              or one recording (by shnid)
       client.ts              EtreeClient: GraphQL POST to graphql.etreedb.org, timeout, plain-language errors
       convert.ts             etree data → dates, set-list tracks, show details, summaries
+    http.ts                  web requests for etree and setlist.fm: timeout, plain-language errors
     audio-folder.ts          AudioFolderSession: the picked folder's dialogs; writes, renames and conversions in it
     folder-scan.ts           reading a folder: audio files and their tags, text files, files to convert, CDs
     folder-convert.ts        converting a folder's files: checksums, CD tracks, the originals afterwards
