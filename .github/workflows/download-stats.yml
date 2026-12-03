@@ -1,0 +1,58 @@
+# Records each release's download totals once a day on the download-stats
+# branch (downloads.csv, plus a README.md table of downloads per day), since
+# GitHub keeps only running totals. The branch is created on the first run.
+# The nightly run records the day that just ended; a manual run records today
+# so far (the nightly run replaces it).
+
+name: Download stats
+
+on:
+  schedule:
+    - cron: '7 0 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: download-stats
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  record:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Check out the download-stats branch
+        run: |
+          if git ls-remote --exit-code --heads origin download-stats; then
+            git fetch --depth=1 origin download-stats
+            git worktree add --detach stats FETCH_HEAD
+          else
+            git worktree add --orphan -b download-stats stats
+          fi
+
+      - name: Record today's totals
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT" = schedule ]; then day=$(date -u -d yesterday +%F); else day=$(date -u +%F); fi
+          node scripts/download-stats.mjs stats --date "$day" >> "$GITHUB_STEP_SUMMARY"
+          echo "DAY=$day" >> "$GITHUB_ENV"
+
+      - name: Commit and push
+        working-directory: stats
+        run: |
+          git add downloads.csv README.md
+          if git diff --cached --quiet; then exit 0; fi
+          git -c user.name='github-actions[bot]' \
+              -c user.email='41898283+github-actions[bot]@users.noreply.github.com' \
+              commit -m "Download totals for $DAY"
+          git push origin HEAD:refs/heads/download-stats

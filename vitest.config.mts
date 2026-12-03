@@ -14,7 +14,7 @@ export default defineConfig({
     // Main/shared tests run in Node; renderer tests opt into jsdom with a
     // `// @vitest-environment jsdom` comment at the top of the file.
     environment: 'node',
-    include: ['src/**/*.test.{ts,tsx}'],
+    include: ['src/**/*.test.{ts,tsx}', 'scripts/**/*.test.mjs'],
     setupFiles: ['src/renderer/src/test-utils/setup.ts'],
     restoreMocks: true,
     // Process CSS Modules but keep class names unscoped, so tests can check

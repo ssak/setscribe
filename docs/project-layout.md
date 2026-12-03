@@ -123,5 +123,7 @@ scripts/                     docker-build.sh, docker-run.sh, install-docker-wsl.
                              windows-dist.sh (builds the Windows installer from WSL),
                              set-api-key.sh / .ps1 / .cmd (ask for the key and set it),
                              make-icon.mjs (npm run icon: renders icon.svg to icon.png with Electron),
-                             build-info.mjs (the version and commit shown in help, set at build time)
+                             build-info.mjs (the version and commit shown in help, set at build time),
+                             download-stats.mjs (daily download totals per release, run by
+                             .github/workflows/download-stats.yml onto the download-stats branch)
 ```
