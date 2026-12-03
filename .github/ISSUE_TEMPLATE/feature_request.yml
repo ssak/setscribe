@@ -1,0 +1,18 @@
+# The form for suggesting a feature.
+
+name: Feature request
+description: Suggest something SetScribe could do.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What you’re trying to do
+      description: The task, and what gets in the way today.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would help
+      description: How you picture it working, if you have an idea.
