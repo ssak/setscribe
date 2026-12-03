@@ -1,18 +1,19 @@
 import { useEffect, useRef } from 'react'
-import { HELP_TOPICS, type HelpTopic } from './help'
+import { HELP_TOPICS, versionText, type HelpTopic } from './help'
 import { Modal } from './Modal'
 import styles from './HelpDialog.module.css'
 
 const API_PAGE = 'https://www.setlist.fm/settings/api'
+const LICENSE_PAGE = 'https://www.gnu.org/licenses/gpl-3.0.html'
 
 /** Each section's content. */
 const CONTENT: Record<HelpTopic, React.JSX.Element> = {
   start: (
     <>
       <p>
-        SetScribe tags a live recording: open its folder, fill in the new tags (from setlist.fm, a
-        setlist text file kept with the recording, or by typing), check what will change, and write
-        it.
+        SetScribe tags a live recording: open its folder, fill in the new tags (from etree,
+        setlist.fm, a setlist text file kept with the recording, or by typing), check what will
+        change, and save them to the files.
       </p>
       <ol>
         <li>
@@ -64,23 +65,22 @@ const CONTENT: Record<HelpTopic, React.JSX.Element> = {
           <em>Open</em>. If several bands share the name, you choose one. The files’ genre is kept.
         </li>
         <li>
-          <strong>The exact recording:</strong> etree lists each recording of a show with its own
-          number, the <em>shnid</em>, often in the folder’s or a text file’s name (
-          <code>ph1990-06-05.2453.txt</code>). The search shows it (it can’t be typed over);{' '}
-          <em>Look up shnid</em> opens that recording, with the tracks from its own info file, so
-          they line up with the files. Opening a listed etree show uses the folder’s recording when
-          it’s one of that show’s. Once found, the recording’s show comes first in every list of
-          shows, marked <em>Your recording</em>. The source line then says e.g.{' '}
-          <em>etree · shnid 2453</em>.
+          <strong>The exact recording:</strong> a show is often taped by several people, and etree
+          gives each recording its own number, the <em>shnid</em>. It’s often part of the folder’s
+          or a text file’s name (the <code>2453</code> in <code>ph1990-06-05.2453.txt</code>). When
+          SetScribe finds one, the search shows it, and <em>Look up shnid</em> opens that recording
+          with its own track list, so the tracks line up with your files. Opening that show from a
+          list also uses your recording. Once found, its show comes first in every list, marked{' '}
+          <em>Your recording</em>, and the source line says e.g. <em>etree · shnid 2453</em>.
         </li>
         <li>
-          <strong>Search options</strong> (remembered): <em>Look for the exact recording first</em>{' '}
-          (on by default) tries the shnid when you click <em>Find shows</em>. The recording found
-          opens, as the best match; the band’s shows are still listed behind{' '}
-          <em>Choose another show</em>. If it isn’t found, the search goes by band and date.{' '}
-          <em>If nothing is found, search the other source</em> (on by default) tries setlist.fm
-          after etree, or etree after setlist.fm, when the band or show isn’t found; setlist.fm is
-          skipped without an API key.
+          <strong>Search options</strong> (remembered):{' '}
+          <em>Look for the exact recording on etree first</em> (on by default) tries the shnid when
+          you click <em>Find shows</em>. The recording found opens as the best match; the band’s
+          other shows are still listed behind <em>Choose another show</em>. If it isn’t found, the
+          search goes by band and date. <em>If nothing is found, search the other source</em> (on by
+          default) tries setlist.fm after etree, or etree after setlist.fm, when the band or show
+          isn’t found; setlist.fm is skipped without an API key.
         </li>
         <li>
           <strong>Open text file</strong> reads the setlist from a taper’s text file in the folder (
@@ -244,13 +244,12 @@ const CONTENT: Record<HelpTopic, React.JSX.Element> = {
         </li>
         <li>
           <strong>In the background:</strong> a CD is ripped (or converted) in the background, so
-          you can open and tag other folders meanwhile. Once it starts, the rip moves to the inbox
-          at the top right; click it there to see its progress or cancel it, and <em>Hide</em> (or
-          Escape) to put the progress away again. When it’s done, it goes to the inbox at the top
-          right, whose badge counts the finished rips waiting. Click the inbox to list them, with{' '}
-          <em>Open</em> to tag a new folder and <em>Dismiss</em>. Each stays there until you do one
-          or the other. If SetScribe isn’t in front, a system notification appears too; click it to
-          open the folder. One rip runs at a time, and closing SetScribe while one runs asks first.
+          you can open and tag other folders meanwhile. The rip shows in the inbox at the top right:
+          click it there to see its progress or cancel it, and <em>Hide</em> (or <kbd>Escape</kbd>)
+          to put the progress away. When a rip is done, it stays in the inbox, whose badge counts
+          the finished rips, until you click <em>Open</em> to tag the new folder or <em>Dismiss</em>
+          . If SetScribe isn’t in front, a system notification appears too; click it to open the
+          folder. One rip runs at a time, and closing SetScribe while one runs asks first.
         </li>
         <li>
           <strong>Audio CDs</strong> are ripped the same way: choose the CD and click{' '}
@@ -265,9 +264,9 @@ const CONTENT: Record<HelpTopic, React.JSX.Element> = {
           <strong>Afterwards</strong> the folder is read again and the new files show, ready to tag.
           SHN files carry no tags, so the new ones start empty: if a text file in the folder lists
           the tracks, the artist, date and titles are filled in from it straight away, as{' '}
-          <em>Open text file</em> would; otherwise the setlist.fm search opens, filled in from the
+          <em>Open text file</em> would; otherwise the show search opens, filled in from the
           folder’s name (nothing is searched until you click <em>Find shows</em>). <em>Cancel</em>{' '}
-          stops after discarding the file being converted.
+          stops at once and throws away the file being converted.
         </li>
       </ul>
     </>
@@ -325,8 +324,8 @@ const CONTENT: Record<HelpTopic, React.JSX.Element> = {
       <dd>Type a band first; the folder fills it in only when its tags or name give one.</dd>
       <dt>“There are no audio files…” in a folder</dt>
       <dd>
-        SetScribe reads FLAC, MP3, AAC and M4A files directly in the chosen folder. Choose the
-        folder that holds the tracks.
+        SetScribe reads FLAC, MP3, AAC and M4A files directly in the chosen folder, not in folders
+        inside it. Choose the folder that holds the tracks.
       </dd>
       <dt>Lots of changes as soon as a folder opens</dt>
       <dd>
@@ -348,8 +347,8 @@ const CONTENT: Record<HelpTopic, React.JSX.Element> = {
         A write fails with <code>EBUSY</code> or <code>EPERM</code>
       </dt>
       <dd>
-        Another program (a player, Roon, Mp3tag) has the file open, or the folder is read-only.
-        Close it and try again.
+        Another program (a player, Roon, Mp3tag) has the file open, or the folder can’t be written
+        to. Close the other program and try again.
       </dd>
       <dt>An ALAC file won’t play</dt>
       <dd>The built-in player can’t play Apple Lossless; its tags can still be written.</dd>
@@ -364,7 +363,8 @@ interface Props {
 }
 
 /**
- * The help: contents links, then a section per topic (getting started, the
+ * The help: the app's name, version, license and copyright, contents links,
+ * then a section per topic (getting started, the
  * tag source, editing, writing, converting, the API key, troubleshooting). Opens
  * scrolled to `topic`.
  *
@@ -392,6 +392,17 @@ export function HelpDialog({ topic, onClose }: Props): React.JSX.Element {
 
   return (
     <Modal title="Help" onCancel={onClose} className={styles.help}>
+      <header aria-label="About SetScribe" className={styles.about}>
+        <p className={styles.name}>SetScribe</p>
+        <p>{versionText(__APP_VERSION__, __APP_COMMIT__)}</p>
+        <p>
+          License:{' '}
+          <a href={LICENSE_PAGE} target="_blank" rel="noreferrer">
+            GNU General Public License v3 or later
+          </a>
+        </p>
+        <p>Copyright © 2026 Steve Sak. SetScribe is free software and comes with no warranty.</p>
+      </header>
       <nav aria-label="Help topics" className={styles.toc}>
         {HELP_TOPICS.map((t) => (
           <button key={t.id} type="button" className={styles.tocLink} onClick={() => show(t.id)}>
