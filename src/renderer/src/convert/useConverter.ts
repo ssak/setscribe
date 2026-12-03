@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import type { ConvertRequest, ConvertResult } from '../../../shared/types'
-import { cleanError } from '../errors'
+import { cleanError } from '../../../shared/errors'
 
 export type ConvertState =
   | { kind: 'idle' }

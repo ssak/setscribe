@@ -12,7 +12,7 @@ import type {
   AudioWriteResult
 } from '../../../shared/types'
 import type { EditableAlbum } from '../album'
-import { cleanError } from '../errors'
+import { cleanError } from '../../../shared/errors'
 import { useStoredState } from '../stored'
 import {
   buildRows,

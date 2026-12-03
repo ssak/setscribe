@@ -10,17 +10,21 @@ const mbid = z
   .string()
   .regex(/^[0-9a-f-]{36}$/i, { error: 'That isn’t a valid setlist.fm artist id.' })
 
-const year = z
-  .number({ error: 'That isn’t a valid year.' })
-  .int({ error: 'That isn’t a valid year.' })
-  .min(1000, { error: 'That isn’t a valid year.' })
-  .max(9999, { error: 'That isn’t a valid year.' })
+/**
+ * A whole number in a range, with one message for anything else.
+ *
+ * @param min - The smallest allowed.
+ * @param max - The largest allowed.
+ * @param error - What to tell the user.
+ * @returns The schema.
+ */
+function intInRange(min: number, max: number, error: string): z.ZodNumber {
+  return z.number({ error }).int({ error }).min(min, { error }).max(max, { error })
+}
 
-const month = z
-  .number({ error: 'That isn’t a valid month.' })
-  .int({ error: 'That isn’t a valid month.' })
-  .min(1, { error: 'That isn’t a valid month.' })
-  .max(12, { error: 'That isn’t a valid month.' })
+const year = intInRange(1000, 9999, 'That isn’t a valid year.')
+
+const month = intInRange(1, 12, 'That isn’t a valid month.')
 
 const isoDate = z
   .string()

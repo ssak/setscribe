@@ -16,6 +16,7 @@ import { tmpdir } from 'node:os'
 import { basename, dirname, extname, join } from 'node:path'
 import { app, dialog, shell, type BrowserWindow } from 'electron'
 import { parseNumbersFromName, parseTrackTags } from '../shared/audio-match'
+import { cleanError } from '../shared/errors'
 import { isSafeFileName } from '../shared/file-names'
 import type { ConvertProgress, WriteProgress } from '../shared/ipc'
 import type {
@@ -149,7 +150,7 @@ export async function scanFolder(folder: string, audioCds = false): Promise<Audi
           ...about
         }
       } catch (err) {
-        return { ...byName(), error: (err as Error).message }
+        return { ...byName(), error: cleanError(err) }
       }
     })
   )
@@ -238,6 +239,23 @@ async function checkSource(
 }
 
 /**
+ * Shows a file or folder picker, attached to a window when there is one.
+ *
+ * @param win - Window to attach the dialog to (null: no parent).
+ * @param options - The dialog's options.
+ * @returns The path chosen, or null if the user cancelled.
+ */
+async function pickPath(
+  win: BrowserWindow | null,
+  options: Electron.OpenDialogOptions
+): Promise<string | null> {
+  const { canceled, filePaths } = win
+    ? await dialog.showOpenDialog(win, options)
+    : await dialog.showOpenDialog(options)
+  return canceled || !filePaths[0] ? null : filePaths[0]
+}
+
+/**
  * The folder picked in the folder dialog (or reopened from the recent list).
  * Only that folder may be written to, and only audio files found in it.
  */
@@ -288,12 +306,9 @@ export class AudioFolderSession {
       properties: ['openDirectory', 'createDirectory'],
       ...(current ? { defaultPath: current } : {})
     }
-    const { canceled, filePaths } = win
-      ? await dialog.showOpenDialog(win, options)
-      : await dialog.showOpenDialog(options)
-    if (canceled || !filePaths[0]) return null
-    await this.output.set(filePaths[0])
-    return filePaths[0]
+    const picked = await pickPath(win, options)
+    if (picked) await this.output.set(picked)
+    return picked
   }
 
   /**
@@ -311,11 +326,8 @@ export class AudioFolderSession {
       // Shows usually sit side by side, so start in the last show's parent folder.
       ...(last ? { defaultPath: dirname(last) } : {})
     }
-    const { canceled, filePaths } = win
-      ? await dialog.showOpenDialog(win, options)
-      : await dialog.showOpenDialog(options)
-    if (canceled || !filePaths[0]) return null
-    return this.use(filePaths[0])
+    const picked = await pickPath(win, options)
+    return picked ? this.use(picked) : null
   }
 
   /**
@@ -406,11 +418,8 @@ export class AudioFolderSession {
         { name: 'All files', extensions: ['*'] }
       ]
     }
-    const { canceled, filePaths } = win
-      ? await dialog.showOpenDialog(win, options)
-      : await dialog.showOpenDialog(options)
-    if (canceled || !filePaths[0]) return null
-    return readSetlistFile(filePaths[0])
+    const picked = await pickPath(win, options)
+    return picked ? readSetlistFile(picked) : null
   }
 
   /**
@@ -460,7 +469,7 @@ export class AudioFolderSession {
         await writeAudioTags(path, format, tags)
         results.push({ file, ok: true })
       } catch (err) {
-        results.push({ file, ok: false, error: (err as Error).message })
+        results.push({ file, ok: false, error: cleanError(err) })
       }
       onProgress({ done: i + 1, total: request.files.length })
     }
@@ -583,7 +592,7 @@ export class AudioFolderSession {
           })
           results.push({ file, ok: true, output, checksum: listed ? 'ok' : 'none' })
         } catch (err) {
-          results.push({ file, ok: false, error: (err as Error).message })
+          results.push({ file, ok: false, error: cleanError(err) })
           if (err instanceof CancelledError) break
         }
       }
@@ -666,7 +675,7 @@ export class AudioFolderSession {
         await this.trash(join(folder, r.file))
         r.trashed = true
       } catch (err) {
-        r.notTrashed = (err as Error).message
+        r.notTrashed = cleanError(err)
       }
     }
   }
@@ -732,7 +741,7 @@ export class AudioFolderSession {
         await rename(join(folder, from), join(folder, temp))
         moved.push({ from, to, temp })
       } catch (err) {
-        results.set(from, { from, to, ok: false, error: (err as Error).message })
+        results.set(from, { from, to, ok: false, error: cleanError(err) })
       }
     }
     for (const { from, to, temp } of moved) {
@@ -743,14 +752,14 @@ export class AudioFolderSession {
         await rename(join(folder, temp), join(folder, to))
         results.set(from, { from, to, ok: true })
       } catch (err) {
-        results.set(from, { from, to, ok: false, error: (err as Error).message })
+        results.set(from, { from, to, ok: false, error: cleanError(err) })
         // Put it back; if even that fails, say where it is.
         await rename(join(folder, temp), join(folder, from)).catch(() => {
           results.set(from, {
             from,
             to,
             ok: false,
-            error: `${(err as Error).message} It was left as "${temp}".`
+            error: `${cleanError(err)} It was left as "${temp}".`
           })
         })
       }

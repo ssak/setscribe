@@ -6,6 +6,7 @@
 import { mkdir, readFile, rename, unlink, writeFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import { DEFAULT_BAND } from '../shared/defaults'
+import { cleanError } from '../shared/errors'
 import type { ApiKeyStatus, KeyNeededReason } from '../shared/types'
 import type { ClientOptions, SetlistClient } from './setlistfm'
 
@@ -126,7 +127,7 @@ export class ApiKeyStore {
       await writeFile(temp, JSON.stringify(data), { mode: 0o600 })
       await rename(temp, this.file)
     } catch (err) {
-      throw new Error(`Couldn’t save the API key: ${(err as Error).message}`)
+      throw new Error(`Couldn’t save the API key: ${cleanError(err)}`)
     }
     this.saved = key
     this.savedEncrypted = encrypted
@@ -144,7 +145,7 @@ export class ApiKeyStore {
       await unlink(this.file)
     } catch (err) {
       if ((err as NodeJS.ErrnoException).code !== 'ENOENT') {
-        throw new Error(`Couldn’t remove the saved API key: ${(err as Error).message}`)
+        throw new Error(`Couldn’t remove the saved API key: ${cleanError(err)}`)
       }
     }
     this.saved = null

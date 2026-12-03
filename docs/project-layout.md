@@ -86,7 +86,6 @@ src/
     HelpDialog.tsx           the help (? button, F1); HelpTip opens it at a section (help.ts, with useHelpDialog)
     Modal.tsx                dialog used by the title prompt, the count warning and the review
     icons.tsx                SVG icons
-    errors.ts                plain messages from IPC errors
     stored.ts                values remembered in localStorage
     index.css                shared styles: theme, layout, form controls, utility classes
   shared/                    pure logic and types used by both sides
@@ -101,6 +100,7 @@ src/
     setlist-text.ts          reading a setlist text file: tracks, date, venue, place
     tag-fields.ts            the fields written, comparison helpers
     text.ts                  plural helpers
+    errors.ts                a message fit to show from anything thrown
     defaults.ts              the built-in band (Grateful Dead, known without a lookup)
 packaging/                   producing the installable app and the Docker image
   icon.svg                   the app icon: the header's level meter on the dark background

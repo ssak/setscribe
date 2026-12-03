@@ -20,7 +20,7 @@ import {
   type SearchChoice
 } from './catalog'
 import { finderReducer, initialFinderState } from './finder-state'
-import { cleanError } from '../errors'
+import { cleanError } from '../../../shared/errors'
 import { ShowList, type ExactShow } from './ShowList'
 import { YearBrowser } from './YearBrowser'
 import { plural } from '../../../shared/text'

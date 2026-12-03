@@ -4,7 +4,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import type { ConvertOutcome, ConvertRequest } from '../../../shared/types'
-import { cleanError } from '../errors'
+import { cleanError } from '../../../shared/errors'
 import { splitPath } from '../folder/FolderBar'
 
 /** What's known about a background conversion from the start. */
