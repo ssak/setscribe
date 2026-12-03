@@ -1,0 +1,72 @@
+# The form for reporting a bug.
+
+name: Bug report
+description: Something in SetScribe doesn’t work as it should.
+labels: [bug]
+body:
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you did, what you expected and what happened instead. Copy any message word for word.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open a folder of …
+        2. Click …
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: SetScribe version
+      description: Shown at the top of Help (F1), for example “Version 0.4.0 (abc1234)”.
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options:
+        - Windows
+        - macOS
+        - Linux
+        - Linux under WSL
+        - Docker
+    validations:
+      required: true
+  - type: dropdown
+    id: formats
+    attributes:
+      label: Audio formats in the folder
+      multiple: true
+      options:
+        - FLAC
+        - MP3
+        - M4A (AAC or ALAC)
+        - SHN
+        - APE
+        - WavPack
+        - WAV
+        - AIFF
+        - Doesn’t apply
+  - type: dropdown
+    id: source
+    attributes:
+      label: Where the setlist came from
+      multiple: true
+      options:
+        - etreedb.org
+        - setlist.fm
+        - A setlist text file
+        - Typed by hand
+        - Doesn’t apply
+  - type: textarea
+    id: more
+    attributes:
+      label: Anything else
+      description: The folder’s file names, a screenshot or the setlist text file can help. Leave out your setlist.fm API key.

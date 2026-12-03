@@ -1,0 +1,10 @@
+# The choices shown when someone opens a new issue.
+
+blank_issues_enabled: true
+contact_links:
+  - name: Question or idea to talk over
+    url: https://github.com/ssak/setscribe/discussions
+    about: Ask in Discussions.
+  - name: Security problem
+    url: https://github.com/ssak/setscribe/security/advisories/new
+    about: Report it privately, not in an issue.
