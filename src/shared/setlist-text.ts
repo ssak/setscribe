@@ -277,8 +277,11 @@ const REGIONS = new Set(
   ].map((r) => r.toLowerCase())
 )
 
-/** Notes after the place: "(2 CDs*)", "[SBD]", "*". */
-const TRAILING_NOTES = /(?:\s*(?:\([^()]*\)|\[[^[\]]*\])|\s*\*+)+\s*$/
+/**
+ * Notes after the place: "(2 CDs*)", "[SBD]", "*". A run of asterisks is
+ * matched whole, so a long one can't be split many ways (slow backtracking).
+ */
+const TRAILING_NOTES = /(?:\s*(?:\([^()]*\)|\[[^[\]]*\]|\*+(?!\*)))+\s*$/
 
 /**
  * Reads a venue and place from a line, if it has a place. Notes in brackets
