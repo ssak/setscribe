@@ -22,7 +22,10 @@ src/
                              or one recording (by shnid)
       client.ts              EtreeClient: GraphQL POST to graphql.etreedb.org, timeout, plain-language errors
       convert.ts             etree data → dates, set-list tracks, show details, summaries
-    audio-folder.ts          AudioFolderSession: scan the picked folder, write tags into it, convert files
+    audio-folder.ts          AudioFolderSession: the picked folder's dialogs; writes, renames and conversions in it
+    folder-scan.ts           reading a folder: audio files and their tags, text files, files to convert, CDs
+    folder-convert.ts        converting a folder's files: checksums, CD tracks, the originals afterwards
+    requested-files.ts       checks that a request names only files in the folder, each once
     recent-folders.ts        remembers recently opened folders (user-data JSON)
     output-folder.ts         remembers where files converted from a CD are saved (user-data JSON)
     notify.ts                system notification and taskbar flash when a rip finishes
