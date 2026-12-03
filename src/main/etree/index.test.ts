@@ -66,6 +66,12 @@ describe('EtreeClient', () => {
     await expect(etree.findArtists('Phish')).rejects.toThrow(message)
   })
 
+  it('keeps the network error as the cause', async () => {
+    const failure = new Error('ECONNREFUSED')
+    const { etree } = service(failure)
+    await expect(etree.findArtists('Phish')).rejects.toMatchObject({ cause: failure })
+  })
+
   it('uses Electron’s fetch by default, with a 15 second timeout', () => {
     expect(new EtreeClient().timeoutMs).toBe(15_000)
     expect(new EtreeService()).toBeInstanceOf(EtreeService)

@@ -40,11 +40,13 @@ export async function fetchWithTimeout(
     const e = err as Error
     if (e.name === 'TimeoutError' || e.name === 'AbortError') {
       throw new Error(
-        `${service} didn’t answer within ${timeoutMs / 1000} seconds. Check your internet connection and try again.`
+        `${service} didn’t answer within ${timeoutMs / 1000} seconds. Check your internet connection and try again.`,
+        { cause: err }
       )
     }
     throw new Error(
-      `Couldn’t reach ${service}. Check your internet connection and try again. (${e.message})`
+      `Couldn’t reach ${service}. Check your internet connection and try again. (${e.message})`,
+      { cause: err }
     )
   }
 }

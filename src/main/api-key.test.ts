@@ -96,6 +96,7 @@ describe('ApiKeyStore', () => {
     // A file where the settings folder should be.
     await writeFile(join(tmp.path, 'settings'), '')
     await expect(store().save('k')).rejects.toThrow(/^Couldn’t save the API key: /)
+    await expect(store().save('k')).rejects.toHaveProperty('cause.code')
   })
 
   it('removes the saved key and its file', async () => {
@@ -116,6 +117,7 @@ describe('ApiKeyStore', () => {
     // A folder where the file should be can't be unlinked.
     await mkdir(join(tmp.path, 'settings', 'api-key.json'), { recursive: true })
     await expect(store().remove()).rejects.toThrow(/^Couldn’t remove the saved API key: /)
+    await expect(store().remove()).rejects.toHaveProperty('cause.code')
   })
 })
 
