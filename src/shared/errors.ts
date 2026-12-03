@@ -1,6 +1,8 @@
+// Turning anything thrown into a message fit to show, in either process.
+
 /**
  * Turns anything thrown into a message fit to show. Errors from the main
- * process already arrive with plain messages (see shared/ipc.ts).
+ * process reach the page with plain messages (see shared/ipc.ts).
  *
  * @param err - Anything thrown.
  * @returns The error's message, or the value as text.

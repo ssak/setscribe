@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { ArtistMatch, ShowSummary } from '../../../shared/types'
-import { cleanError } from '../errors'
+import { cleanError } from '../../../shared/errors'
 import { catalog, SOURCE_NAMES, sourceOf } from './catalog'
 import { ShowList, type ExactShow } from './ShowList'
 import { plural } from '../../../shared/text'

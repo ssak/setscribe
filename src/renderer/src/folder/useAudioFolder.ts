@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { AudioFolder } from '../../../shared/types'
-import { cleanError } from '../errors'
+import { cleanError } from '../../../shared/errors'
 
 export interface AudioFolderState {
   /** The open folder and its files, or null before one is chosen. */

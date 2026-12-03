@@ -7,7 +7,7 @@ import type {
   ConvertRequest,
   ConvertResult
 } from '../../../shared/types'
-import { cleanError } from '../errors'
+import { cleanError } from '../../../shared/errors'
 import { useStoredState } from '../stored'
 import {
   DEFAULT_LEVEL,

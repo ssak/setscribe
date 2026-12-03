@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { formatMp3tagLines } from '../../../shared/mp3tag'
 import type { Album } from '../../../shared/types'
-import { cleanError } from '../errors'
+import { cleanError } from '../../../shared/errors'
 import styles from './TextExport.module.css'
 
 /**

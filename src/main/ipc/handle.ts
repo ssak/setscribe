@@ -2,6 +2,7 @@
 // a result instead of throwing.
 
 import { ipcMain, type IpcMainInvokeEvent } from 'electron'
+import { cleanError } from '../../shared/errors'
 import type { Channel, ChannelArgs, ChannelResult, IpcResult } from '../../shared/ipc'
 import { CHANNEL_ARGS } from './schemas'
 
@@ -32,7 +33,7 @@ export async function runHandler<C extends Channel>(
   try {
     return { ok: true, value: await handler(event, ...(parsed.data as ChannelArgs<C>)) }
   } catch (err) {
-    return { ok: false, message: err instanceof Error ? err.message : String(err) }
+    return { ok: false, message: cleanError(err) }
   }
 }
 

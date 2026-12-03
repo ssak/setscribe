@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import type { ApiKeyStatus, KeyNeededReason } from '../../shared/types'
-import { cleanError } from './errors'
+import { cleanError } from '../../shared/errors'
 import { HelpTip } from './HelpTip'
 import { Modal } from './Modal'
 
