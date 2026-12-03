@@ -1,6 +1,7 @@
 # Dependabot: weekly update pull requests for npm packages and GitHub Actions.
 # Minor and patch bumps are grouped (Electron, React, Vite/Vitest, lint and
-# format tools, everything else); each major bump gets its own PR.
+# format tools, everything else); each major bump gets its own PR. Version
+# updates wait until a release is a week old; security updates don't wait.
 
 version: 2
 updates:
@@ -9,6 +10,8 @@ updates:
     schedule:
       interval: weekly
       day: monday
+    cooldown:
+      default-days: 7
     open-pull-requests-limit: 10
     groups:
       # Electron and its tooling move together.
@@ -50,6 +53,8 @@ updates:
     schedule:
       interval: weekly
       day: monday
+    cooldown:
+      default-days: 7
     groups:
       actions:
         patterns:

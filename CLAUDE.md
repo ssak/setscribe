@@ -18,7 +18,7 @@ Electron 45 + React 19 + TypeScript 6 (electron-vite), tests in Vitest. Tags liv
 ## Workflow
 
 - One branch per change; commit only when asked.
-- "Commit and merge" = commit (message ends with the Co-Authored-By line), push, `gh pr create`, wait for CI (`gh pr checks --watch`), `gh pr merge --merge`, then `git checkout main && git pull --ff-only`. Use "Closes #N" for issues.
+- "Commit and merge" = commit (message ends with the Co-Authored-By line), push, `gh pr create`, wait for CI (`gh pr checks --watch`), `gh pr merge --rebase`, then `git checkout main && git pull --ff-only`. Use "Closes #N" for issues.
 - Ask before large structural changes. Plan first for features.
 - Check the running app (`.claude/skills/run-app`) only for UI changes or when asked; screenshots are costly. Close it with `node .claude/skills/run-app/cdp.mjs eval "window.close()"`; never kill Electron by name or `pkill -f` (VS Code is Electron too).
 
