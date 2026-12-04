@@ -4,7 +4,7 @@ Electron 45 + React 19 + TypeScript 6 (electron-vite), tests in Vitest. Tags liv
 
 ## Environment (WSL)
 
-- `node` sometimes isn't on PATH in non-interactive shells: prefix with `export PATH="$HOME/.nvm/versions/node/v24.13.0/bin:$PATH"`. `npx` can pick a Windows binary; use `./node_modules/.bin/<tool>` if so.
+- `node` sometimes isn't on PATH in non-interactive shells: prefix with `export PATH="$HOME/.nvm/versions/node/v26.14.0/bin:$PATH"`. `npx` can pick a Windows binary; use `./node_modules/.bin/<tool>` if so.
 - Push with `git -c credential.helper='!gh auth git-credential' push`.
 - After any `npm install <pkg>`, run `npx -y npm@12.2.3 install --package-lock-only --ignore-scripts`; npm 11 drops `@emnapi/*` entries and CI's `npm ci` then fails.
 
