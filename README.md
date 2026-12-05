@@ -92,7 +92,7 @@ For a single run, `SETLISTFM_API_KEY=… npm run dev` works too. A variable set 
 
 ### Requirements
 
-- **Node.js 22 or newer** (developed on Node 26) and npm.
+- **Node.js 26 or newer** and npm.
 - On **WSL2**: Windows 11's WSLg, for the app window, and these libraries, which Electron needs:
   ```bash
   sudo apt install -y libnss3 libnspr4 libasound2t64
