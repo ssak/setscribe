@@ -4,6 +4,7 @@ Downloads of each release’s files per day (UTC), newest first. Each release’
 
 | Day | All | v0.5.2 | v0.5.1 | v0.5.0 |
 |---|---:|---:|---:|---:|
+| 2026-12-09 | 0 | 0 | 0 | 0 |
 | 2026-12-08 | 0 | 0 | 0 | 0 |
 | 2026-12-07 | 0 | 0 | 0 | 0 |
 | 2026-12-06 | 0 | 0 | 0 | 0 |
