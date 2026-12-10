@@ -1,6 +1,6 @@
 # SetScribe
 
-Electron 45 + React 19 + TypeScript 6 (electron-vite), tests in Vitest. Tags live-recording folders from etreedb.org, setlist.fm, setlist text files or by hand; converts SHN/APE/WavPack/WAV/AIFF with bundled ffmpeg. Where things live: `docs/project-layout.md`. How it works: `docs/how-it-works.md`.
+Electron 45 + React 19 + TypeScript 6 (electron-vite), tests in Vitest. Tags live-recording folders from etreedb.org, setlist.fm, setlist text files or by hand; converts SHN/APE/WavPack/WAV/AIFF with bundled ffmpeg. Where things live: `docs/project-layout.md`. What to reuse: `docs/components.md` (check it before writing a widget, hook or helper). How it works: `docs/how-it-works.md`.
 
 ## Environment (WSL)
 
