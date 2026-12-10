@@ -118,7 +118,7 @@ packaging/                   producing the installable app and the Docker image
     Dockerfile.dockerignore  what's kept out of the build context
     entrypoint.sh            starts the app inside the container
 site/                        the project page on GitHub Pages (index.html; deployed by .github/workflows/pages.yml)
-docs/                        how it works, setlist text files, this layout, troubleshooting
+docs/                        how it works, setlist text files, shared components, this layout, troubleshooting
 scripts/                     docker-build.sh, docker-run.sh, install-docker-wsl.sh,
                              windows-dist.sh (builds the Windows installer from WSL),
                              set-api-key.sh / .ps1 / .cmd (ask for the key and set it),
